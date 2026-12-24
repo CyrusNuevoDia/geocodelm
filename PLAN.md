@@ -98,6 +98,19 @@ These modules wrap a finished package and never change its files, so `forward/bo
 - Right place, wrong namesake is common: "a ling dun xian" found an Arlington, but the wrong one. Nobody can do better there than prefer the likelier town, so check that the judge does.
 - "A different word" can't be guessed from its letters. Only storing the name helps, and release packages do store every name we have, so don't spend training on these. Count them apart, so that they don't hide a gain elsewhere.
 
+**Guessed names are worth storing, measured 15:01.** `train` had a small language model write other names each place might have, from the training names alone: 405,015 of them in `data/weights/names.tsv` (id, times written, 1 if romanised, text). `cloud/try/guessed.ts` tried them as a plain lookup beside `forward/both/10mb` on dev, leaving out the 18,128 that are already a real name of some place:
+
+| Dev, even / by population | Now | With every guess | Only those written 3+ times, or romanised |
+|---|---|---|---|
+| Unseen, Latin letters | 68.6 / 78.4 | 76.8 / 80.6 | 76.6 / 80.8 |
+| Unseen, other scripts | 84.2 / 93.0 | 87.4 / 93.2 | 86.4 / 93.6 |
+| Typos | 94.8 / 97.4 | 94.6 / 97.2 | 94.8 / 97.2 |
+| Invented names answered | 2.5 | 2.8 | 2.7 |
+
+A guess that matches is right about 97% of the time, so it may win even over a confident answer. The shorter list (213,051 names) keeps nearly all of the gain. `both` stores it in the memory of other names, or in the village store's format, whichever is smaller, as one more input to the judge, and fits the judge with it there.
+
+**One caution.** A release package already stores every real name, so guesses help it only with names GeoNames doesn't have, and this test can't show how much. In release packages, real villages and local names come first and guesses get what is left. Decide with the real searches, and say in the report how much of the benchmark's gain comes from guesses.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52

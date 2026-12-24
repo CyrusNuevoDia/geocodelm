@@ -112,11 +112,18 @@ def main():
     try:
         with modal.enable_output(), app.run(environment_name=PLACE):
             return work.remote(command)
+    except modal.exception.ExecutionError as error:
+        # Someone saved a file while the repo was being uploaded. Nothing has started yet, so starting over is safe.
+        tries = int(os.environ.get("CLOUD_TRIES", 0))
+        if "modified during build" not in str(error) or tries == 8:
+            raise
     finally:
         spent = min(worst, rate * (time.time() - started) / 3600)
         with ledger() as rows:
             next(r for r in rows if r["id"] == name).update(dollars=spent, open=False, minutes=round((time.time() - started) / 60, 2))
         print(f"[about ${spent:.3f}, {time.time() - started:.0f} s]", file=sys.stderr)
+    time.sleep(1 + tries)
+    os.execve(sys.executable, [sys.executable, *sys.argv], os.environ | {"CLOUD_TRIES": str(tries + 1)})
 
 
 if __name__ == "__main__":
