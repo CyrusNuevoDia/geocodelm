@@ -31,12 +31,23 @@ No amount of training beats Nominatim on the held real searches with the places 
 |---|---|---|
 | GeoNames cities500 alone | 370 | 331 |
 | With the Overture villages | 379 | 340 (88.5%) |
-| Nominatim, scored | asking now | 342 |
-| Photon, scored | asking now | 337 |
+| Nominatim, scored | see below | 342 |
+| Photon, scored | see below | 337 |
 
 The held column is totals only: no held search was listed, and decisions rest on the tuning column. The searches are asked bare in the original suite too ("Columbia" meaning Missouri), so the namesakes can't be fixed by reading more columns. 22 of the 426 are namesakes and 25 name places we don't have.
 
 At 12:56 the loader was fixed: it had split quoted searches at their commas and skipped 24 typed addresses. The test now has 953 searches (503 tuning, 450 held) and the first 929 are unchanged, so counts above and below that say 426 or 384 are from before the fix. On the 15 new tuning addresses, which nobody had tuned on: baseline 0, table 14, packaged encoder 10.
+
+Everyone on the same rows after the fix, scored 13:05. The packages are trials built with every GeoNames name, and the tuning half is the one we tune on, so only the held half can settle this:
+
+| Tuning half, forward | All (441) | Place in GeoNames cities500 (383) | In neither list (25) | Bigger namesake (22) |
+|---|---|---|---|---|
+| Nominatim | 374 | 344 | 18 | 6 |
+| Photon | 382 | 345 | 20 | 8 |
+| No model, every name, 4.2 MB | 380 | 378 | 1 | 0 |
+| The same plus villages, 6.7 MB | 385 | 378 | 1 | 0 |
+
+385 against 374 is not a clear win (37 only ours, 26 only Nominatim's, p 0.21). On the held half after the fix: Nominatim 349 of 393, Photon 345, and our ceiling is 349. Where we hold the place we miss 5 and they miss 38 or 39, so what's left to win is coverage: they find 18 to 20 of the 25 places we lack.
 
 So the research loop aims at the forward benchmark, and the real searches need more places. One standard error on 384 searches is about 6, so a lead of 2 to 5 is not a win. Judge the final comparison search by search on the same rows (McNemar), with and without the searches nobody could answer from the text.
 
