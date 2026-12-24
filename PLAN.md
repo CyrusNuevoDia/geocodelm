@@ -190,6 +190,29 @@ It has far more data than a 1 MB router, no fitted weights and no model, and eac
 node packs/judge/score.ts <module or folder> --given --country=US [--misses]
 ```
 
+**Where we start, 15:52**, tuning addresses, mean over 37 countries: forward/both at 10 MB 76.1 by address and 50.2 by town, forward/table at 5 MB 71.7 and 47.5, the encoder's 5 MB package 74.3 and 49.7. The crude rule with the country given gets **95.9** (first 100 searches a country, mean over kinds), and 21 countries are at 98 or more already. Below 98:
+
+| Country | forward/both, country not given | Crude rule, country given |
+|---|---|---|
+| MX | 84.7 | 66.3 |
+| BR | 90.0 | 79.4 |
+| HK | 97.7 | 87.6 |
+| IT | 82.3 | 91.4 |
+| RS | 47.7 | 91.6 |
+| UY | 68.0 | 91.8 |
+| US | 88.7 | 91.9 |
+| NZ | 74.0 | 92.0 |
+| CL | 91.3 | 93.3 |
+| JP | 5.7 | 93.8 |
+| DE | 91.0 | 94.7 |
+| EE | 59.7 | 95.1 |
+| ES | 88.0 | 96.6 |
+| CO | 97.7 | 96.9 |
+| NO | 65.3 | 97.2 |
+| FR | 83.0 | 97.7 |
+
+The right place is in the country's data for 97 to 100% of searches, so these are mistakes in reading and choosing, not gaps. In Mexico and Brazil, look first at streets, dates and numbers that are also names of towns.
+
 - **Everyone building packs:** this is the score that counts most for the 98%, because its truth isn't in your data. Report it for each of your countries, by address and by town, beside the regional test. It has no China, United Kingdom, India, Korea, Argentina, Russia, Ukraine, Turkey or Greece.
 - **attack:** run `--sealed` once with the country given and once without, on the finished packs.
 - **Nothing from Overture's addresses may go into a pack, a router or training data:** not names, not postcodes, not positions. Learn from the misses in general terms, and don't open `data/addresses` directly.
