@@ -143,6 +143,44 @@ A guess that matches is right about 97% of the time, so it may win even over a c
 - **both, 15:20:** Build 5 MB and 10 MB with `release.sh` on these weights now, in place of a3, and put the dev, outside and blanks scores in `forward/both/NOTES.md`, paired against the same build with a3. The guessed names come next, scored apart, so that we know what each of the two earns. Better weights (`5mb`, `10mb`, `2mb`) follow at about 16:15.
 - **train, 15:20:** `both` has been told. Your cap is still $230, reserved time included: end runs that are clearly losing, and leave the last $30 for the final weights.
 
+## Country packs and a router (the owner, 15:32)
+
+"each country is ≤1MB, and we can have a 'router' that routes to the right one", "each one is like ≥98% accurate". This is now the main design for `geocode()`. It replaces `extras/regions`: its two builders were stopped at 15:36, and their word lists, region codes and build scripts in `extras/regions/{east,west}` are there to be copied. The one-package-for-the-world builds go on, as the fallback when a pack can't be loaded.
+
+**Why it should work**, measured 15:27 to 15:33 on the tuning half of `extras/regions/test` (`cloud/try/ceiling.py`, mean over kinds):
+
+| | forward/both, 10 MB | Crude rule, country given | Right place is in the country's data |
+|---|---|---|---|
+| China | 50.3 | 89.0 | 97.2 |
+| Japan | 48.3 | 94.3 | 97.4 |
+| Australia | 44.3 | 88.3 | 98.2 |
+| Canada | 73.8 | 95.2 | 98.7 |
+| Latin America | 65.4 | 89.7 | 98.2 |
+| Europe | 62.5 | 96.7 | 99.3 |
+
+- The crude rule takes the place whose name, together with the areas around it that the search also names, covers most of the search. Then the larger one.
+- The data is GeoNames' settlements and administrative areas (class A, ADM1 to ADM4) plus the postcode file, for one country at a time. Keeping only 200,000 settlements in China and Mexico costs 0.1 points at most. 241 of 248 countries have fewer than 100,000.
+- The last column isn't a hard limit. Kana, and pinyin run together or split, are the main things missing there.
+
+**What this can't show.** The test's truth comes partly from the same files the packs hold, so a high score there mostly means "stored and read correctly". Report rows by `source`, with rows written by hand and rows from Overture outlines apart, and report `bench/outside.ts` searches by country as the outside judge. With 250 to 900 searches a region, the ranges are several points wide.
+
+**What goes into a pack, fixed at 15:36 before any pack was scored.** All ADM1 to ADM4 areas and all postcodes first. Then settlements in this order until the pack is full: population, then seats of an area (PPLA and up), then number of other names, then GeoNames id. Names: the main name, the name in the country's own script, and other names as far as they fit. A pack is at most 1,000,000 bytes after brotli, all its files together. The code that all packs share isn't counted in a pack but is reported.
+
+**The interface, so that everyone can start at once**
+```ts
+// packs/engine
+openPack(bytes: ArrayBuffer): Pack
+type Pack = { country: string; find(text: string, limit?: number): Found[] }   // best first
+type Found = { name: string; region: string | null; country: string; lat: number; lng: number; kind: "town" | "area" | "postcode"
+  confidence: number   // chance that this is right, given that the country is right. Comparable between packs.
+  covered: number }    // share of the search's letters that this answer explains
+// packs/router
+openRouter(bytes: ArrayBuffer): { route(text: string, limit?: number): { country: string; probability: number }[] }  // empty for what isn't a place
+```
+Final files: `packs/dist/<ISO code>.bin`, `packs/dist/router.bin`. A caller may name the country (`geocode(text, { country: "JP" })`) and skip the router. Otherwise the router names one country, or up to three when it isn't sure, and the best answer of those packs wins. All packs together are larger than a Worker's 10 MB, so they are fetched one by one and old ones are let go to stay under 128 MB.
+
+**Coordinator's slip:** at 15:25 I printed the first four rows of `east.jsonl` (Chinese province, city and district chains), which may include held rows. No rule comes from them.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52
