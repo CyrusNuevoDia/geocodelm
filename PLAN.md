@@ -162,6 +162,19 @@ A guess that matches is right about 97% of the time, so it may win even over a c
 - The data is GeoNames' settlements and administrative areas (class A, ADM1 to ADM4) plus the postcode file, for one country at a time. Keeping only 200,000 settlements in China and Mexico costs 0.1 points at most. 241 of 248 countries have fewer than 100,000.
 - The last column isn't a hard limit. Kana, and pinyin run together or split, are the main things missing there.
 
+**Can the country be found from the search alone?** Measured 15:35 on every third tuning row, with a stand-in that asks all 248 countries' full data and lets the best cover win (`cloud/try/ceiling.py ... route`):
+
+| | Right country first | Among the first three | Right place, country not given |
+|---|---|---|---|
+| China | 99.1 | 99.1 | 94.3 |
+| Japan | 97.9 | 100.0 | 95.0 |
+| Australia | 95.7 | 95.7 | 89.4 |
+| Canada | 92.3 | 96.5 | 89.4 |
+| Latin America | 97.5 | 99.2 | 86.8 |
+| Europe | 96.8 | 98.8 | 95.0 |
+
+It has far more data than a 1 MB router, no fitted weights and no model, and each row rests on 82 to 295 searches. Canada and Australia are the hard ones, because they share their names with Britain and the USA.
+
 **What this can't show.** The test's truth comes partly from the same files the packs hold, so a high score there mostly means "stored and read correctly". Report rows by `source`, with rows written by hand and rows from Overture outlines apart, and report `bench/outside.ts` searches by country as the outside judge. With 250 to 900 searches a region, the ranges are several points wide.
 
 **What goes into a pack, fixed at 15:36 before any pack was scored.** All ADM1 to ADM4 areas and all postcodes first. Then settlements in this order until the pack is full: population, then seats of an area (PPLA and up), then number of other names, then GeoNames id. Names: the main name, the name in the country's own script, and other names as far as they fit. A pack is at most 1,000,000 bytes after brotli, all its files together. The code that all packs share isn't counted in a pack but is reported.
