@@ -111,6 +111,13 @@ A guess that matches is right about 97% of the time, so it may win even over a c
 
 **One caution.** A release package already stores every real name, so guesses help it only with names GeoNames doesn't have, and this test can't show how much. In release packages, real villages and local names come first and guesses get what is left. Decide with the real searches, and say in the report how much of the benchmark's gain comes from guesses.
 
+**Notes from the coordinator to people at work, 15:05.** `cloud/run` points to these when it starts a job.
+
+- **both:** Store the guessed names as described above, the shorter list, in whichever store is smaller, with their own input to the judge, and refit the judge with it there. In release packages real villages and local names come first. Report how much of the benchmark's gain is due to guesses. Under 5% of non-places answered is a decision of the owner's, not a wish.
+- **train:** The reader comes first, as you found: more pairs a step, harder wrong candidates from the package's own lists, more candidates read, population as an input. The package will store your guesses, so judge weights on the unseen names that no guess matches as well as on all of them, or the two gains get counted twice. Keep the 15:40 delivery. If it's cheap, make the next guesses cover local scripts for China and Japan.
+- **villages:** Find villages by their names in local scripts too, and report the bytes that costs and the names it adds. Show what the store finds at 3, 5 and 7 MB inside a 10 MB package, so that the assembler can choose. Write down how to build a second store from a plain list of names and positions, because `both` may use it for guesses.
+- **runtime:** Fix the wrong strips in `reverse/table/src/locate.h` while you're in that file (`reverse/table/WRONG-STRIPS.md`), and check that your runs of segments keep them fixed. Finish the reader and the file format first and say in `reverse/table/NOTES.md` when they're final. `reverse-final` packs the four sizes from your source, so you needn't.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52
