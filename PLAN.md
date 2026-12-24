@@ -40,6 +40,7 @@ What the tuning misses say:
 - With the same training names, the packaged 5 MB encoder (copied 12:35) gets 352 of 426 right with 34 answerable ones wrong. The table without a model got 361 at 12:23. So the encoder should judge the table's candidates, not replace them.
 - The benchmark holds out 15% of alternate names, including München, Warschau, Danzig and Nürnberg. A package people install must have them. `bench/queries.ts <dir> release` writes training files with every name. Score those builds only on real searches, never with bench/score.ts.
 - Trials at 12:34, with forward/table's code as it stood at 12:28. All right answers out of 426, then answerable ones still wrong out of 379: baseline 290 and 95, every name at 5 MB settings 366 and 14, every name plus villages at 10 MB settings 371 and 9. This is the half we tune on, so it only counts once the held half agrees.
+- Nonsense gets confident answers: "N/A" gives Naha at 1.00, "asdfgh" Las Vegas at 0.98, "asdfgh qwerty" Santiago de Querétaro at 1.00. Real lists are full of blanks and placeholders, so round two must return null or a low confidence for them.
 - Still wrong: country names ("Deutschland" gives Partizansk), addresses with only a postcode ("28 rue d'aubervilliers 75018"), "The Woodlands", "7 rue saitn eloi aigremont".
 
 ## Extra places for forward, round two

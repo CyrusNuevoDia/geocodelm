@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>geocodelm</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <canvas id="map" tabindex="0" aria-label="World map drawn by the model"></canvas>
+    <output id="here" hidden></output>
+    <main>
+      <h1>geocodelm</h1>
+      <p id="claim"></p>
+      <div id="sizes" role="radiogroup" aria-label="Model size"></div>
+      <textarea id="text" spellcheck="false" autocapitalize="off" aria-label="Places, one per line"></textarea>
+      <p id="status" role="status"></p>
+      <ol id="answers"></ol>
+    </main>
+  </body>
+</html>
