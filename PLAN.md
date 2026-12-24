@@ -36,6 +36,8 @@ No amount of training beats Nominatim on the held real searches with the places 
 
 The held column is totals only: no held search was listed, and decisions rest on the tuning column. The searches are asked bare in the original suite too ("Columbia" meaning Missouri), so the namesakes can't be fixed by reading more columns. 22 of the 426 are namesakes and 25 name places we don't have.
 
+At 12:56 the loader was fixed: it had split quoted searches at their commas and skipped 24 typed addresses. The test now has 953 searches (503 tuning, 450 held) and the first 929 are unchanged, so counts above and below that say 426 or 384 are from before the fix. On the 15 new tuning addresses, which nobody had tuned on: baseline 0, table 14, packaged encoder 10.
+
 So the research loop aims at the forward benchmark, and the real searches need more places. One standard error on 384 searches is about 6, so a lead of 2 to 5 is not a win. Judge the final comparison search by search on the same rows (McNemar), with and without the searches nobody could answer from the text.
 
 Memory: 680,000 places at 192 bytes each is about 130 MB, over the 128 MB Workers limit. The extra places therefore go in the table path only. The encoder keeps its vectors for cities500.

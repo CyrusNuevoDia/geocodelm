@@ -39,12 +39,15 @@ export let skipped = 0
 const add = (kind: string, query: string, truth: Truth | undefined) =>
   truth && query.trim() ? cases.push({ kind, query: query.trim(), truth }) : skipped++
 
+const fieldsOf = (line: string, separator: string) =>
+  [...line.matchAll(new RegExp(`(?:"((?:[^"]|"")*)"|([^${separator}]*))(?:${separator}|$)`, "g"))].map(([, quoted, plain]) => quoted?.replaceAll('""', '"') ?? plain)
+
 for (const file of readdirSync(`${data}/outside/geocoder-tester`)) {
   const [head, ...lines] = readFileSync(`${data}/outside/geocoder-tester/${file}`, "utf8").trim().split("\n")
   const separator = head.includes(";") ? ";" : ","
   const columns = head.split(separator)
   for (const line of lines) {
-    const row = Object.fromEntries(line.split(separator).map((value, i) => [columns[i], value.trim()]))
+    const row = Object.fromEntries(fieldsOf(line, separator).slice(0, columns.length).map((value, i) => [columns[i], value.trim()]))
     if (row.expected_coordinate) {
       const [lat, lng, metres] = row.expected_coordinate.split(",").map(Number)
       const kind = file.startsWith("poland_de") ? "city, German name" : "city"
