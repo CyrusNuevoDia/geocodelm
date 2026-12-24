@@ -54,6 +54,19 @@ The owner's orders: nothing of ours may use this Mac's CPU or GPU, the Modal bud
 - **Which of those places to keep is decided now, before any score:** first names borne by one settlement only, because a shared name can't be answered anyway, then the rest, each in the order of a fixed hash. No country or language is favoured, because the test's villages are all German and picking countries would be fitting the test. Abandoned, destroyed and historical places (PPLQ, PPLW, PPLH, PPLCH) stay out. In benchmark builds, anything cities500 knows within 25 km under any of its names is left out, for both the main and the other names, because it could be a held-out name.
 - **Workers limits:** 128 MB of memory, 1 s to start, 10 MB compressed. On the busy Mac reverse/table took 6.1 s to start at 10 MB and 1.1 s at 5 MB, and forward/table 1.3 s at 5 MB. The encoder used 117 MB once open.
 
+**More capability, asked for at 14:20.** Tried by hand on 33 inputs, the combined package (13:52 build) reads misspellings, whole street addresses, old names and the five scripts tried (Latin, Chinese characters, Arabic, Cyrillic, Korean). On `bench/blanks.ts`, tuning half, it still answers 24.6% of non-places (57 of 232), against 32.8% for the table and 44.8% for the encoder, and finds 97.1% of the real places there (100 of 103). On the 441 tuning searches it gets 375. What no package can do yet, and who adds it, in `extras/`:
+
+| Ability | Today | Wanted | Folder |
+|---|---|---|---|
+| Countries and regions as answers | "Bavaria" gives Munich, "Deutschland" gives Berlin | the area itself: `kind: "region"` or `"country"`, its middle and extent | `extras/areas` |
+| Coordinates typed as text | "48.8566, 2.3522" gives Richmond | read them, in the usual notations | `extras/areas` |
+| Several places in one text | "flight from Oslo to Lima" gives Oslo only | every place with its position in the text | `extras/text` |
+| Shared names | "Columbia" gives one answer | a ranked list, and `near` or `country` to settle it | `extras/text` |
+| Time zones | none | the IANA zone for every answer, both directions | `extras/zones` |
+| Postcodes | "90210" gives nothing | waits for the owner's yes to a 20 MB download | |
+
+These modules wrap a finished package and never change its files, so `forward/both`, the assembler and the auditors carry on as planned. `extras/api` joins them to any forward and reverse `dist` with one command, and the coordinator runs it on the final packages.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52

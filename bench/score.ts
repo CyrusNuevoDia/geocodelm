@@ -4,7 +4,7 @@
 // Both return { lat, lng, name, region, country, confidence } or null. Everything it needs is in dist/.
 // A package for one direction leaves the other method out, and is only scored on what it offers.
 import { execFileSync } from "node:child_process"
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync, readdirSync, realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { brotliCompressSync } from "node:zlib"
@@ -22,7 +22,8 @@ if (!dir || !["dev", "test"].includes(split)) {
   console.error("usage: node bench/score.ts <contender dir> [dev|test]")
   process.exit(2)
 }
-const dist = resolve(dir, "dist")
+// The permission flag below only matches real paths, and in the cloud dist is a link.
+const dist = realpathSync(resolve(dir, "dist"))
 const runner = resolve(import.meta.dirname, "runner.ts")
 
 function run(split: string) {
