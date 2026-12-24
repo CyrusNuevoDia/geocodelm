@@ -1,0 +1,78 @@
+// node bench/score.ts <contender dir> [dev|test]
+//
+// A contender is a dist/ folder whose index.js exports open(): { forward(text), reverse(lat, lng) }.
+// Both return { lat, lng, name, region, country, confidence } or null. Everything it needs is in dist/.
+import { execFileSync } from "node:child_process"
+import { readdirSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+import { brotliCompressSync } from "node:zlib"
+import { distanceKm } from "./places.ts"
+
+const FORWARD_KM = 25
+const REVERSE_KM = 3
+const FAKES_ALLOWED = 0.05
+
+type Row = { kind: string; sample?: string; query: string; lat: number; lng: number }
+type Hit = { lat: number; lng: number; confidence: number } | null
+
+const [dir, split = "dev"] = process.argv.slice(2)
+if (!dir || !["dev", "test"].includes(split)) {
+  console.error("usage: node bench/score.ts <contender dir> [dev|test]")
+  process.exit(2)
+}
+const dist = resolve(dir, "dist")
+const runner = resolve(import.meta.dirname, "runner.ts")
+
+function run(split: string) {
+  const rows: Row[] = readFileSync(resolve(import.meta.dirname, `../data/bench/${split}.jsonl`), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+  const output = execFileSync(
+    process.execPath,
+    ["--permission", `--allow-fs-read=${dist}/*`, `--allow-fs-read=${runner}`, runner, pathToFileURL(resolve(dist, "index.js")).href],
+    { input: JSON.stringify(rows.map(({ kind, query }) => ({ kind, query }))), maxBuffer: 1 << 28 },
+  )
+  const { startup, results } = JSON.parse(output.toString()) as { startup: number; results: { hit: Hit; ms: number }[] }
+  return { startup, rows: rows.map((row, i) => ({ ...row, ...results[i] })) }
+}
+
+// The confidence cut-off always comes from dev, so test never tunes anything.
+const dev = run("dev")
+const fakes = dev.rows.filter((r) => r.kind === "fake").map((r) => r.hit?.confidence ?? -Infinity).sort((a, b) => b - a)
+const cutoff = fakes[Math.floor(fakes.length * FAKES_ALLOWED)]
+const { startup, rows } = split === "dev" ? dev : run(split)
+
+const answered = (r: (typeof rows)[number]) => r.hit !== null && (r.kind === "reverse" || r.hit.confidence > cutoff)
+const right = (r: (typeof rows)[number]) =>
+  answered(r) && distanceKm(r.lat, r.lng, r.hit!.lat, r.hit!.lng) <= (r.kind === "reverse" ? REVERSE_KM : FORWARD_KM)
+const rate = (rs: typeof rows, test: (r: (typeof rows)[number]) => boolean) => +((100 * rs.filter(test).length) / rs.length).toFixed(1)
+const percentile = (values: number[], q: number) => +values.sort((a, b) => a - b)[Math.floor((values.length - 1) * q)].toFixed(2)
+
+const sizes = readdirSync(dist, { withFileTypes: true, recursive: true })
+  .filter((f) => f.isFile())
+  .map((f) => readFileSync(resolve(f.parentPath, f.name)))
+  .map((bytes) => Math.min(bytes.length, brotliCompressSync(bytes).length))
+const kinds = [...new Set(rows.map((r) => r.kind))].filter((k) => k !== "fake")
+const forward = rows.filter((r) => r.kind !== "reverse").map((r) => r.ms)
+
+console.log(
+  JSON.stringify(
+    {
+      split,
+      kilobytes: Math.round(sizes.reduce((a, b) => a + b, 0) / 1000),
+      startupMs: Math.round(startup),
+      forwardMs: { p50: percentile(forward, 0.5), p95: percentile(forward, 0.95) },
+      fakesAnswered: rate(rows.filter((r) => r.kind === "fake"), answered),
+      correct: Object.fromEntries(
+        kinds.map((k) => {
+          const of = (s: string) => rows.filter((r) => r.kind === k && r.sample === s)
+          return [k, { uniform: rate(of("uniform"), right), weighted: rate(of("weighted"), right) }]
+        }),
+      ),
+    },
+    null,
+    2,
+  ),
+)
