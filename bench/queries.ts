@@ -1,4 +1,5 @@
-// node bench/queries.ts <out dir> <train|dev|test>...   Writes the frozen benchmark. Rerunning gives identical files.
+// node bench/queries.ts <out dir> <train|dev|test|release>...   Writes the frozen benchmark. Rerunning gives identical files.
+// release is train plus the held-out aliases, for the package people install. Never score one with score.ts: it has seen the answers.
 import { createHash } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -136,9 +137,9 @@ function write(name: string, rows: object[]) {
 
 mkdirSync(out, { recursive: true })
 for (const split of splits) {
-  if (split === "train") {
+  if (split === "train" || split === "release") {
     // Training reads these two files, never the raw data, which still contains the held-out aliases.
     write("places", places.map(({ aliases, ...p }) => ({ ...p, regionName: regions.get(`${p.country}.${p.region}`) ?? "" })))
-    write("aliases", aliases.filter((a) => a.split === "train").map((a) => ({ id: a.place.id, text: a.text })))
+    write("aliases", aliases.filter((a) => split === "release" || a.split === "train").map((a) => ({ id: a.place.id, text: a.text })))
   } else write(split, build(split as "dev" | "test"))
 }

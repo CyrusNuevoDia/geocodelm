@@ -23,6 +23,23 @@ Target: beat Photon and Nominatim on the held real searches (bench/outside.ts --
 - Reverse weights learn from Overture (ODbL), so plan to release them under ODbL.
 - Nothing is pushed, published or deployed.
 
+## The 10x target, set 12:30
+
+The owner asked for 10x better. That means a tenth of the baseline's wrong answers, on three tests:
+
+| Test | Baseline wrong | Target | Best so far |
+|---|---|---|---|
+| Forward benchmark, mean over kinds (bench/score.ts) | 71.9% | 7.2%, so forwardMean 92.8 | 10.9% (forward/table/5mb, dev) |
+| Real forward searches our places can answer (tuning half, 379) | 100 | 10 | 25 (forward/table/5mb) |
+| Reverse, by population (bench/reverse.ts) | 20.4% | 2.0%, so headline 98.0 | not scored yet |
+
+"Can answer" leaves out 47 of the 426 tuning searches: 25 name a place that's in neither of our lists, and 22 are a bare name with a bigger namesake ("Athens" meaning the one in Georgia). Nobody can get the second group from the text alone. Against Photon and Nominatim, always quote the full set.
+
+What the tuning misses say:
+
+- The table without a model gets 353 of the 368 searches GeoNames can answer. The encoder's first packaged run (a1) gets 305, and only 3 that the table misses. So the encoder should judge the table's candidates, not replace them.
+- The benchmark holds out 15% of alternate names, including München, Warschau, Danzig and Nürnberg. A package people install must have them. `bench/queries.ts <dir> release` writes training files with every name. Score those builds only on real searches, never with bench/score.ts.
+
 ## Extra places for forward, round two
 
 On the tuning half of the real searches, 36 of 340 city searches name a place GeoNames cities500 doesn't have, so no encoder can pass 89.4% there with that list alone. `forward/places/extra.py` writes `data/extra/places.jsonl`: 442,631 towns and villages that Overture maps and GeoNames lacks, with anything GeoNames knows within 25 km removed, so it holds no benchmark answers. Forward work may read that file, but still not `data/overture` or the raw GeoNames file. The names alone take 1,693 KB, so this is for 5 and 10 MB.

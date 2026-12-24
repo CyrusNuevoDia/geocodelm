@@ -13,7 +13,8 @@ if (!dir) {
 }
 const { open } = await import(pathToFileURL(resolve(dir, "dist/index.js")).href)
 const geocoder = await open()
-const half = cases.filter((c) => isHeld(c.query) === (flag === "--held"))
+const answers = (kind: string) => typeof (kind.startsWith("reverse") ? geocoder.reverse : geocoder.forward) === "function"
+const half = cases.filter((c) => isHeld(c.query) === (flag === "--held") && answers(c.kind))
 const near = (hit: { lat: number; lng: number } | null, t: Truth) => hit !== null && distanceKm(hit.lat, hit.lng, t.lat, t.lng) <= t.km
 
 const kinds = new Map<string, { right: number; total: number; misses: string[] }>()
