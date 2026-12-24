@@ -103,6 +103,8 @@ The demo draws the world by asking the package about every pixel, with no map da
 
 `data/ettin-17m` (MIT, hash checked): 3.90M network weights, 12.89M vocabulary weights. The 8,000 commonest pieces cover 98.4% of our names and searches. A search is 4-7 pieces at the median. `transformers` is in `/Volumes/Code/CyrusNuevoDia/tweet-lm/.venv` (another project: use it, don't change it).
 
+**Result, 13:50: no.** At equal GPU time (6.2 minutes each, one seed) pretrained Ettin trails our letter encoder by 1.5 to 2.8 points at top 1 on unseen Latin names, typos, messy and hinted searches. It leads by about 4 on other scripts and long searches, mostly on Chinese characters. It is also 1.3 MB larger, 981 KB of that vocabulary. One short seed shows it doesn't clear the bar, not that letters are proven better. Details in `forward/ettin/NOTES.md`.
+
 ## Layout
 
 `forward/table`, `forward/encoder`, `forward/ettin`, `reverse/table` and `reverse/encoder` each hold their source, and one folder per size (`1mb`, `2mb`, `5mb`, `10mb`) with a `dist/`. `contenders/` is the earlier round, kept for its code.
