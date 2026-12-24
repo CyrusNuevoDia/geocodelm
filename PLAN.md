@@ -82,6 +82,22 @@ These modules wrap a finished package and never change its files, so `forward/bo
 
 `extras/api` includes `extras/regions` as it does the other parts, if its NOTES.md is there by 16:20, and leaves a place for it if not.
 
+**Unseen names: the loss is in ranking, measured 14:51** with `cloud/try/unseen.ts`, on validation names of half A and the trial package `v3fit`, which never stored them (2,000 drawn evenly, 2,000 by population, Latin letters).
+
+| Why the name is hard | Share | Right first | In the list | Points lost |
+|---|---|---|---|---|
+| All | 100 / 100 | 68.8 / 74.5 | 86.0 / 89.2 | 31.3 / 25.4 |
+| Romanised from a stored name ("yao zi shi", Choshi) | 39 / 42 | 83.5 / 85.0 | 95.5 / 96.5 | 6.5 / 6.3 |
+| One or two letters off a stored name | 28 / 29 | 81.0 / 84.2 | 95.8 / 97.6 | 5.4 / 4.6 |
+| Somewhat like a stored name ("jie pu er", Jetpur) | 12 / 13 | 49.0 / 57.1 | 79.8 / 83.5 | 6.3 / 5.5 |
+| A different word altogether ("kuttenplan", Chodová Planá) | 11 / 8 | 15.5 / 18.1 | 36.4 / 29.4 | 9.3 / 6.5 |
+| Shares a word with a stored name | 8 / 8 | 59.6 / 69.3 | 83.9 / 89.3 | 3.3 / 2.3 |
+
+(Each cell: even / by population.) What follows from it:
+- **Choosing between candidates loses 17 points of 31 even and 15 of 25 by population. Finding them loses the rest.** So the reader and the judge come first: a stronger reader, harder wrong candidates taken from the package's own lists, more candidates read, and population and script as inputs. A bigger query encoder mostly helps the smaller part.
+- Right place, wrong namesake is common: "a ling dun xian" found an Arlington, but the wrong one. Nobody can do better there than prefer the likelier town, so check that the judge does.
+- "A different word" can't be guessed from its letters. Only storing the name helps, and release packages do store every name we have, so don't spend training on these. Count them apart, so that they don't hide a gain elsewhere.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52
