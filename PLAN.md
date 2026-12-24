@@ -177,6 +177,8 @@ It has far more data than a 1 MB router, no fitted weights and no model, and eac
 
 **What this can't show.** The test's truth comes partly from the same files the packs hold, so a high score there mostly means "stored and read correctly". Report rows by `source`, with rows written by hand and rows from Overture outlines apart, and report `bench/outside.ts` searches by country as the outside judge. With 250 to 900 searches a region, the ranges are several points wide.
 
+**An outside judge is coming: real addresses** (the owner allowed the download at 15:40, for testing only). The coordinator is drawing a random sample per country from Overture's 475 million addresses and will turn it into searches in `packs/judge`. Tuning searches will be there for the builders at about 16:00, with the command to score them. The sealed ones are for `attack` alone. Nothing from Overture's addresses may go into a pack, a router or a model's training data: not names, not postcodes, not positions. Leave `data/addresses` on the volume alone, except through that command.
+
 **What goes into a pack, fixed at 15:36 before any pack was scored.** All ADM1 to ADM4 areas and all postcodes first. Then settlements in this order until the pack is full: population, then seats of an area (PPLA and up), then number of other names, then GeoNames id. Names: the main name, the name in the country's own script, and other names as far as they fit. A pack is at most 1,000,000 bytes after brotli, all its files together. The code that all packs share isn't counted in a pack but is reported.
 
 **The interface, so that everyone can start at once**
