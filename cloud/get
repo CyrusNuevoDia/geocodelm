@@ -1,0 +1,9 @@
+#!/bin/sh
+# cloud/get <path>...: copies files or folders from the volume to the same path here, replacing what's there.
+export MODAL_PROFILE=fondo
+cd "$(dirname "$0")/.." || exit 1
+for path in "$@"; do
+  case "$path" in data/*) from="$path" ;; *) from="tree/$path" ;; esac
+  mkdir -p "$(dirname "$path")"
+  modal volume get --force -e geocodelm geocodelm "$from" "$(dirname "$path")/" || exit 1
+done

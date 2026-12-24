@@ -23,6 +23,39 @@ Target: beat Photon and Nominatim on the held real searches (bench/outside.ts --
 - Reverse weights learn from Overture (ODbL), so plan to release them under ODbL.
 - Nothing is pushed, published or deployed.
 
+## Since 14:10: all computing on Modal, and a ten times larger test
+
+The owner's orders: nothing of ours may use this Mac's CPU or GPU, the Modal budget is $500 in the `fondo` workspace, and the test set grows tenfold.
+
+**Running things.** `cloud/run [gpu=A100] [cpu=4] [memory=16] [minutes=10] [note=...] -- '<command>'` runs a command for this repo on Modal and prints its output. Read the top of `cloud/run.py`: `data/` and every `work` and `dist` folder live on a shared volume there, the code is what's on disk here, and results come back with `cloud/get <path>`. It keeps the ledger and refuses jobs past $470. Here, only read and edit files and start jobs. No `node`, `python`, `bun` or compiler runs on this Mac beyond a second or two.
+
+- Start independent jobs side by side. Each gets its own machine, so nothing queues and there's no GPU lock.
+- Set `minutes` to about twice what you expect. It's the kill switch and the reserved cost.
+- Prefer CPU jobs. Use a GPU only for training or scoring many vectors, and pick the type by measured cost per step.
+- Two jobs must not write the same file. Files written by one job appear in jobs started after it ends.
+- Touch nothing else in the workspace: no other app, volume or environment.
+
+**What we know at 14:10**
+
+| Dev benchmark, forwardMean | 1 MB | 2 MB | 5 MB | 10 MB |
+|---|---|---|---|---|
+| Table, no model | 70.3 | 82.0 | 88.9 | 88.9 (4,003 KB) |
+| Encoder with rules and memory | | | 89.3 | 91.0 (5,787 KB) |
+| Both, by its own scoring, unconfirmed | | | | 93.25 |
+
+| Reverse dev, headline | 1 MB | 2 MB | 5 MB | 10 MB |
+|---|---|---|---|---|
+| Table, no model | 97.9 | 98.9 | 99.5 | 99.6 |
+| Encoder | 97.8 | 98.9 | 99.5 | scoring too slow to finish |
+
+- **Reverse has reached its target**, and the encoder only ties the table. No more reverse training. What's left there is startup and speed.
+- **Two identical training runs differed by 2.4 points** on the lab's `mean`, and by 0.3 to 0.6 on `read` and `latin found`. One run per change can't show a gain. Compare several seeds per side, and judge on the steadier columns.
+- **GeoNames' full list** (`data/geonames-all`, 5,235,436 settlements, 2,936,761 different names, 2,402,573 names used once) has 28 of the 34 places missing from cities500 on the tuning half, counted within 25 km. Only 15 of those have a name nobody else has, so 28 is an upper bound.
+- **Which of those places to keep is decided now, before any score:** first names borne by one settlement only, because a shared name can't be answered anyway, then the rest, each in the order of a fixed hash. No country or language is favoured, because the test's villages are all German and picking countries would be fitting the test. Abandoned, destroyed and historical places (PPLQ, PPLW, PPLH, PPLCH) stay out. In benchmark builds, anything cities500 knows within 25 km under any of its names is left out, for both the main and the other names, because it could be a held-out name.
+- **Workers limits:** 128 MB of memory, 1 s to start, 10 MB compressed. On the busy Mac reverse/table took 6.1 s to start at 10 MB and 1.1 s at 5 MB, and forward/table 1.3 s at 5 MB. The encoder used 117 MB once open.
+
+**Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
+
 ## The ceiling on real searches, found 12:52
 
 No amount of training beats Nominatim on the held real searches with the places we have. Counted by a fixed rule (some place we hold is within reach of the answer, carries a name in the query, and has no bigger namesake), our lists can answer:
