@@ -61,13 +61,15 @@ canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
 .sizes .best i{background:var(--pin);color:light-dark(#fff,#10242e)}
 .how{background:var(--sea)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 6vw}
-pre{margin:28px 0 0;padding:18px 20px;overflow-x:auto;background:#10242e;color:#e9f5f9;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;border-radius:4px}
-pre span{color:#f7d358}
+.code{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
+@media(max-width:960px){.code{grid-template-columns:minmax(0,1fr)}}
+pre{margin:0;padding:20px 22px;overflow-x:auto;background:#10242e;color:#e9f5f9;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;border-radius:4px}
+pre span{color:#f7d358}pre i{font-style:normal;color:#f1a0b2}pre b{font-weight:400;color:#8fd3ea}pre u{text-decoration:none;color:#9db4bd}
 .two ul{padding:0;list-style:none}.two li{padding:9px 0;border-top:1px solid var(--line)}
 footer{border-top:1px solid var(--line);padding:22px var(--side) 34px}
 footer p{max-width:none}
 @media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.top p{margin-top:10px}}
-@media(max-width:620px){.uses,.sizes,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:7.2em minmax(0,1fr)}#card b{font-size:21px}#card{padding:11px 14px 9px;bottom:14px}.zoom{bottom:14px}form button{padding:0 16px}.map{height:400px}}
+@media(max-width:620px){.uses,.sizes,.two{grid-template-columns:minmax(0,1fr)}pre{padding:16px;font-size:13px}.bar{grid-template-columns:7.2em minmax(0,1fr)}#card b{font-size:21px}#card{padding:11px 14px 9px;bottom:14px}.zoom{bottom:14px}form button{padding:0 16px}.map{height:400px}}
 </style>
 </head>
 <body>
@@ -122,19 +124,54 @@ footer p{max-width:none}
     <div><h3>From a name</h3><p>First it checks a compressed list of names in many languages. Then a small model, trained from scratch on place names, compares the letters you typed with every town, which is how misspellings and unfamiliar spellings still land. A final check decides how sure it is.</p></div>
     <div><h3>From coordinates</h3><p>The world’s town, region and country borders are squeezed into one network of shared lines. The answer is whichever shape holds the point. The map above has no image behind it once it loads: every pixel’s colour comes from asking that file “where is this?”</p></div>
   </div>
-<pre><code>const { geocode, reverseGeocode } = await open()
+<div class="code">
+<pre><code><i>type</i> Place = {
+  name: <b>string</b>
+  region: <b>string</b> | <b>null</b> <u>// state</u>
+  country: <b>string</b>       <u>// "US"</u>
+  lat: <b>number</b>           <u>// its centre</u>
+  lng: <b>number</b>
+  confidence: <b>number</b>    <u>// 0 to 1</u>
+}
 
-geocode(<span>"San Fransisco CA"</span>)
-// San Francisco, California, US, with lat, lng and a confidence
+geocode(
+  text: <b>string</b>
+): Promise&lt;Place | <b>null</b>&gt;
 
-reverseGeocode(35.6595, 139.7005)
-// Shibuya, Tokyo, JP</code></pre>
+reverseGeocode(
+  lat: <b>number</b>,
+  lng: <b>number</b>
+): Promise&lt;Place | <b>null</b>&gt;</code></pre>
+<pre><code><i>import</i> { geocode, reverseGeocode }
+  <i>from</i> <span>"geocodelm"</span>
+
+<i>await</i> geocode(<span>"San Fransisco CA"</span>)
+{
+  name: <span>"San Francisco"</span>,
+  region: <span>"California"</span>,
+  country: <span>"US"</span>,
+  lat: 37.771,
+  lng: -122.3877,
+  confidence: 1
+}
+
+<i>await</i> reverseGeocode(35.6595, 139.7005)
+{
+  name: <span>"Shibuya"</span>,
+  region: <span>"Tokyo"</span>,
+  country: <span>"JP"</span>,
+  lat: 35.6595,
+  lng: 139.704,
+  confidence: 0.98
+}</code></pre>
+</div>
 </div></section>
 
 <section class="band"><div class="in">
   <h2>What isn’t there yet</h2>
   <div class="two">
     <div><h3>Being built now</h3><ul>
+      <li>A package to install. The code above is how you’ll call it, but it isn’t on npm yet.</li>
       <li>Better coverage of China, Japan, Australia, Canada, Latin America and Europe, including addresses as people write them there</li>
       <li>Regions and countries as answers. “Bavaria” gives Munich today.</li>
       <li>Postcodes, such as 90210 or SW1A 1AA</li>
@@ -169,6 +206,9 @@ const COLOURS = '012345611264562124506023546021234610123460012345611234563133556
 const canvas = $('world'), pen = canvas.getContext('2d'), pin = $('pin')
 const HOME = { lat: 22, lng: 6, zoom: 1 }
 let view = { ...HOME }, forward, reverse, at, drawn
+const round = (n, digits) => +n.toFixed(digits)
+const place = h => h && { name: h.name, region: h.region || null, country: h.country, lat: round(h.lat, 4), lng: round(h.lng, 4), confidence: round(h.confidence, 2) }
+const geocode = text => place(forward.forward(text)), reverseGeocode = (lat, lng) => place(reverse.reverse(lat, lng))
 const countries = new Intl.DisplayNames('en', { type: 'region' })
 const country = code => { try { return countries.of(code) } catch { return code } }
 
@@ -222,7 +262,7 @@ const time = ms => ms < 1 ? 'under 1\u00a0ms' : `${Math.round(ms)}\u00a0ms`
 function find(text, zoom = 60) {
   text = text.trim()
   if (!forward || !text) return
-  const start = performance.now(), hit = forward.forward(text), took = time(performance.now() - start)
+  const start = performance.now(), hit = geocode(text), took = time(performance.now() - start)
   if (!hit) { at = null; draw(); return say(`“${text}”`, 'No place found', `Found on your device in ${took}`) }
   at = [hit.lat, hit.lng]
   view = zoom === 1 ? { ...HOME, ...(canvas.clientWidth < 700 && { lng: hit.lng + 25 }) } : { lat: hit.lat, lng: hit.lng, zoom }
@@ -234,7 +274,7 @@ function where(x, y) {
   const [lat, lng] = toPlace(x, y)
   at = [lat, lng]; placePin()
   if (Math.abs(lat) > 90) { at = null; placePin(); return }
-  const start = performance.now(), hit = reverse.reverse(lat, lng), took = time(performance.now() - start)
+  const start = performance.now(), hit = reverseGeocode(lat, lng), took = time(performance.now() - start)
   say(spot(lat, lng), hit ? full(hit) : 'Open sea', `Found on your device in ${took}`)
 }
 function zoomTo(zoom) { view.zoom = Math.max(1, Math.min(600, zoom)); if (view.zoom === 1) view = { ...HOME, ...(canvas.clientWidth < 700 && at && { lng: at[1] }) }; draw() }

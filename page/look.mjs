@@ -28,5 +28,6 @@ await Promise.all([[1440, 900, "light"], [720, 900, "light"], [375, 780, "light"
   await page.fill("#text", "zzzz".repeat(400)); await page.press("#text", "Enter"); console.log(name, "long:", (await card()).slice(-90)); await page.fill("#text", " "); await page.press("#text", "Enter")
   await page.fill("#text", "San Fransisco CA"); await page.press("#text", "Enter"); await page.click("#all")
   await page.screenshot({ path: `${out}/${name}-full.png`, fullPage: true })
+  await page.locator(".how").screenshot({ path: `${out}/${name}-code.png` }); console.log(name, "code wider than its box:", await page.evaluate(() => [...document.querySelectorAll("pre")].map((p) => p.scrollWidth - p.clientWidth)))
 }))
 await browser.close(); server.close()

@@ -76,6 +76,26 @@ These modules wrap a finished package and never change its files, so `forward/bo
 **The owner's decisions at 14:46. They override a task's wording where the two differ.**
 
 1. **The public functions are `geocode()` and `reverseGeocode()`**, not `forward()` and `reverse()`. So `extras/api` offers `geocode(text, { near, country })`, `candidates(...)`, `places(...)` and `reverseGeocode(lat, lng)`, and so do its types, notes and examples. The packages underneath and the test scripts keep their present method names while people are working in them. The coordinator renames those in one go after the final packages are built, so don't rename them yourself.
+   **There is no `open()` for callers** (the owner, 15:30: "i want `await geocode(...)` and `await reverseGeocode(...)`"). This overrides every mention of an opened geocoder in a task's wording:
+   ```ts
+   import { geocode, reverseGeocode } from "geocodelm"
+   await geocode("San Fransisco CA")
+   await reverseGeocode(35.6595, 139.7005)
+   ```
+   All public functions are async module exports, `candidates` and `places` included. The first call loads the data and later calls reuse it. Each direction loads only its own files, so a page that only calls `geocode` never downloads the reverse data. Calls made at the same time share one load, and a load that failed is tried again by the next call. It has to work with no setup in browsers, Node and Workers, so `extras/api` settles how each one finds its files. `open()` and `create(files)` stay inside the packages for the test scripts.
+
+   **What they return** (settled 15:25, after the owner asked to see it): a promise of `Place | null`, and of `Place[]` from `candidates` and `places`.
+   ```ts
+   type Place = {
+     name: string
+     region: string | null
+     country: string
+     lat: number
+     lng: number
+     confidence: number
+   }
+   ```
+   Both functions return the same shape. `lat` and `lng` are the middle of the place and have 4 decimals, `confidence` has 2. A missing region is `null`, not `""`. There is no `city`, because it only repeats `name`. `kind`, `timezone` and `bounds` join this type when their parts are good enough, and `places` adds `start`, `end` and `text`. `extras/api` rounds and shapes the answers in one place. `page/index.html` shows this type, so tell the coordinator if it has to change. The reverse package's confidence is 0.98 for every answer today, even 180 km from the town in the Sahara: `reverse-final` makes it say something, or it is left out of reverse answers.
 2. **More villages.** Give the village store as much room as the scores allow at 5 and 10 MB. Look names up in local scripts too, not only in Latin letters: 15,431 of China's 16,056 towns and 2,072 of Japan's 2,190 in cities500 carry one. The rule for which villages to keep stays as it is.
 3. **Better coverage of China, Japan, Australia, Canada, Latin America and Europe.** A regional team started at 14:50. It owns `extras/regions` (reading addresses the way each country writes them, and districts and other areas that cities500 lacks) and `reverse/final` (the reverse packages at four sizes, with the wrong strips fixed, tiny areas right and better coverage in those regions). `reverse/final` starts from whatever `reverse/table` has when `runtime` is done with it. `audit-reverse` audits `reverse/final` if it's there.
 4. **Fix the weak spots**: answers to things that aren't places (24.6% on the tuning blanks, target under 5%), unseen names, the wrong strips, tiny areas.
