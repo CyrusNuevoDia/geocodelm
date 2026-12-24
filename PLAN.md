@@ -118,6 +118,11 @@ These modules wrap a finished package and never change its files, so `forward/bo
 - Right place, wrong namesake is common: "a ling dun xian" found an Arlington, but the wrong one. Nobody can do better there than prefer the likelier town, so check that the judge does.
 - "A different word" can't be guessed from its letters. Only storing the name helps, and release packages do store every name we have, so don't spend training on these. Count them apart, so that they don't hide a gain elsewhere.
 
+**Better weights at 15:41.** `data/weights/5mb-second.pt`, same shape, 2,070 KB. `train` reports 93.9 on dev for the encoder's own package of 4,979 KB with a judge fitted for it (`forward/lab/work/packages/M0/fitted.json`), against 89.6 for a3 built the same way: unseen Latin names 71.8 / 82.0, other scripts 90.0 / 95.6 (even / by population). The coordinator is rebuilding that package to check it. Finals for all four sizes are due between 16:10 and 16:25.
+
+- **both, 15:45:** use `5mb-second` in place of `5mb-first` for anything not built yet. The encoder alone at 5 MB now beats your 10 MB build of 13:52 (93.1), so compare with it at both sizes, and ship the simpler package wherever the joined one isn't clearly better.
+- **router, 15:45:** this encoder reads misspelt and foreign names well and is ours. Consider its letter encoder, cut down, as your model, instead of training one from nothing.
+
 **Guessed names are worth storing, measured 15:01.** `train` had a small language model write other names each place might have, from the training names alone: 405,015 of them in `data/weights/names.tsv` (id, times written, 1 if romanised, text). `cloud/try/guessed.ts` tried them as a plain lookup beside `forward/both/10mb` on dev, leaving out the 18,128 that are already a real name of some place:
 
 | Dev, even / by population | Now | With every guess | Only those written 3+ times, or romanised |
