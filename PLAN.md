@@ -63,9 +63,11 @@ The owner's orders: nothing of ours may use this Mac's CPU or GPU, the Modal bud
 | Several places in one text | "flight from Oslo to Lima" gives Oslo only | every place with its position in the text | `extras/text` |
 | Shared names | "Columbia" gives one answer | a ranked list, and `near` or `country` to settle it | `extras/text` |
 | Time zones | none | the IANA zone for every answer, both directions | `extras/zones` |
-| Postcodes | "90210" gives nothing | waits for the owner's yes to a 20 MB download | |
+| Postcodes | "90210" and "SW1A 1AA" give nothing | the town, with `kind: "postcode"`, and a ranked list where several countries use the same digits | `extras/postcodes` |
 
-These modules wrap a finished package and never change its files, so `forward/both`, the assembler and the auditors carry on as planned. `extras/api` joins them to any forward and reverse `dist` with one command, and the coordinator runs it on the final packages.
+These modules wrap a finished package and never change its files, so `forward/both`, the assembler and the auditors carry on as planned. **Postcodes were approved at 14:27** and have their own two engineers, a tester and a builder, due at 16:15. The data is `data/geonames-postcodes/allCountries.txt` on the volume (GeoNames, CC BY 4.0, sha256 of the zip 76c7a329ba8495ac47480e4d2ec0c7be4da4cdbc4e519e6e17424621a9776f6a). Whoever builds `extras/api` includes `extras/postcodes` too, if its NOTES.md is there by 16:15, and leaves a place for it if not. `postcode` is a fifth value of `kind`.
+
+`extras/api` joins them to any forward and reverse `dist` with one command, and the coordinator runs it on the final packages.
 
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
