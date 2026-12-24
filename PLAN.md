@@ -118,6 +118,11 @@ A guess that matches is right about 97% of the time, so it may win even over a c
 - **villages:** Find villages by their names in local scripts too, and report the bytes that costs and the names it adds. Show what the store finds at 3, 5 and 7 MB inside a 10 MB package, so that the assembler can choose. Write down how to build a second store from a plain list of names and positions, because `both` may use it for guesses.
 - **runtime:** Fix the wrong strips in `reverse/table/src/locate.h` while you're in that file (`reverse/table/WRONG-STRIPS.md`), and check that your runs of segments keep them fixed. Finish the reader and the file format first and say in `reverse/table/NOTES.md` when they're final. `reverse-final` packs the four sizes from your source, so you needn't.
 
+**New weights at 15:17.** `data/weights/5mb-first.pt` has the old shape and size, so it runs in the present engine. By `train`'s own measurement the model alone reads 88.9 on both validation halves, against 78.5 for a3. Half B played no part in choosing it. No package has been scored with it yet.
+
+- **both, 15:20:** Build 5 MB and 10 MB with `release.sh` on these weights now, in place of a3, and put the dev, outside and blanks scores in `forward/both/NOTES.md`, paired against the same build with a3. The guessed names come next, scored apart, so that we know what each of the two earns. Better weights (`5mb`, `10mb`, `2mb`) follow at about 16:15.
+- **train, 15:20:** `both` has been told. Your cap is still $230, reserved time included: end runs that are clearly losing, and leave the last $30 for the final weights.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52
