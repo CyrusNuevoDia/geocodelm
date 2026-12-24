@@ -120,6 +120,8 @@ These modules wrap a finished package and never change its files, so `forward/bo
 
 **Better weights at 15:41.** `data/weights/5mb-second.pt`, same shape, 2,070 KB. `train` reports 93.9 on dev for the encoder's own package of 4,979 KB with a judge fitted for it (`forward/lab/work/packages/M0/fitted.json`), against 89.6 for a3 built the same way: unseen Latin names 71.8 / 82.0, other scripts 90.0 / 95.6 (even / by population). The coordinator is rebuilding that package to check it. Finals for all four sizes are due between 16:10 and 16:25.
 
+**Checked at 15:50** (`cloud/try/check-encoder.sh M0`, kept in `data/check/M0`): 93.9 on dev at 4,979 KB is right. Real searches 380 of 441, about the same as before (375). But it answers 44.8% of non-places, where `forward/both/10mb` answers 24.6%, and the regional searches don't move: China 48, Japan 50, Australia 45, Canada 74, Latin America 64, Europe 64. So its cut-off needs work before it ships, and the regions need the packs.
+
 - **both, 15:45:** use `5mb-second` in place of `5mb-first` for anything not built yet. The encoder alone at 5 MB now beats your 10 MB build of 13:52 (93.1), so compare with it at both sizes, and ship the simpler package wherever the joined one isn't clearly better.
 - **router, 15:45:** this encoder reads misspelt and foreign names well and is ours. Consider its letter encoder, cut down, as your model, instead of training one from nothing.
 
@@ -182,7 +184,15 @@ It has far more data than a 1 MB router, no fitted weights and no model, and eac
 
 **What this can't show.** The test's truth comes partly from the same files the packs hold, so a high score there mostly means "stored and read correctly". Report rows by `source`, with rows written by hand and rows from Overture outlines apart, and report `bench/outside.ts` searches by country as the outside judge. With 250 to 900 searches a region, the ranges are several points wide.
 
-**An outside judge is coming: real addresses** (the owner allowed the download at 15:40, for testing only). The coordinator is drawing a random sample per country from Overture's 475 million addresses and will turn it into searches in `packs/judge`. Tuning searches will be there for the builders at about 16:00, with the command to score them. The sealed ones are for `attack` alone. Nothing from Overture's addresses may go into a pack, a router or a model's training data: not names, not postcodes, not positions. Leave `data/addresses` on the volume alone, except through that command.
+**The outside judge is here: real addresses** (15:50, the owner allowed the download for testing only). `packs/judge/README.md` explains it: 16,273 tuning searches in 38 countries, and 50,215 sealed ones for `attack` alone.
+
+```sh
+node packs/judge/score.ts <module or folder> --given --country=US [--misses]
+```
+
+- **Everyone building packs:** this is the score that counts most for the 98%, because its truth isn't in your data. Report it for each of your countries, by address and by town, beside the regional test. It has no China, United Kingdom, India, Korea, Argentina, Russia, Ukraine, Turkey or Greece.
+- **attack:** run `--sealed` once with the country given and once without, on the finished packs.
+- **Nothing from Overture's addresses may go into a pack, a router or training data:** not names, not postcodes, not positions. Learn from the misses in general terms, and don't open `data/addresses` directly.
 
 **What goes into a pack, fixed at 15:36 before any pack was scored.** All ADM1 to ADM4 areas and all postcodes first. Then settlements in this order until the pack is full: population, then seats of an area (PPLA and up), then number of other names, then GeoNames id. Names: the main name, the name in the country's own script, and other names as far as they fit. A pack is at most 1,000,000 bytes after brotli, all its files together. The code that all packs share isn't counted in a pack but is reported.
 
