@@ -54,9 +54,9 @@ console.log(`${name}: ${todo.length} searches to ask`)
 for (const c of todo) {
   const [lat, lng] = c.query.split(",")
   const response = await fetch(c.kind.startsWith("reverse") ? service.reverse(lat, lng) : service.search(c.query), { headers: { "User-Agent": "geocoder-benchmark/1.0" } })
-  // A refusal means we should stop asking, not record a wrong answer.
-  if (!response.ok) throw Error(`${name} answered ${response.status} after ${Object.keys(answers).length} searches`)
-  answers[key(c)] = service.read(await response.json())
+  // 400 is an answer: the service can't read that query. Any other refusal means we should stop asking.
+  if (!response.ok && response.status !== 400) throw Error(`${name} answered ${response.status} after ${Object.keys(answers).length} searches`)
+  answers[key(c)] = response.ok ? service.read(await response.json()) : null
   writeFileSync(saved, JSON.stringify(answers))
   await sleep(1200)
 }

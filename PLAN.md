@@ -6,7 +6,13 @@ Working notes for the build of 2026-12-24. Time limit: 19:00. From 17:30, only f
 
 Two packages, forward (text to place) and reverse (coordinates to place), each built around an encoder we train ourselves, at 1, 2, 5 and 10 MB. The size counts everything shipped, compressed. Both run in a browser and in Cloudflare Workers (1 s startup, no CPU limit to design for).
 
-Target: match Photon and Nominatim on the held real searches with 5 MB and no server.
+Target: beat Photon and Nominatim on the held real searches (bench/outside.ts --held) with 5 MB and no server. Set 11:21, before any package was scored on them:
+
+| Held searches | Forward (384) | Reverse (57) |
+|---|---|---|
+| Nominatim | 342 (89.1%) | 52 |
+| Photon | 337 (87.8%) | 51 |
+| Our baseline, no model | 261 (68.0%) | 42 |
 
 ## Rules
 
@@ -22,10 +28,11 @@ Target: match Photon and Nominatim on the held real searches with 5 MB and no se
 The demo draws the world by asking the package about every pixel, with no map data of its own. So besides `reverse(lat, lng)`, export from the same object:
 
 - `label(lats, lngs)`: two `Float64Array`s in, `{ town, region, country }` out, each an `Int32Array` of ids with -1 for none. It must agree with `reverse`, and be as fast as possible in bulk: aim for 200,000 points a second or better in one thread.
-- `names`: `{ town(id), region(id), country(id) }`, giving the readable name for an id, plus `towns(id)` for `{ lat, lng, population }`.
+- `towns`: how many town ids there are. `town(id)` gives `{ name, region, country, lat, lng, population }`, where region is a readable name and country an ISO code.
+- `index.js` of every package, both directions, has to import cleanly in a browser. So no static `node:` imports: get `node:fs` inside `open()`, which may be async.
 - Points at sea, more than about 10 km from land, get `null` from `reverse` and -1 from `label`. Coastlines will be visible, so train on sea points as well as land. `reverse/labels` finds sea by the absence of any country polygon.
 
-## Ettin, measured 11:35
+## Ettin, measured 11:15
 
 `data/ettin-17m` (MIT, hash checked): 3.90M network weights, 12.89M vocabulary weights. The 8,000 commonest pieces cover 98.4% of our names and searches. A search is 4-7 pieces at the median. `transformers` is in `/Volumes/Code/CyrusNuevoDia/tweet-lm/.venv` (another project: use it, don't change it).
 
