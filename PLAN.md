@@ -23,6 +23,14 @@ Target: beat Photon and Nominatim on the held real searches (bench/outside.ts --
 - Reverse weights learn from Overture (ODbL), so plan to release them under ODbL.
 - Nothing is pushed, published or deployed.
 
+## Extra places for forward, round two
+
+On the tuning half of the real searches, 36 of 340 city searches name a place GeoNames cities500 doesn't have, so no encoder can pass 89.4% there with that list alone. `forward/places/extra.py` writes `data/extra/places.jsonl`: 442,631 towns and villages that Overture maps and GeoNames lacks, with anything GeoNames knows within 25 km removed, so it holds no benchmark answers. Forward work may read that file, but still not `data/overture` or the raw GeoNames file. The names alone take 1,693 KB, so this is for 5 and 10 MB.
+
+Overture is ODbL, so build these packages with and without the extra places, and report both. Which one ships is the owner's call.
+
+Also answer countries and regions ("Deutschland", "Bavaria"). `Intl.DisplayNames` knows country names in every language for no bytes at all.
+
 ## The demo needs this from every reverse package
 
 The demo draws the world by asking the package about every pixel, with no map data of its own. So besides `reverse(lat, lng)`, export from the same object:
