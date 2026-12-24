@@ -109,7 +109,7 @@ def main():
             print(f"refused: this job could cost ${worst:.2f}, which could pass the ${LIMIT:.0f} limit", file=sys.stderr)
             return 3
         rows.append({"id": name, "dollars": worst, "open": True, "gpu": job["gpu"], "note": job["note"], "command": command[:200]})
-    for_you = pathlib.Path(__file__).parent / "for" / job["note"]
+    for_you = Path(__file__).parent / "for" / job["note"]
     if job["note"] and for_you.exists() and started - for_you.stat().st_mtime < 2400:
         print(for_you.read_text(), file=sys.stderr)
     try:
