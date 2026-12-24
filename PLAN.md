@@ -17,6 +17,18 @@ Target: match Photon and Nominatim on the held real searches with 5 MB and no se
 - Reverse weights learn from Overture (ODbL), so plan to release them under ODbL.
 - Nothing is pushed, published or deployed.
 
+## The demo needs this from every reverse package
+
+The demo draws the world by asking the package about every pixel, with no map data of its own. So besides `reverse(lat, lng)`, export from the same object:
+
+- `label(lats, lngs)`: two `Float64Array`s in, `{ town, region, country }` out, each an `Int32Array` of ids with -1 for none. It must agree with `reverse`, and be as fast as possible in bulk: aim for 200,000 points a second or better in one thread.
+- `names`: `{ town(id), region(id), country(id) }`, giving the readable name for an id, plus `towns(id)` for `{ lat, lng, population }`.
+- Points at sea, more than about 10 km from land, get `null` from `reverse` and -1 from `label`. Coastlines will be visible, so train on sea points as well as land. `reverse/labels` finds sea by the absence of any country polygon.
+
+## Ettin, measured 11:35
+
+`data/ettin-17m` (MIT, hash checked): 3.90M network weights, 12.89M vocabulary weights. The 8,000 commonest pieces cover 98.4% of our names and searches. A search is 4-7 pieces at the median. `transformers` is in `/Volumes/Code/CyrusNuevoDia/tweet-lm/.venv` (another project: use it, don't change it).
+
 ## Layout
 
 `forward/table`, `forward/encoder`, `forward/ettin`, `reverse/table` and `reverse/encoder` each hold their source, and one folder per size (`1mb`, `2mb`, `5mb`, `10mb`) with a `dist/`. `contenders/` is the earlier round, kept for its code.
