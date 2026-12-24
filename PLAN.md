@@ -30,15 +30,17 @@ The owner asked for 10x better. That means a tenth of the baseline's wrong answe
 | Test | Baseline wrong | Target | Best so far |
 |---|---|---|---|
 | Forward benchmark, mean over kinds (bench/score.ts) | 71.9% | 7.2%, so forwardMean 92.8 | 10.9% (forward/table/5mb, dev) |
-| Real forward searches our places can answer (tuning half, 379) | 100 | 10 | 25 (forward/table/5mb) |
+| Real forward searches our places can answer (tuning half, 379) | 95 | 9 | 9 (trial: forward/table with every name and the extra villages, 10 MB settings) |
 | Reverse, by population (bench/reverse.ts) | 20.4% | 2.0%, so headline 98.0 | not scored yet |
 
 "Can answer" leaves out 47 of the 426 tuning searches: 25 name a place that's in neither of our lists, and 22 are a bare name with a bigger namesake ("Athens" meaning the one in Georgia). Nobody can get the second group from the text alone. Against Photon and Nominatim, always quote the full set.
 
 What the tuning misses say:
 
-- The table without a model gets 353 of the 368 searches GeoNames can answer. The encoder's first packaged run (a1) gets 305, and only 3 that the table misses. So the encoder should judge the table's candidates, not replace them.
+- The encoder's first packaged run (a1) gets far fewer right than the table without a model, and only a handful that the table misses. So the encoder should judge the table's candidates, not replace them.
 - The benchmark holds out 15% of alternate names, including München, Warschau, Danzig and Nürnberg. A package people install must have them. `bench/queries.ts <dir> release` writes training files with every name. Score those builds only on real searches, never with bench/score.ts.
+- Trials at 12:34, with forward/table's code as it stood at 12:28. All right answers out of 426, then answerable ones still wrong out of 379: baseline 290 and 95, every name at 5 MB settings 366 and 14, every name plus villages at 10 MB settings 371 and 9. This is the half we tune on, so it only counts once the held half agrees.
+- Still wrong: country names ("Deutschland" gives Partizansk), addresses with only a postcode ("28 rue d'aubervilliers 75018"), "The Woodlands", "7 rue saitn eloi aigremont".
 
 ## Extra places for forward, round two
 
