@@ -23,6 +23,25 @@ Target: beat Photon and Nominatim on the held real searches (bench/outside.ts --
 - Reverse weights learn from Overture (ODbL), so plan to release them under ODbL.
 - Nothing is pushed, published or deployed.
 
+## The ceiling on real searches, found 12:52
+
+No amount of training beats Nominatim on the held real searches with the places we have. Counted by a fixed rule (some place we hold is within reach of the answer, carries a name in the query, and has no bigger namesake), our lists can answer:
+
+| | Tuning (426) | Held (384) |
+|---|---|---|
+| GeoNames cities500 alone | 370 | 331 |
+| With the Overture villages | 379 | 340 (88.5%) |
+| Nominatim, scored | asking now | 342 |
+| Photon, scored | asking now | 337 |
+
+The held column is totals only: no held search was listed, and decisions rest on the tuning column. The searches are asked bare in the original suite too ("Columbia" meaning Missouri), so the namesakes can't be fixed by reading more columns. 22 of the 426 are namesakes and 25 name places we don't have.
+
+So the research loop aims at the forward benchmark, and the real searches need more places. One standard error on 384 searches is about 6, so a lead of 2 to 5 is not a win. Judge the final comparison search by search on the same rows (McNemar), with and without the searches nobody could answer from the text.
+
+Memory: 680,000 places at 192 bytes each is about 130 MB, over the 128 MB Workers limit. The extra places therefore go in the table path only. The encoder keeps its vectors for cities500.
+
+The research loop's weights arrive at 16:40, after `forward/both` is built. Its build must take the weights as an argument, so the coordinator can rebuild with one command.
+
 ## The 10x target, set 12:30
 
 The owner asked for 10x better. That means a tenth of the baseline's wrong answers, on three tests:
@@ -48,7 +67,7 @@ What the tuning misses say:
 
 Training time is the limit: on this machine a step takes about 0.5 s once the reader is on, so 28 minutes is about 3,300 steps, and the encoder's validation mean still rose from 66.3 (a1) to 73.3 (a2). `forward/lab` makes training faster, then tries one change at a time on a fixed short budget and logs every run in `forward/lab/results.tsv`, wins and losses alike. The winner gets one long run, a second seed, and an independent check on rows the loop never scored.
 
-GPU timetable: `forward/encoder` and `reverse/encoder` until about 14:00, Ettin from 13:00, `forward/lab` in runs of at most 8 minutes until 15:30, then its long run until 16:30. Final packages by 17:15.
+GPU timetable: `forward/encoder` and `reverse/encoder` until about 14:00, Ettin from 13:00, `forward/lab` in runs of at most 8 minutes until 15:30, then its long run until 16:30. Ettin gets at most three runs of 15 minutes. Final packages by 17:15.
 
 ## Extra places for forward, round two
 

@@ -1,6 +1,6 @@
-// node bench/services.ts <photon|nominatim>
+// node bench/services.ts <photon|nominatim> [--tuning]
 //
-// Asks a public geocoding service the held searches, once, at under one request a second as its usage policy asks.
+// Asks a public geocoding service the held searches, or the tuning half, once, at under one request a second as its usage policy asks.
 // Answers are saved as a contender: node bench/outside.ts data/outside/services/<name> --held
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -34,7 +34,7 @@ const services: Record<string, Service> = {
 const name = process.argv[2]
 const service = services[name]
 if (!service) {
-  console.error("usage: node bench/services.ts <photon|nominatim>")
+  console.error("usage: node bench/services.ts <photon|nominatim> [--tuning]")
   process.exit(2)
 }
 const dir = new URL(`../data/outside/services/${name}/`, import.meta.url)
@@ -49,7 +49,7 @@ export const open = () => ({ forward: (text) => answers[text], reverse: (lat, ln
 
 const answers: Record<string, Answer> = existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8")) : {}
 const key = (c: (typeof cases)[0]) => (c.kind.startsWith("reverse") ? c.query.split(",").map(Number).join(",") : c.query)
-const todo = cases.filter((c) => isHeld(c.query) && !(key(c) in answers))
+const todo = cases.filter((c) => isHeld(c.query) === (process.argv[3] !== "--tuning") && !(key(c) in answers))
 console.log(`${name}: ${todo.length} searches to ask`)
 for (const c of todo) {
   const [lat, lng] = c.query.split(",")
