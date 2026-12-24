@@ -55,3 +55,9 @@ The demo draws the world by asking the package about every pixel, with no map da
 | 11:12 | contenders/floor | 1,423 KB | dev: exact 97/99, typos 0, unseen names 0 |
 | 11:12 | contenders/fuzzy (no model) | 1,437 KB | dev: typos 89/95, unseen Latin 37/48, unseen other scripts 59/71 |
 | 11:12 | contenders/table | 1,717 KB | dev: known names 15-22 uniform, 92-95 weighted, unseen 0-1 |
+| 11:20 | Photon, Nominatim | server | held real searches: see the target table |
+| 12:03 | contenders/floor | 1,423 KB | reverse dev by population: country 99.5, region 95.0, town 44.3, headline 79.6. By land area, town 49.4 |
+
+## Decisions
+
+- 12:05, reverse truth: the five additions to the town rule in `reverse/labels/NOTES.md` are accepted, and the points are final. The headline doesn't speak for places without mapped town areas (much of Pakistan, India, Vietnam, Iran, Nigeria and Bangladesh). Say so wherever it's quoted.
