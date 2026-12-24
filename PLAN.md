@@ -44,6 +44,12 @@ What the tuning misses say:
 - Nonsense gets confident answers: "N/A" gives Naha at 1.00, "asdfgh" Las Vegas at 0.98, "asdfgh qwerty" Santiago de Querétaro at 1.00. Real lists are full of blanks and placeholders, so round two must return null or a low confidence for them.
 - Still wrong: country names ("Deutschland" gives Partizansk), addresses with only a postcode ("28 rue d'aubervilliers 75018"), "The Woodlands", "7 rue saitn eloi aigremont".
 
+## Research loop, from 12:50
+
+Training time is the limit: on this machine a step takes about 0.5 s once the reader is on, so 28 minutes is about 3,300 steps, and the encoder's validation mean still rose from 66.3 (a1) to 73.3 (a2). `forward/lab` makes training faster, then tries one change at a time on a fixed short budget and logs every run in `forward/lab/results.tsv`, wins and losses alike. The winner gets one long run, a second seed, and an independent check on rows the loop never scored.
+
+GPU timetable: `forward/encoder` and `reverse/encoder` until about 14:00, Ettin from 13:00, `forward/lab` in runs of at most 8 minutes until 15:30, then its long run until 16:30. Final packages by 17:15.
+
 ## Extra places for forward, round two
 
 On the tuning half of the real searches, 36 of 340 city searches name a place GeoNames cities500 doesn't have, so no encoder can pass 89.4% there with that list alone. `forward/places/extra.py` writes `data/extra/places.jsonl`: 442,631 towns and villages that Overture maps and GeoNames lacks, with anything GeoNames knows within 25 km removed, so it holds no benchmark answers. Forward work may read that file, but still not `data/overture` or the raw GeoNames file. The names alone take 1,693 KB, so this is for 5 and 10 MB.
