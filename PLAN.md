@@ -71,6 +71,17 @@ These modules wrap a finished package and never change its files, so `forward/bo
 
 `extras/api` joins them to any forward and reverse `dist` with one command, and the coordinator runs it on the final packages.
 
+**Every reverse table has wrong strips, found 14:40.** Whole strips of the map 0.2 degrees thick get the wrong country. The cause, the fix and a test are in `reverse/table/WRONG-STRIPS.md`. Whoever owns `reverse/table` fixes it before the final packages, and `audit-reverse` runs `cloud/try/streaks.ts` on all four sizes and checks `reverse/encoder` for the same fault. The benchmark barely shows it, because it samples few points at sea and in empty country.
+
+**The owner's decisions at 14:46. They override a task's wording where the two differ.**
+
+1. **The public functions are `geocode()` and `reverseGeocode()`**, not `forward()` and `reverse()`. So `extras/api` offers `geocode(text, { near, country })`, `candidates(...)`, `places(...)` and `reverseGeocode(lat, lng)`, and so do its types, notes and examples. The packages underneath and the test scripts keep their present method names while people are working in them. The coordinator renames those in one go after the final packages are built, so don't rename them yourself.
+2. **More villages.** Give the village store as much room as the scores allow at 5 and 10 MB. Look names up in local scripts too, not only in Latin letters: 15,431 of China's 16,056 towns and 2,072 of Japan's 2,190 in cities500 carry one. The rule for which villages to keep stays as it is.
+3. **Better coverage of China, Japan, Australia, Canada, Latin America and Europe.** A regional team started at 14:50. It owns `extras/regions` (reading addresses the way each country writes them, and districts and other areas that cities500 lacks) and `reverse/final` (the reverse packages at four sizes, with the wrong strips fixed, tiny areas right and better coverage in those regions). `reverse/final` starts from whatever `reverse/table` has when `runtime` is done with it. `audit-reverse` audits `reverse/final` if it's there.
+4. **Fix the weak spots**: answers to things that aren't places (24.6% on the tuning blanks, target under 5%), unseen names, the wrong strips, tiny areas.
+
+`extras/api` includes `extras/regions` as it does the other parts, if its NOTES.md is there by 16:20, and leaves a place for it if not.
+
 **Schedule.** First versions by 15:45, new weights by 16:30, final packages by 17:20, audits until 18:00, everything written up by 18:45.
 
 ## The ceiling on real searches, found 12:52

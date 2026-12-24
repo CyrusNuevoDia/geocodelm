@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What geocodelm is</title>
+<meta name="claude:search" content="Explainer for geocodelm, a tiny offline geocoder and reverse geocoder. Type a place name or click the political world map and the page answers by itself, with no server. Below the map: what it is useful for, accuracy against Nominatim and Photon, accuracy by file size, how it works and what it can't do yet. Looks like a schoolroom wall map in blue and yellow.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#69bfdc,#0f4358);--ink:light-dark(#10242e,#eef6f8);--paper:light-dark(#fff,#0d2029);--sun:light-dark(#f7d358,#e2b93a);--pin:light-dark(#c9202b,#ff6a5e);--line:light-dark(#c9d3d7,#35505c);--soft:light-dark(#40565f,#b4c7ce);--side:max(5vw,16px,calc(50vw - 620px))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 Overpass,"Gill Sans","Trebuchet MS",sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) var(--side)}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(27px,3vw,38px);line-height:1.1;font-weight:800;text-wrap:balance;margin-bottom:.7em}
+h3{font-size:20px;line-height:1.25;font-weight:800;margin-bottom:.25em}
+p{max-width:66ch}a{color:inherit}
+small,.note{font-size:14px;line-height:1.45;color:var(--soft)}
+:focus-visible{outline:3px solid var(--pin);outline-offset:2px}
+
+.hero{background:var(--sea);padding:clamp(24px,3vw,40px) 0 0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 5vw;padding:0 var(--side);align-items:end}
+.top p{margin-top:14px}
+form{display:flex;gap:8px}
+input{flex:1;height:52px;padding:0 16px;font:600 18px Overpass,sans-serif;color:#10242e;background:#fff;border:0;border-radius:4px}
+button{font:600 16px Overpass,sans-serif;color:var(--ink);cursor:pointer;border:0;border-radius:4px;min-height:44px;padding:0 14px}
+form button{background:#10242e;color:#fff;padding:0 22px}
+#tries{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#tries button{background:light-dark(#ffffff80,#ffffff1f);font-weight:400;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tries button:hover{background:light-dark(#fff,#ffffff3d)}
+.map{position:relative;margin-top:22px;height:clamp(330px,46vw,600px);background:url(world.png) center 40%/cover no-repeat}
+.map.live{background:none}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+#pin{position:absolute;width:26px;height:36px;margin:-35px 0 0 -13px;fill:#d4232b;stroke:#fff;stroke-width:1.5;pointer-events:none}
+#pin[hidden]{display:none}
+#card{position:absolute;left:var(--side);bottom:18px;width:min(370px,calc(100% - 32px - 60px));padding:14px 18px 12px;background:#fff;color:#10242e;border-radius:4px;box-shadow:0 6px 0 #10242e2b}
+#card b{display:block;font-size:25px;line-height:1.15;font-weight:800;overflow-wrap:anywhere}
+#card small{color:#40565f;display:block}
+.zoom{position:absolute;right:var(--side);bottom:18px;display:grid;gap:6px}
+.zoom button{width:46px;height:46px;min-height:0;padding:0;background:#fff;color:#10242e;font-size:24px;font-weight:800}
+.zoom button svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2}
+
+.uses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 6vw}
+.uses li{list-style:none;border-top:3px solid var(--ink);padding-top:12px}.uses{padding:0}
+.uses dl{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);font-size:15.5px}
+.uses dt,.uses dd{padding:5px 0;border-top:1px solid var(--line)}
+.uses dd{font-weight:600}
+.sun{background:var(--sun);color:#10242e}.sun .note{color:#3f3819}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px 6vw;align-items:start}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;align-items:center;padding:7px 0}
+.bar i{display:flex;align-items:center;justify-content:flex-end;height:42px;padding-right:12px;font:800 18px Overpass,sans-serif;background:#10242e;color:#fff}
+.bar .them{background:#7b6a22}
+.bar small{display:block;color:inherit;opacity:.8}
+.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 6vw}
+.sizes .bar{grid-template-columns:4.2em minmax(0,1fr)}
+.sizes .track{background:light-dark(#e6eef1,#1b3541)}
+.sizes i{background:var(--sea);color:var(--ink);height:38px}
+.sizes .best i{background:var(--pin);color:light-dark(#fff,#10242e)}
+.how{background:var(--sea)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 6vw}
+pre{margin:28px 0 0;padding:18px 20px;overflow-x:auto;background:#10242e;color:#e9f5f9;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;border-radius:4px}
+pre span{color:#f7d358}
+.two ul{padding:0;list-style:none}.two li{padding:9px 0;border-top:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:22px var(--side) 34px}
+footer p{max-width:none}
+@media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.top p{margin-top:10px}}
+@media(max-width:620px){.uses,.sizes,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:7.2em minmax(0,1fr)}#card b{font-size:21px}#card{padding:11px 14px 9px;bottom:14px}.zoom{bottom:14px}form button{padding:0 16px}.map{height:400px}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="top">
+    <div>
+      <h1>A geocoder that fits in a web page</h1>
+      <p>geocodelm turns place names into coordinates, and coordinates into place names. It knows 237,941 towns and runs inside a browser tab or a Cloudflare Worker, with no geocoding service, API key or fee per lookup.</p>
+    </div>
+    <div>
+      <form id="ask"><input id="text" aria-label="Place to find" value="San Fransisco CA" autocomplete="off" spellcheck="false"><button>Find</button></form>
+      <div id="tries"></div>
+    </div>
+  </div>
+  <div class="map" id="map">
+    <canvas id="world" aria-label="World map. Click a spot to ask where it is."></canvas>
+    <svg id="pin" viewBox="0 0 26 36" hidden><path d="M13 35C9 25 1 21 1 12.500a12 12 0 0 1 24 0C25 21 17 25 13 35Z"/><circle cx="13" cy="12.500" r="4.200" fill="#fff"/></svg>
+    <div id="card" role="status"><small>Loading two files, about 4 MB in all</small><b>One moment</b></div>
+    <div class="zoom"><button id="closer" aria-label="Zoom in">+</button><button id="wider" aria-label="Zoom out">−</button><button id="all" aria-label="Show the whole world"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></button></div>
+  </div>
+</header>
+
+<section class="band"><div class="in">
+  <h2>What it’s useful for</h2>
+  <ul class="uses">
+    <li><h3>Cleaning up a messy location column</h3><p>Sign-up forms, profiles and spreadsheets hold whatever people typed. One pass gives each row a standard name and a point.</p>
+      <dl><dt>NYC</dt><dd>New York City, US</dd><dt>Muenchen</dt><dd>Munich, DE</dd><dt>sao paolo brasil</dt><dd>São Paulo, BR</dd></dl></li>
+    <li><h3>Saying where someone is, privately</h3><p>An app can show which town someone is in, from the phone’s position, without sending that position to anyone.</p>
+      <dl><dt>35.6595, 139.7005</dt><dd>Shibuya, Tokyo, JP</dd><dt>−22.95, −43.21</dt><dd>Rio de Janeiro, BR</dd></dl></li>
+    <li><h3>Working in bulk, or with no connection</h3><p>There’s no quota or rate limit, so a million rows cost only computing time. Once the files are loaded, it works offline too.</p></li>
+    <li><h3>Adding a location inside a Worker</h3><p>A Cloudflare Worker can place a request or a record on the map by itself, with no second service to call, pay for or wait on.</p></li>
+  </ul>
+  <p style="margin-top:34px"><b>Use something else</b> for street-level addresses, directions or search-as-you-type. geocodelm finds the town, so “17 rue de la banque, 75002 paris” gives Paris, not the building.</p>
+</div></section>
+
+<section class="band sun"><div class="in split">
+  <div><h2>On finding the town, it’s level with the big services</h2>
+    <p>We asked all three the same 441 real searches. Nominatim and Photon run on servers holding full OpenStreetMap data. Ours is a 10 MB download.</p></div>
+  <div><div id="rivals"></div>
+    <p class="note" style="margin-top:12px">Searches answered correctly, out of 441. The gaps are too small to call a winner. We tune on these searches, and many are French or German, so expect some difference on yours.</p></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Bigger files mostly buy better name matching</h2>
+  <div class="sizes"><div><h3>Name to place</h3><div id="fwd"></div></div><div><h3>Coordinates to place</h3><div id="rev"></div></div></div>
+  <p class="note" style="margin-top:20px">Score out of 100 on our own tests, which mix easy searches with hard ones such as typos and names the package has never seen. A simple exact-name lookup scores 28 on the first. The 10 MB name package adds the model we trained. The other sizes shown are compressed tables, and so are the two 2 MB files running the map above.</p>
+</div></section>
+
+<section class="band how"><div class="in">
+  <h2>How it works</h2>
+  <div class="two">
+    <div><h3>From a name</h3><p>First it checks a compressed list of names in many languages. Then a small model, trained from scratch on place names, compares the letters you typed with every town, which is how misspellings and unfamiliar spellings still land. A final check decides how sure it is.</p></div>
+    <div><h3>From coordinates</h3><p>The world’s town, region and country borders are squeezed into one network of shared lines. The answer is whichever shape holds the point. The map above has no image behind it once it loads: every pixel’s colour comes from asking that file “where is this?”</p></div>
+  </div>
+<pre><code>const { geocode, reverseGeocode } = await open()
+
+geocode(<span>"San Fransisco CA"</span>)
+// San Francisco, California, US, with lat, lng and a confidence
+
+reverseGeocode(35.6595, 139.7005)
+// Shibuya, Tokyo, JP</code></pre>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>What isn’t there yet</h2>
+  <div class="two">
+    <div><h3>Being built now</h3><ul>
+      <li>Better coverage of China, Japan, Australia, Canada, Latin America and Europe, including addresses as people write them there</li>
+      <li>Regions and countries as answers. “Bavaria” gives Munich today.</li>
+      <li>Postcodes, such as 90210 or SW1A 1AA</li>
+      <li>Several places in one text: “flight from Oslo to Lima”</li>
+      <li>A ranked list for shared names, such as Columbia</li>
+      <li>Time zones, and coordinates typed as text</li>
+      <li>About two million more villages, if they fit</li></ul></div>
+    <div><h3>Known weak spots</h3><ul>
+      <li>It answers too much. The 10 MB package still gives a town for about 25% of inputs that aren’t places, and the table versions, like the one above, do it more often. Try “asdfgh”.</li>
+      <li>In the 10 MB package, names it has never seen are right 71% of the time in Latin letters and 87% in other scripts.</li>
+      <li>The map has a few thin streaks, mostly in western Canada and Greenland. Those strips give the wrong answer, a fault we found while drawing this map and are fixing. Tiny areas can be wrong too: the Vatican comes out as Rome.</li>
+      <li>The final sealed test hasn’t been opened, and nothing is released yet.</li></ul></div>
+  </div>
+</div></section>
+
+<footer><p class="note">Work in progress, 24 December 2026. Place names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Borders: <a href="https://overturemaps.org/">Overture Maps Foundation</a>, including © OpenStreetMap contributors, ODbL.</p></footer>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id)
+const bars = (rows, max, row) => rows.map(row).join('')
+$('rivals').innerHTML = bars([['geocodelm','10 MB',375],['Nominatim','public server',374],['Photon','public server',382]], 441, ([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${v/4.41}%">${v}</i></div>`)
+const size = (rows) => rows.map(([mb,v],k) => `<div class="bar${k==3?' best':''}"><b>${mb} MB</b><div class="track"><i style="width:${v}%">${v.toFixed(1)}</i></div></div>`).join('')
+$('fwd').innerHTML = size([[1,70.3],[2,82],[5,88.9],[10,93.1]])
+$('rev').innerHTML = size([[1,97.9],[2,98.9],[5,99.5],[10,99.6]])
+
+const tries = ['NYC','北京','الرياض','Constantinople','sao paolo brasil','Paris, Texas','17 rue de la banque, 75002 paris']
+for (const t of tries) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dir = 'auto'; b.onclick = () => { $('text').value = t; find(t) }; $('tries').append(b) }
+
+const LAND = [[247,211,88],[241,160,178],[164,205,116],[244,168,98],[184,163,214],[250,232,160],[226,126,112]]
+const COLOURS = '0123456112645621245060235460212346101234600123456112345631335560123456012345601234561323456012346201246560123456013345602436561323406012346601234560153556112646611254563133456012345601234560124456012345601234560123456012345601234500123456012345601234560'
+const canvas = $('world'), pen = canvas.getContext('2d'), pin = $('pin')
+const HOME = { lat: 22, lng: 6, zoom: 1 }
+let view = { ...HOME }, forward, reverse, at, drawn
+const countries = new Intl.DisplayNames('en', { type: 'region' })
+const country = code => { try { return countries.of(code) } catch { return code } }
+
+// CSS pixels for a degree of longitude at the middle of the view. Latitude is stretched to keep shapes true there.
+const scale = () => Math.max(canvas.clientWidth / 360, canvas.clientHeight / 150) * view.zoom
+const stretch = () => 1 / Math.cos(view.zoom > 1.5 ? view.lat * Math.PI / 180 : .3)
+const toXY = (lat, lng) => { let d = lng - view.lng; d -= 360 * Math.round(d / 360); return [canvas.clientWidth / 2 + d * scale(), canvas.clientHeight / 2 - (lat - view.lat) * scale() * stretch()] }
+const toPlace = (x, y) => { const lng = view.lng + (x - canvas.clientWidth / 2) / scale(); return [view.lat - (y - canvas.clientHeight / 2) / scale() / stretch(), lng - 360 * Math.round(lng / 360)] }
+
+function placePin() {
+  if (!at) return pin.setAttribute('hidden', '')
+  const [x, y] = toXY(...at)
+  pin.removeAttribute('hidden'); pin.style.left = x + 'px'; pin.style.top = y + 'px'
+}
+function draw() {
+  placePin()
+  if (!reverse || !canvas.clientWidth) return
+  // At most about 900,000 questions for one picture.
+  const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(9e5 / canvas.clientWidth / canvas.clientHeight))
+  const w = canvas.width = Math.round(canvas.clientWidth * ratio), h = canvas.height = Math.round(canvas.clientHeight * ratio)
+  const lats = new Float64Array(w * h), lngs = new Float64Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = toPlace((x + .5) / ratio, (y + .5) / ratio)
+    lats[y * w + x] = Math.max(-90, Math.min(90, p[0])); lngs[y * w + x] = p[1]
+  }
+  const { country: c, region: r, town: t } = reverse.label(lats, lngs)
+  const image = pen.createImageData(w, h), out = image.data, towns = view.zoom > 25, regions = view.zoom > 4
+  const night = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'
+  const light = night ? .72 : 1
+  const shade = id => ((Math.imul(id + 1, 2654435761) >>> 24) / 255 - .5) * 22
+  for (let i = 0; i < w * h; i++) {
+    if (c[i] < 0 || lats[i] > 84 || lats[i] < -89.900) continue
+    const right = i % w < w - 1 ? i + 1 : i, below = i + w < w * h ? i + w : i
+    const edge = a => a[i] !== a[right] || a[i] !== a[below]
+    const base = edge(c) ? [58,52,66] : LAND[COLOURS[c[i]] ?? c[i] % LAND.length]
+    const move = edge(c) ? 0 : regions && edge(r) ? -75 : towns && edge(t) ? -38 : towns && t[i] >= 0 ? shade(t[i]) : 0
+    out[i * 4] = (base[0] + move) * light; out[i * 4 + 1] = (base[1] + move) * light; out[i * 4 + 2] = (base[2] + move) * light; out[i * 4 + 3] = 255
+  }
+  pen.putImageData(image, 0, 0)
+  $('map').classList.add('live')
+}
+function say(small, big, last) {
+  const [a, b, c] = ['small', 'b', 'small'].map(x => document.createElement(x))
+  a.textContent = small; b.textContent = big; c.textContent = last
+  b.dir = 'auto'; $('card').replaceChildren(a, b, c)
+}
+const spot = (lat, lng) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lng).toFixed(3)}° ${lng < 0 ? 'W' : 'E'}`
+const full = h => [h.name, h.region !== h.name && h.region, country(h.country)].filter(Boolean).join(', ')
+const time = ms => ms < 1 ? 'under 1\u00a0ms' : `${Math.round(ms)}\u00a0ms`
+
+function find(text, zoom = 60) {
+  text = text.trim()
+  if (!forward || !text) return
+  const start = performance.now(), hit = forward.forward(text), took = time(performance.now() - start)
+  if (!hit) { at = null; draw(); return say(`“${text}”`, 'No place found', `Found on your device in ${took}`) }
+  at = [hit.lat, hit.lng]
+  view = zoom === 1 ? { ...HOME, ...(canvas.clientWidth < 700 && { lng: hit.lng + 25 }) } : { lat: hit.lat, lng: hit.lng, zoom }
+  draw()
+  say(`“${text}”${hit.confidence < .3 ? ', best guess' : ''}`, full(hit), `${spot(hit.lat, hit.lng)}. Found on your device in ${took}`)
+}
+function where(x, y) {
+  if (!reverse) return
+  const [lat, lng] = toPlace(x, y)
+  at = [lat, lng]; placePin()
+  if (Math.abs(lat) > 90) { at = null; placePin(); return }
+  const start = performance.now(), hit = reverse.reverse(lat, lng), took = time(performance.now() - start)
+  say(spot(lat, lng), hit ? full(hit) : 'Open sea', `Found on your device in ${took}`)
+}
+function zoomTo(zoom) { view.zoom = Math.max(1, Math.min(600, zoom)); if (view.zoom === 1) view = { ...HOME, ...(canvas.clientWidth < 700 && at && { lng: at[1] }) }; draw() }
+
+$('ask').onsubmit = e => { e.preventDefault(); find($('text').value) }
+$('closer').onclick = () => { if (view.zoom === 1 && at) { view.lat = at[0]; view.lng = at[1] } zoomTo(view.zoom * 3) }
+$('wider').onclick = () => zoomTo(view.zoom / 3)
+$('all').onclick = () => zoomTo(1)
+let from
+canvas.onpointerdown = e => { from = { x: e.offsetX, y: e.offsetY, lat: view.lat, lng: view.lng, moved: false }; canvas.setPointerCapture(e.pointerId); drawn = null }
+canvas.onpointermove = e => {
+  if (!from || !reverse) return
+  const dx = e.offsetX - from.x, dy = e.offsetY - from.y
+  if (!from.moved && Math.hypot(dx, dy) < 6) return
+  if (!from.moved) { from.moved = true; drawn = document.createElement('canvas'); drawn.width = canvas.width; drawn.height = canvas.height; drawn.getContext('2d').drawImage(canvas, 0, 0) }
+  const ratio = canvas.width / canvas.clientWidth
+  pen.clearRect(0, 0, canvas.width, canvas.height); pen.drawImage(drawn, dx * ratio, dy * ratio)
+  view.lng = from.lng - dx / scale(); view.lat = Math.max(-60, Math.min(80, from.lat + dy / scale() / stretch())); placePin()
+}
+canvas.onpointerup = e => { const f = from; from = null; if (!f) return; if (f.moved) draw(); else where(e.offsetX, e.offsetY) }
+canvas.onpointercancel = () => { if (from?.moved) draw(); from = null }
+
+let wait
+const resized = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(draw, 80) })
+resized.observe(canvas)
+const themed = new MutationObserver(draw)
+themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
+// The two .bin files are stored as base64 text, because a shared page can't serve them as they are.
+const fetched = async path => { const answer = await fetch(new URL(path, document.baseURI)); if (!answer.ok) throw Error(`${path}: ${answer.status}`); return answer }
+async function load(folder, names) {
+  const { create } = await import(new URL(`${folder}/index.js`, document.baseURI).href)
+  const files = await Promise.all(names.map(async name => {
+    if (!name.endsWith('.bin')) return [name, await (await fetched(`${folder}/${name}`)).arrayBuffer()]
+    const text = await (await fetched(`${folder}/${name.replace('.bin', '.txt')}`)).text()
+    return [name, Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer]
+  }))
+  return create(Object.fromEntries(files))
+}
+try {
+  reverse = await load('reverse', ['map.bin', 'map.wasm']); draw()
+  forward = await load('forward', ['names.txt', 'places.bin', 'aliases.txt', 'sounds.txt', 'kernel.wasm']); find($('text').value, 1)
+} catch (error) {
+  console.error(error)
+  say('This viewer blocked the two files', 'The live map couldn’t start', 'Everything below still applies')
+}
+}
+</script>
+</body>
+</html>
