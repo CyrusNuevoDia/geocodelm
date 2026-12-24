@@ -8,8 +8,10 @@ const geocoder = await open()
 const startup = performance.now() - began
 
 const results = queries.map(({ kind, query }) => {
+  const reverse = kind === "reverse"
+  if (!(reverse ? geocoder.reverse : geocoder.forward)) return { skipped: true }
   const at = performance.now()
-  const hit = kind === "reverse" ? geocoder.reverse(...query.split(",").map(Number)) : geocoder.forward(query)
+  const hit = reverse ? geocoder.reverse(...query.split(",").map(Number)) : geocoder.forward(query)
   return { hit, ms: performance.now() - at }
 })
 process.stdout.write(JSON.stringify({ startup, results }))

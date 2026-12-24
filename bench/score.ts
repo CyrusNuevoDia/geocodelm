@@ -2,6 +2,7 @@
 //
 // A contender is a dist/ folder whose index.js exports open(): { forward(text), reverse(lat, lng) }.
 // Both return { lat, lng, name, region, country, confidence } or null. Everything it needs is in dist/.
+// A package for one direction leaves the other method out, and is only scored on what it offers.
 import { execFileSync } from "node:child_process"
 import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -34,8 +35,8 @@ function run(split: string) {
     ["--permission", `--allow-fs-read=${dist}/*`, `--allow-fs-read=${runner}`, runner, pathToFileURL(resolve(dist, "index.js")).href],
     { input: JSON.stringify(rows.map(({ kind, query }) => ({ kind, query }))), maxBuffer: 1 << 28 },
   )
-  const { startup, results } = JSON.parse(output.toString()) as { startup: number; results: { hit: Hit; ms: number }[] }
-  return { startup, rows: rows.map((row, i) => ({ ...row, ...results[i] })) }
+  const { startup, results } = JSON.parse(output.toString()) as { startup: number; results: { hit: Hit; ms: number; skipped?: boolean }[] }
+  return { startup, rows: rows.map((row, i) => ({ ...row, ...results[i] })).filter((r) => !r.skipped) }
 }
 
 // The confidence cut-off always comes from dev, so test never tunes anything.
@@ -55,7 +56,15 @@ const sizes = readdirSync(dist, { withFileTypes: true, recursive: true })
   .map((f) => readFileSync(resolve(f.parentPath, f.name)))
   .map((bytes) => Math.min(bytes.length, brotliCompressSync(bytes).length))
 const kinds = [...new Set(rows.map((r) => r.kind))].filter((k) => k !== "fake")
-const forward = rows.filter((r) => r.kind !== "reverse").map((r) => r.ms)
+const correct = Object.fromEntries(
+  kinds.map((k) => {
+    const of = (s: string) => rows.filter((r) => r.kind === k && r.sample === s)
+    return [k, { uniform: rate(of("uniform"), right), weighted: rate(of("weighted"), right) }]
+  }),
+)
+const forward = Object.entries(correct).filter(([k]) => k !== "reverse").flatMap(([, c]) => [c.uniform, c.weighted])
+const speed = (rs: typeof rows) => rs.length ? { p50: percentile(rs.map((r) => r.ms), 0.5), p95: percentile(rs.map((r) => r.ms), 0.95) } : undefined
+const forwardRows = rows.filter((r) => r.kind !== "reverse")
 
 console.log(
   JSON.stringify(
@@ -63,14 +72,11 @@ console.log(
       split,
       kilobytes: Math.round(sizes.reduce((a, b) => a + b, 0) / 1000),
       startupMs: Math.round(startup),
-      forwardMs: { p50: percentile(forward, 0.5), p95: percentile(forward, 0.95) },
-      fakesAnswered: rate(rows.filter((r) => r.kind === "fake"), answered),
-      correct: Object.fromEntries(
-        kinds.map((k) => {
-          const of = (s: string) => rows.filter((r) => r.kind === k && r.sample === s)
-          return [k, { uniform: rate(of("uniform"), right), weighted: rate(of("weighted"), right) }]
-        }),
-      ),
+      forwardMs: speed(forwardRows),
+      reverseMs: speed(rows.filter((r) => r.kind === "reverse")),
+      fakesAnswered: forwardRows.length ? rate(rows.filter((r) => r.kind === "fake"), answered) : undefined,
+      forwardMean: forward.length ? +(forward.reduce((a, b) => a + b) / forward.length).toFixed(1) : undefined,
+      correct,
     },
     null,
     2,
