@@ -41,7 +41,9 @@ The owner's orders: nothing of ours may use this Mac's CPU or GPU, the Modal bud
 |---|---|---|---|---|
 | Table, no model | 70.3 | 82.0 | 88.9 | 88.9 (4,003 KB) |
 | Encoder with rules and memory | | | 89.3 | 91.0 (5,787 KB) |
-| Both, by its own scoring, unconfirmed | | | | 93.25 |
+| Both (13:52 build), scored with `bench/score.ts` at 14:28 | | | | 93.1 |
+
+The target of 92.8 is met on dev, which we tune on. Only the sealed test settles it. Of the 6.9 points still lost, 4.1 are other names in Latin letters that training never saw, and 1.8 are the same in other scripts.
 
 | Reverse dev, headline | 1 MB | 2 MB | 5 MB | 10 MB |
 |---|---|---|---|---|
