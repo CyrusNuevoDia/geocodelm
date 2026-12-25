@@ -1,0 +1,27 @@
+travel Partiamo da {a} venerdì sera, dormiamo a {b} e domenica siamo a {c}.
+travel* Qualcuno ha fatto {a} - {b} in bici? Pensavo di fermarmi a {c}.
+travel Giorno 1: {a}\nGiorno 2: {b}\nGiorno 3: riposo\nGiorno 4: {c}
+travel Prenotazione confermata: tre notti, {a:c}, colazione inclusa.
+travel* I nonni abitano a {a:r}, ci andiamo per Natale.
+job* Agente di vendita per {a}, {b} e dintorni. Auto aziendale.
+news* Il sindaco di {a} promette che la strada per {b} riaprirà entro l'estate.
+news Tre abitanti di {a} sono rimasti feriti nel crollo di un muro.
+news {a} (ANSA) - I carabinieri hanno recuperato sei quadri rubati.
+shipping Mittente: {a:c}\nDestinatario: {b:c}\nPeso: 35 kg
+shipping* Caricare a {a}, lasciare due bancali a {b}, il resto a {c}.
+list Date del tour: 3 maggio {a}, 5 maggio {b}, 8 maggio {c}
+table nome;città;età\nGiulia;{a};41\nAhmed;{b};29\nCarla;{c};35
+chat sei già a {a}? io sono ancora bloccato a {b}
+chat* sabato {a} e domenica {b}, va bene?
+news Il prato dello stadio di [Prato=Prato,IT] è da rifare, dice la società.
+none Come va? Io bene, grazie.
+none Bari non si gioca, disse l'arbitro al ragazzo che barava.
+none Leonardo ha perso le chiavi nella neve.
+none Orange e Amazon hanno firmato un accordo.
+none Firenze Rossi e Asia Conti sono le nuove rappresentanti di classe.
+none Errore 500: il server non risponde.
+none In allegato la fattura di marzo. Saluti, Dott. Milano
+none La pace è una cosa seria, la guerra pure.
+none Massa e volume non sono la stessa cosa.
+none Paris Hilton ha cambiato pettinatura.
+none Federico Fellini amava i circhi.

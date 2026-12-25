@@ -1,0 +1,23 @@
+travel Cuma akşamı {a} şehrinden çıkıyoruz, gece {b}, pazar günü {c}.
+travel Uçuş: {a} - {b}, 14 Ağustos, iki yetişkin, bir bavul
+travel 1. gün: {a}\n2. gün: {b}\n3. gün: dinlenme\n4. gün: {c}
+travel Rezervasyonunuz onaylandı: üç gece, {a:c}, kahvaltı dahil.
+travel* Dedemler {a:r} tarafında oturuyor, bayramda oradayız.
+job Yazılım geliştirici, {a} veya uzaktan, tam zamanlı
+job Ofislerimiz: {a}, {b}, {c}. Seçim sizin.
+news* Kar nedeniyle okullar tatil: {a}, {b}, {c}.
+news {a} (AA) - Polis, çalınan altı tabloyu buldu.
+list {a}, {b}, {c}, {d}
+list Tarihler: 3 Mayıs {a}, 5 Mayıs {b}, 8 Mayıs {c}
+news [Batman=Batman,TR] sinemasında Batman filmi gösterildi, salon doldu.
+chat [Van=Van,TR] gölünü gördün mü, yoksa hâlâ [İstanbul=Istanbul,TR] trafiğinde misin
+none Of ya, yine mi yağmur yağıyor.
+none Batman filmini üç kere izledim, sıkılmadım.
+none Ordu komutanı törende kısa bir konuşma yaptı.
+none Muş gibi yapma, her şeyi biliyorum.
+none Mart faturası ektedir. Saygılar, Deniz Konyalı
+none haha tamam yarın görüşürüz
+none Paris Hilton yeni bir parfüm çıkardı.
+none Toplantı salıya alındı, salon aynı.
+none Portakal tatlı, elma ekşi.
+none İki hamburger ve bir kola, lütfen.

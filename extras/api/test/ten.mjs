@@ -1,0 +1,15 @@
+// node extras/api/test/ten.mjs <joined dist>   The ten calls in NOTES.md.
+import { resolve } from "node:path"
+const { geocode, candidates, places, reverseGeocode } = await import(resolve(process.argv[2], "index.js"))
+const short = (p) => p && Object.fromEntries(Object.entries(p))
+const show = async (code, answer) => console.log(`${code}\n${[await answer].flat().map((p) => `// ${JSON.stringify(short(p))}`).join("\n")}\n`)
+await show(`await geocode("San Fransisco CA")`, geocode("San Fransisco CA"))
+await show(`await geocode("New York")`, geocode("New York"))
+await show(`await geocode("Bayern")`, geocode("Bayern"))
+await show(`await geocode("28 rue d'Aubervilliers 75018")`, geocode("28 rue d'Aubervilliers 75018"))
+await show(`await geocode("48°51'24\\"N 2°21'8\\"E")`, geocode("48°51'24\"N 2°21'8\"E"))
+await show(`await geocode("London", { country: "CA" })`, geocode("London", { country: "CA" }))
+await show(`await geocode("asdfgh qwerty")`, geocode("asdfgh qwerty"))
+await show(`await candidates("Columbia", { near: { lat: 38.6, lng: -92.6 }, limit: 3 })`, candidates("Columbia", { near: { lat: 38.6, lng: -92.6 }, limit: 3 }))
+await show(`await places("We moved from Paris, Texas to Osaka in Japan.")`, places("We moved from Paris, Texas to Osaka in Japan."))
+await show(`await reverseGeocode(35.6595, 139.7005)`, reverseGeocode(35.6595, 139.7005))

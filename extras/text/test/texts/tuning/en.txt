@@ -1,0 +1,59 @@
+travel We land in {a} on Friday night, pick up the car and drive to {b} the next morning. Two nights there, then home via {c}.
+travel Day 1: {a}\nDay 2: {b} (long drive, leave early)\nDay 3: rest\nDay 4: {c}, then the night train back
+travel Flight from {a} to {b}, 23 March, 2 adults, 1 checked bag
+job We're hiring nurses for our clinic in {a:r}. Night shifts, relocation help, full benefits from day one.
+job Warehouse operative needed in {a}. Forklift licence a plus. Start Monday.
+job Our offices are in {a}, {b} and {c}, and this role can sit in any of them.
+job* Field sales rep covering {a}, {b} and the villages in between. Company car, uncapped commission, honest boss.
+news* The mayor of {a} has promised to reopen the bridge to {b} by the end of the summer.
+news Two climbers from {a} were found safe on Sunday after three days on the mountain.
+news* Heavy rain closed schools in {a}, {b} and {c} on Wednesday, and forecasters expect more before the weekend.
+news Police in {a:c} are asking for witnesses after a painting worth two million was taken from a private home.
+news The company said it would move about 300 jobs from {a} to {b} over the next two years, a decision the union called shameful.
+news* An earthquake of magnitude 5.8 struck 40 kilometres north of {a} early on Thursday. It was felt as far away as {b}.
+news Talks in {a} broke down again last night, and both delegations are flying home.
+shipping* Driver note: collect in {a}, drop half in {b}, rest goes to {c}. Gate code 4471.
+shipping Can you quote for three crates of machine parts, {a} to {b}, before month end?
+signature Karen Whitfield\nRegional Manager, Hollis & Dunn\n14 Station Road, {a:r}\nTel 555 0142
+signature Best,\nTomasz\n--\nTomasz Zielonka | Product Designer | {a}
+signature Dr Amina Yusuf\nDepartment of Marine Biology\n{a:c}\namina.yusuf@example.org
+signature Sent from my phone, somewhere between {a} and {b}
+list - {a}\n- {b}\n- {c}\n- milk, eggs, batteries for the torch
+list* Branches: {a} | {b} | {c} | {d}
+table City,Country,Customers\n{a},{a.c},1204\n{b},{b.c},877\n{c},{c.c},93
+table order;ship_to;total\n1009;{a:c};39.90\n1010;{b:c};12.00
+table* depart  arrive  km\n{a}  {b}  61\n{b}  {c}  148\n{c}  {a}  97
+chat* ok so sat we do {a} and sunday {b}? or other way round, don't mind
+chat she's from {a:r}, i think her brother still lives there
+chat Will Austin be in [Austin=Austin,US] when Charlotte gets to [Charlotte=Charlotte,US]?
+job Boston Dynamics-style robotics startup in [Leeds=Leeds,GB] seeks a controls engineer.
+chat Florence says [Florence=Florence,IT] was packed and Victoria never even left [London=London,GB]
+none It was so nice of you to call. Reading your letter made my whole week.
+none Orange customers will see higher mobile bills from April.
+none Florence Nightingale wrote more than two hundred books and reports.
+none Austin Powers is still the best costume at any party.
+none Charlotte and Sydney are arguing about who gets the window seat.
+none The phoenix rises from the ashes, says the tattoo on his arm.
+none Troy, please bring the blue folder to the meeting at 3.
+none 2 eggs, 100 g flour, a pinch of salt, half a glass of milk. Rest for an hour.
+none Chelsea Clinton spoke for about twenty minutes.
+none The Trojan virus was found in an attachment called invoice.pdf.
+none Error 503: upstream connect error or disconnect before headers.
+none Mercedes left her keys in the Mercedes again.
+none Amazon says the parcel is with the driver. Total: $42.18.
+none The Jordan family next door has a new dog called Boston.
+none Denzel Washington turned the part down twice.
+none Hope you feel better soon! Take your time.
+none She scored 40 points, wore Jordans, and thanked her coach.
+none My hamburger was cold and the frankfurter was worse.
+none Bill Gates, Warren Buffett and Jamie Dimon are on the panel.
+none Dakota Johnson read the script on a plane and said yes at once.
+none The match ended in a draw after extra time, and nobody was happy.
+none Grant, Wade and Tyler are off sick. Can Carson cover?
+none Please find attached the minutes. Regards, Sherman Oakes, Treasurer
+none Bristol Myers Squibb reports earnings on Thursday.
+none TODO: fix the login bug, water the plants, ring Chester back
+none He plays bass, she sings, and Kent is on drums.
+none Georgia O'Keeffe painted flowers so large that nobody could ignore them.
+none To be sold as seen. No returns, no refunds, cash only.
+news Orange is closing its shop in [Orange=Orange,FR], a town in the south of [France=FR] better known for its Roman theatre.

@@ -1,0 +1,30 @@
+travel* ¿Alguien ha hecho la ruta de {a} a {b} en moto? Pensaba parar en {c} a comer.
+travel Día 1: {a}\nDía 2: {b}\nDía 3: descanso y playa\nDía 4: {c}
+travel Reserva confirmada: cuatro noches en {a:c}, desayuno incluido.
+job Ingeniero de datos, {a} o teletrabajo. Inglés alto y ganas de aprender.
+job* Comercial para la zona de {a} y {b}. Coche de empresa y comisiones.
+job Tenemos oficinas en {a}, {b} y {c}. Tú eliges desde dónde trabajar.
+news* El alcalde de {a} anunció que las obras de la carretera a {b} terminarán en otoño.
+news Tres vecinos de {a} resultaron heridos leves tras el derrumbe de un muro.
+news {a} (EFE).- La policía detuvo ayer a cuatro personas acusadas de falsificar entradas.
+shipping Origen: {a:c}\nDestino: {b:c}\nPeso: 87 kg\nFrágil
+signature Lucía Ferrer\nResponsable de compras\nC/ del Olmo 8, {a:r}\nTel. 555 210 334
+signature Un abrazo,\nJavier\nEnviado desde {a}
+list {a}, {b}, {c}, {d}
+table nombre;ciudad;edad\nMarta;{a};41\nIván;{b};29\nNoelia;{c};35
+none Santiago y Mercedes se casan en junio, por fin.
+none El león salió de la jaula y nadie se dio cuenta.
+none Me pidió paz, libertad y esperanza, y yo solo tenía un café.
+none La victoria fue justa y el progreso del equipo es evidente.
+none Compra pan, tomates, cebollas y una barra de chocolate.
+none Francisco de Quevedo escribía mejor enfadado.
+none Rosario Flores canta esta noche en la tele.
+none Error 404: la página que busca no existe.
+none Adjunto la factura de marzo. Quedo a la espera, un saludo, Concepción Ruiz
+none Trinidad tiene hora con el dentista a las cinco.
+none La mesa redonda empieza a las diez, traed agua.
+none Penélope Cruz ganó el premio y dio las gracias a su madre.
+none El sol, la luna y una buena siesta: no pido más.
+none jajaja vale, luego te cuento
+none Victoria, Consuelo y Dolores juegan a las cartas los martes.
+chat Mercedes y Valencia, la perra, ya están en [Valencia=Valencia,ES], [España=ES], comiendo naranjas

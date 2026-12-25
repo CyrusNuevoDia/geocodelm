@@ -1,0 +1,25 @@
+travel* Quelqu'un a déjà fait {a} - {b} à vélo ? Je pensais m'arrêter à {c} pour la nuit.
+travel Jour 1 : {a}\nJour 2 : {b}\nJour 3 : repos\nJour 4 : {c}, puis retour
+travel* Mes grands-parents habitent près de {a:r}, on y passe Noël.
+job Cherche boulanger pour une petite équipe à {a}. Repos le dimanche et le lundi.
+news* Le maire de {a} promet la réouverture de la route vers {b} avant l'été.
+news* La neige a coupé l'électricité à {a}, {b} et {c} dans la nuit de mardi.
+signature Hélène Marchand\nResponsable des achats\n8 rue du Lavoir, {a:r}\nTél. 05 55 01 02 03
+signature Bien à vous,\nBenoît Lacombe\nEnvoyé de {a}
+list {a}, {b}, {c}, {d}
+list Tournée : {a} le 3, {b} le 5, {c} le 8, {d} le 11
+table nom;ville;âge\nChloé;{a};41\nIdriss;{b};29\nManon;{c};35
+chat t'es arrivé à {a} ? moi je suis encore coincé à {b}
+chat* samedi on fait {a} et dimanche {b}, ça te va ?
+travel Deux tours de piste, puis direction [Tours=Tours,FR] et [Angers=Angers,FR].
+chat on atterrit à [Londres=London,GB], train pour [Bruxelles=Brussels,BE], et [Genève=Geneva,CH] vendredi
+none Il a fait trois tours du pâté de maisons avec le chien.
+none Orange annonce une hausse de ses forfaits mobiles.
+none Un verre de bordeaux, un morceau de comté et au lit.
+none La lentille de l'objectif est rayée, il faut la changer.
+none C'est l'orange la plus sucrée du panier.
+none Victor Hugo écrivait debout, dit-on.
+none Votre code est 448120. Ne le partagez avec personne.
+none mdr ok à demain alors
+none Marcel Marceau, le mime, parlait beaucoup en dehors de la scène.
+none François Hollande et Sophie Marceau n'ont rien à voir dans cette histoire.

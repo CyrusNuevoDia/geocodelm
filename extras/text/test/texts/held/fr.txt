@@ -1,0 +1,26 @@
+travel On part de {a} vendredi soir, on dort à {b}, puis on rejoint {c} dimanche.
+travel Vol {a} - {b} le 14 août, deux adultes, un bagage en soute
+travel Votre réservation est confirmée : trois nuits, {a:c}, petit déjeuner compris.
+job Développeur web, {a} ou télétravail, contrat à durée indéterminée.
+job* Commercial itinérant, secteur {a}, {b} et environs. Voiture fournie.
+job Nos bureaux sont à {a}, {b} et {c}. Vous choisissez.
+news Trois habitants de {a} ont été légèrement blessés dans l'effondrement d'un mur.
+news {a} (AFP) - Le tribunal rendra sa décision lundi dans l'affaire des faux tableaux.
+shipping Le colis 77120 a quitté notre entrepôt de {a}. Livraison prévue à {b} jeudi.
+shipping Expéditeur : {a:c}\nDestinataire : {b:c}\nPoids : 35 kg
+shipping* Charger à {a}, déposer deux palettes à {b}, le reste à {c}.
+table* | Magasin | Commune |\n|---|---|\n| 07 | {a} |\n| 12 | {b} |
+chat mdr tu déménages à {a} ??
+news Nancy Huston a lu des extraits de son roman à [Nancy=Nancy,FR] devant une salle comble.
+none Nancy et Florence ont rendez-vous chez le notaire à dix heures.
+none Paris sportifs : jouer comporte des risques.
+none Ajoutez la moutarde et une cuillère de miel, puis goûtez.
+none Vincent Cassel n'a pas souhaité commenter.
+none Achète du pain, des œufs et des piles pour la lampe.
+none Erreur 500 : le serveur ne répond pas.
+none Laurent a perdu ses clés dans la neige.
+none Ci-joint la facture de mars. Cordialement, Mme Laval
+none Le train est en retard, comme toujours. Je t'appelle.
+none Sainte Rita, priez pour nous.
+none La vallée était dans la brume et le chien refusait d'avancer.
+none La réunion est reportée à mardi, même salle, même heure.

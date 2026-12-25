@@ -1,0 +1,277 @@
+# kind | country | text, and for a real code | lat,lng | town, with the code in [brackets]. Split by isHeld(text).
+prices|US|Rent is $1,850 a month plus utilities
+prices|US|Tickets from $45 to $120
+prices|US|Salary range 75000 to 95000 USD
+prices|GB|Offers over £325,000 considered
+prices|GB|It cost me 1200 quid last summer
+prices|AU|We paid $3000 for the bond
+prices|CA|The repair came to 1450 CAD
+prices|IN|Price ₹560001 only for early buyers
+prices|DE|Die Miete beträgt 1200 Euro warm
+prices|DE|Kaufpreis 45000 € VB
+prices|DE|Der Wagen kostet noch 10115 Euro
+prices|AT|Monatlich 1010 Euro inklusive Heizung
+prices|CH|Das Velo kostet 3000 Franken
+prices|CH|Lohn: CHF 8001.– brutto
+prices|ES|Se vende por 28001 euros
+prices|MX|La renta es de 15000 pesos mensuales
+prices|MX|Cuesta 6500 pesos con envío
+prices|BR|O aluguel custa R$ 2500 por mês
+prices|NL|Vraagprijs 350000 euro k.k.
+prices|SE|Hyran är 11200 kronor i månaden
+prices|DK|Huslejen er 8000 kr. om måneden
+prices|NO|Leien er 9000 kroner i måneden
+prices|PL|Cena 30001 złotych do negocjacji
+prices|CZ|Nájem je 15000 Kč měsíčně
+prices|RO|Chiria este de 2000 lei pe lună
+prices|RU|Аренда стоит 45000 рублей в месяц
+prices|RU|Цена 101000 рублей, торг
+prices|UA|Оренда коштує 12000 гривень
+prices|TR|Kira aylık 34000 TL
+prices|CN|房租每月3500元
+prices|ID|Harganya Rp 15000 per porsi
+prices|ID|Sewa kamar 1200000 rupiah
+prices|TH|ค่าเช่า 10500 บาทต่อเดือน
+prices|SA|الإيجار 12000 ريال في السنة
+prices|GR|Το ενοίκιο είναι 1050 ευρώ
+prices|PH|Monthly dues are 1200 pesos
+prices|SG|The deposit is S$2400
+prices|MY|Sewa bilik RM 1150 sebulan
+years|US|Class of 1998 reunion
+years|AU|Vintage of 2010, still drinking well
+years|NZ|Reunion of the 1981 squad
+years|CA|Built in 1905, restored in 2011
+years|IN|Independence came in 1947
+years|AT|Der Kongress von 1815
+years|AT|Das Haus stammt aus dem Jahr 1190
+years|FR|La révolution de 1789
+years|BE|L'exposition universelle de 1958
+years|ES|La Constitución de 1978
+years|MX|La revolución de 1910
+years|NL|Opgericht in 1602
+years|NO|Unionsoppløsningen i 1905
+years|NO|Grunnloven av 1814
+years|PL|Powstanie w 1944 roku
+years|CZ|Sametová revoluce roku 1989
+years|SK|Narodený v roku 1950
+years|HU|Az 1956-os forradalom
+years|RO|Revoluția din 1989
+years|BG|Основана през 1878 година
+years|TR|Cumhuriyet 1923 yılında ilan edildi
+years|JP|創業1868年の老舗
+years|KR|1988년 올림픽
+years|VN|Thành lập năm 1975
+years|GE|დამოუკიდებლობა 1991 წელს
+years|SI|Zgrajeno leta 1000
+years|PH|Elected in 1986
+years|TN|L'indépendance en 1956
+dates|US|Meeting moved to March 3, 2025
+dates|US|Expires 09-30-2027
+dates|US|Timestamp 2024-11-05 08:15
+dates|AU|See you on 26 January 2030
+dates|DE|Am 03.10.1990 war es so weit
+dates|DE|Termin: 24.12.2026, 10:15 Uhr
+dates|CH|Geboren am 1.8.1991
+dates|FR|Rendez-vous le 14 juillet 2024
+dates|FR|Facture du 31/01/2020
+dates|BE|Geldig tot 21/07/2030
+dates|ES|Vence el 28/02/2025
+dates|IT|Scade il 25/04/2025
+dates|PT|Válido até 10-06-2028
+dates|BR|Prova no dia 07/09/2022
+dates|NL|Geboren op 27 april 1967
+dates|CZ|Splatnost 28.10.2024
+dates|RU|Встреча 9 мая 2025 года
+dates|RU|Срок до 31.12.2024
+dates|TR|Son gün 29 Ekim 2023
+dates|JP|締切 2026/03/31
+dates|US|Log file 20241105 rotated
+dates|TH|วันที่ 5 ธันวาคม 2560
+dates|SA|بتاريخ 23/09/2030
+phone numbers|US|Phone: (415) 555-0198
+phone numbers|US|Text HELP to 90210
+phone numbers|US|Fax 1 800 555 0100 ext. 4021
+phone numbers|GB|Ring me on 020 7946 0321
+phone numbers|GB|Mobile 07700 900461
+phone numbers|GB|Extension 2204, ask for Sam
+phone numbers|AU|Mobile 0491 570 156
+phone numbers|CA|Tel. 613-555-0177
+phone numbers|IN|Helpline 1800 5550 110
+phone numbers|DE|Rufnummer 0170 5550123
+phone numbers|AT|Telefon 01 5550 1010
+phone numbers|ES|Teléfono 91555 28013
+phone numbers|MX|Tel. 55 5555 06500
+phone numbers|IT|Cellulare 333 5550121
+phone numbers|BR|Ligue para (11) 95555-0132
+phone numbers|BR|WhatsApp 21 95550-1200
+phone numbers|SE|Ring 08-555 111 20
+phone numbers|UA|Телефон 044 555 01001
+phone numbers|TR|Bizi arayın 0212 555 34110
+phone numbers|JP|電話 03-5550-1000
+phone numbers|JP|内線1500番まで
+phone numbers|CN|电话 010-5555 1000
+phone numbers|SG|Call 6555 0187 to reserve
+order and reference codes|US|Order #48213 has shipped
+order and reference codes|US|Invoice 60614 is overdue
+order and reference codes|US|Ticket 10001 was closed yesterday
+order and reference codes|US|Error 50010 when saving
+order and reference codes|US|Case no. 24-10583
+order and reference codes|US|SKU 33139-B is out of stock
+order and reference codes|GB|Booking ref E14 990 K
+order and reference codes|GB|Part number M25 L200
+order and reference codes|AU|Use coupon SAVE2000 at checkout
+order and reference codes|IN|Token number 400001 please
+order and reference codes|IN|Complaint ID 560034 registered
+order and reference codes|DE|Aktenzeichen 20095/24
+order and reference codes|DE|Artikel D-4711 nicht lieferbar
+order and reference codes|FR|Commande n° 69001 expédiée
+order and reference codes|FR|Votre code de vérification est 75011
+order and reference codes|FR|Référence F-31000-X
+order and reference codes|MX|Folio 44100 pendiente
+order and reference codes|BR|Protocolo 20040-002 encerrado
+order and reference codes|BR|Pedido nº 01310 cancelado
+order and reference codes|NL|Bestelling 3011 is onderweg
+order and reference codes|SE|Ordernummer 11122 är skickat
+order and reference codes|SE|Ärende 411 03 avslutat
+order and reference codes|FI|Tilaus 00100 on lähetetty
+order and reference codes|PL|Kod produktu 31-042
+order and reference codes|HU|Rendelésszám: 1051
+order and reference codes|RU|Код подтверждения 190000
+order and reference codes|CN|订单号100000已发货
+order and reference codes|KR|주문번호 04524 배송 중
+order and reference codes|KR|인증번호는 06236입니다
+house, room and floor numbers|US|1600 Pennsylvania Avenue
+house, room and floor numbers|US|Meet in room 2140 on the second floor
+house, room and floor numbers|US|Take exit 1201 and turn left
+house, room and floor numbers|GB|Room E14, west wing
+house, room and floor numbers|GB|221B Baker Street, London
+house, room and floor numbers|GB|Seat W11, row 4
+house, room and floor numbers|CA|2300 Yonge Street, Toronto
+house, room and floor numbers|DE|Raum 1030, dritter Stock
+house, room and floor numbers|DE|Landsberger Straße 300, München
+house, room and floor numbers|AT|Zimmer 1010 ist frei
+house, room and floor numbers|AT|Triester Straße 1100
+house, room and floor numbers|FR|1250 avenue de la Mer, Montpellier
+house, room and floor numbers|BE|Chaussée de Waterloo 1050
+house, room and floor numbers|ES|Habitación 1204, planta doce
+house, room and floor numbers|ES|Avenida Diagonal 640, Barcelona
+house, room and floor numbers|IT|Stanza 1201, piano dodici
+house, room and floor numbers|PT|Sala 1100 no primeiro piso
+house, room and floor numbers|BR|Avenida Paulista 1578, São Paulo
+house, room and floor numbers|BR|Sala 1204, bloco B
+house, room and floor numbers|NL|Rijksweg 6811, langs de A12
+house, room and floor numbers|SE|Rum 1130 på plan 11
+house, room and floor numbers|FI|Huone 1100 yläkerrassa
+house, room and floor numbers|PL|Pokój 1204, dwunaste piętro
+house, room and floor numbers|CZ|Vinohradská 1597, Praha
+house, room and floor numbers|JP|会議室1001に集合
+house, room and floor numbers|IN|Flat 1100, Tower 11
+versions and models|US|Release 10.0.19045 fixes the crash
+versions and models|US|Upgrade from build 22631 to 26100
+versions and models|US|Runs on port 8080 or 10010
+versions and models|US|Intel Core i7 14700 with 32 GB
+versions and models|GB|An M1 1TB laptop
+versions and models|GB|Resistor R12 4K7
+versions and models|CA|Boeing 747 and Airbus A380
+versions and models|DE|DIN 18040 beachten
+versions and models|FR|Norme ISO 27001 obligatoire
+versions and models|FR|Peugeot 5008 en vente
+versions and models|ES|Certificado ISO 14001 vigente
+versions and models|IT|Certificazione ISO 45001
+versions and models|IT|Trattore Fiat 1300
+versions and models|SE|Batteri typ 18650
+versions and models|PL|Norma ISO 22000 dla firm
+versions and models|RU|Версия 10.0.19041 обновлена
+versions and models|RU|Танкер проекта 19614
+versions and models|JP|ニコン D7500 中古
+versions and models|CN|小米型号 2201123
+versions and models|IN|AMD Ryzen 5600 build
+versions and models|TR|Sürüm 22621 yüklendi
+versions and models|US|RFC 9110 replaces RFC 7231
+quantities|US|A crowd of 60000 filled the stadium
+quantities|US|Elevation 5280 feet
+quantities|US|The recipe has 1200 calories
+quantities|GB|About 2500 runners took part
+quantities|AU|Herd of 3500 cattle
+quantities|AU|It is 4000 km across the country
+quantities|IN|Over 110001 people signed up
+quantities|DE|Rund 10000 Zuschauer kamen
+quantities|FR|Plus de 35000 manifestants
+quantities|MX|Más de 20000 asistentes
+quantities|AR|Quedan 1600 entradas
+quantities|IT|Il monte è alto 3905 metri
+quantities|PT|Cerca de 1200 pessoas
+quantities|BR|Mais de 70000 torcedores
+quantities|NL|Ruim 1100 deelnemers
+quantities|DK|Omkring 5000 deltagere
+quantities|FI|Noin 1500 osallistujaa
+quantities|BG|Около 2925 метра
+quantities|UA|Близько 15000 глядачів
+quantities|TR|Yaklaşık 50000 seyirci
+quantities|CN|海拔8848米
+quantities|CN|约100000人参加
+quantities|ID|Sekitar 10000 penonton
+quantities|GR|Υψόμετρο 2917 μέτρα
+quantities|SA|حوالي 11000 متفرج
+quantities|KE|The peak is 5199 metres high
+quantities|IT|Treno 9521 in ritardo
+beside|US|10250 Santa Monica Blvd, Los Angeles, CA [90067]|34.057,-118.414|Los Angeles
+beside|US|1600 Amphitheatre Pkwy, Mountain View, CA [94043]|37.419,-122.078|Mountain View
+beside|US|11000 Euclid Ave Apt 2204, Cleveland OH [44106]|41.505,-81.609|Cleveland
+beside|US|20500 Main St, Houston, TX [77002]|29.756,-95.365|Houston
+beside|DE|Zimmer 1010, Friedrichstraße 100, [10117] Berlin|52.52,13.388|Berlin
+beside|DE|Seit 1999: Jungfernstieg 12, [20354] Hamburg|53.553,9.993|Hamburg
+beside|AT|Mariahilfer Straße 1200, [1060] Wien|48.197,16.349|Wien
+beside|AT|Seit 1890 in der Getreidegasse 9, [5020] Salzburg|47.8,13.043|Salzburg
+beside|FR|1250 avenue de la Mer, [34000] Montpellier|43.611,3.877|Montpellier
+beside|FR|Commande 69001, 10 rue de Rivoli, [75004] Paris|48.8555,2.358|Paris
+beside|FR|Depuis 1892, 5 cours Mirabeau, [13100] Aix-en-Provence|43.527,5.449|Aix-en-Provence
+beside|FR|Bureau 2015, 12 place Bellecour [69002] Lyon|45.758,4.832|Lyon
+beside|ES|Avenida Diagonal 1640, [08019] Barcelona|41.41,2.217|Barcelona
+beside|MX|Avenida Insurgentes Sur 1602, Ciudad de México, [03940]|19.364,-99.182|Ciudad de México
+beside|IT|Via Tiburtina 1166, [00156] Roma|41.937,12.6|Roma
+beside|IT|Stanza 1201, Via Torino 40, [20123] Milano|45.462,9.183|Milano
+beside|NL|Kamer 1017, Coolsingel 40, [3011 AD] Rotterdam|51.922,4.48|Rotterdam
+beside|NL|Order 2024, Dam 1, [1012 JS] Amsterdam|52.373,4.893|Amsterdam
+beside|GB|Built in 1890, 5 Princes Street, Edinburgh [EH2 2AN]|55.953,-3.19|Edinburgh
+beside|CA|1055 Rue Peel, bureau 3000, Montréal [H3C 4S5]|45.496,-73.566|Montréal
+beside|AU|Unit 1200, 300 George Street, Sydney NSW [2000]|-33.866,151.207|Sydney
+beside|SE|Rum 1130, Drottninggatan 50, [111 21] Stockholm|59.332,18.062|Stockholm
+beside|HU|1051-es szoba, [4024] Debrecen|47.53,21.63|Debrecen
+known|GB|[SW1A 1AA]|51.501,-0.142|London
+known|GB|[EC1A 1BB]|51.52,-0.099|London
+known|GB|[M1 1AE]|53.479,-2.236|Manchester
+known|GB|[ox1 2jd]|51.752,-1.258|Oxford
+known|GB|[CB2 1TN]|52.205,0.117|Cambridge
+known|CA|[K1A 0B1]|45.42,-75.7|Ottawa
+known|CA|[k1a0b1]|45.42,-75.7|Ottawa
+known|CA|[M5V 3L9]|43.642,-79.387|Toronto
+known|JP|[100-0001]|35.685,139.753|千代田区
+known|JP|〒[100-0001]|35.685,139.753|千代田区
+known|JP|[1000001]|35.685,139.753|千代田区
+known|JP|〒[150-0002]|35.658,139.71|渋谷区
+known|BR|CEP [01310-100]|-23.561,-46.656|São Paulo
+known|BR|[20040-002] Rio de Janeiro|-22.906,-43.178|Rio de Janeiro
+known|BR|CEP [40020-000]|-12.974,-38.511|Salvador
+known|DE|D-[10115]|52.532,13.385|Berlin
+known|DE|PLZ [10115]|52.532,13.385|Berlin
+known|DE|[80331] München|48.135,11.572|München
+known|CH|CH-[8001]|47.372,8.542|Zürich
+known|FR|F-[75008]|48.873,2.312|Paris
+known|FR|[33000] Bordeaux|44.838,-0.579|Bordeaux
+known|IT|I-[00184] Roma|41.893,12.492|Roma
+known|IT|[50122] Firenze|43.769,11.257|Firenze
+known|NL|[1012ab] amsterdam|52.377,4.9|Amsterdam
+known|US|Beverly Hills [90210]|34.09,-118.406|Beverly Hills
+known|US|Washington DC [20500]|38.897,-77.036|Washington
+known|PL|[00-950] Warszawa|52.23,21.01|Warszawa
+known|PL|[31-042] Kraków|50.062,19.938|Kraków
+known|FI|FI-[00100]|60.171,24.932|Helsinki
+known|DK|DK-[2100]|55.705,12.575|København
+known|NO|[0150] Oslo|59.91,10.74|Oslo
+known|IN|[110001] New Delhi|28.632,77.219|New Delhi
+known|IN|Mumbai [400001]|18.938,72.835|Mumbai
+known|KR|[04524] 서울|37.566,126.978|서울
+known|SG|Singapore [018956]|1.283,103.86|Singapore
+known|MT|[VLT 1117]|35.898,14.512|Valletta
+known|LV|LV-[1050]|56.949,24.106|Rīga

@@ -1,0 +1,20 @@
+travel Trasa: {a} - {b} - {c}, wyjazd w piątek wieczorem
+travel Dzień 1: {a}\nDzień 2: {b}\nDzień 3: odpoczynek\nDzień 4: {c}
+travel Rezerwacja potwierdzona: trzy noce, {a:c}, śniadanie w cenie.
+travel* Dziadkowie: {a:r}. Tam spędzamy święta.
+job* Przedstawiciel handlowy, rejon: {a}, {b} i okolice. Samochód służbowy.
+news {a} (PAP) - Policja odzyskała sześć skradzionych obrazów.
+shipping Nadawca: {a:c}\nOdbiorca: {b:c}\nWaga: 35 kg
+shipping* Załadunek: {a}. Dwie palety: {b}. Reszta: {c}.
+signature Pozdrowienia,\nMichał, {a}
+list Terminy: 3 maja {a}, 5 maja {b}, 8 maja {c}
+table imię;miasto;wiek\nZofia;{a};41\nOleh;{b};29\nHalina;{c};35
+travel W piątek jesteśmy w [Krakowie=Krakow,PL], w sobotę w [Zakopanem=Zakopane,PL], potem [Praga=Prague,CZ].
+news W [Łodzi=Lodz,PL] zatonęła łódź wycieczkowa, nikomu nic się nie stało.
+none Błąd 500: serwer nie odpowiada.
+none haha dobra, do jutra
+none Góra prania rośnie z dnia na dzień.
+none Spotkanie przeniesiono na wtorek, ta sama sala.
+none Wisława Szymborska lubiła loterie i kicz.
+none Amazon znowu spóźnił się z dostawą.
+none Dwa hamburgery i cola, proszę.

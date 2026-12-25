@@ -1,0 +1,527 @@
+# Searches written by hand for forms that no file has. `= query | truth`, where the truth is an Overture outline ("CN 南山区 深圳市" is the outline
+# named 南山区 inside one named 深圳市) or a point (lat,lng, from memory, checked by east.ts against the outlines).
+# "## group / kind" starts a kind.
+
+## china / traditional characters
+廣東省深圳市南山區 | CN 南山区 深圳市
+廣東省廣州市天河區 | CN 天河区 广州市
+廣州市番禺區 | CN 番禺区 广州市
+江蘇省蘇州市崑山市 | 31.385,120.955
+浙江省杭州市西湖區 | CN 西湖区 杭州市
+杭州餘杭區 | CN 余杭区 杭州市
+上海市浦東新區 | 31.222,121.545
+上海寶山區 | CN 宝山区 上海市
+北京市豐臺區 | CN 丰台区 北京市
+北京市東城區 | CN 东城区 北京市
+福建省廈門市思明區 | CN 思明区 厦门市
+廈門市集美區 | CN 集美区 厦门市
+福建省泉州市晉江市 | CN 晋江市 泉州市
+重慶市渝中區 | CN 渝中区 重庆市
+重慶市萬州區 | CN 万州区 重庆市
+陝西省西安市雁塔區 | CN 雁塔区 西安市
+遼寧省瀋陽市和平區 | CN 和平区 沈阳市
+遼寧省大連市 | CN 大连市
+山東省青島市市南區 | 36.066,120.389
+山東省濟南市歷下區 | CN 历下区 济南市
+湖北省武漢市武昌區 | CN 武昌区 武汉市
+湖南省長沙市嶽麓區 | CN 岳麓区 长沙市
+雲南省麗江市 | CN 丽江市
+貴州省貴陽市 | CN 贵阳市
+四川省樂山市 | CN 乐山市
+黑龍江省哈爾濱市道裡區 | CN 道里区 哈尔滨市
+河南省鄭州市 | CN 郑州市
+新疆烏魯木齊市 | CN 乌鲁木齐市
+廣東省東莞市 | CN 东莞市
+廣東省佛山市順德區 | CN 顺德区 佛山市
+廣東省中山市 | CN 中山市
+廣東省惠州市惠陽區 | CN 惠阳区 惠州市
+江西省贛州市 | CN 赣州市
+安徽省蕪湖市 | CN 芜湖市
+廣西桂林市陽朔縣 | CN 阳朔县 桂林市
+浙江省義烏市 | CN 义乌市
+浙江省紹興市諸暨市 | CN 诸暨市 绍兴市
+海南省三亞市 | CN 三亚市
+內蒙古呼和浩特市 | CN 呼和浩特市
+甘肅省蘭州市 | CN 兰州市
+
+## china / pinyin with tones
+Nánshān Qū, Shēnzhèn | CN 南山区 深圳市
+Shēnzhèn Shì | CN 深圳市
+Guǎngzhōu | CN 广州市
+Běijīng Shì Cháoyáng Qū | CN 朝阳区 北京市
+Hǎidiàn Qū, Běijīng | CN 海淀区 北京市
+Shànghǎi Shì Xúhuì Qū | CN 徐汇区 上海市
+Chéngdū, Sìchuān | CN 成都市
+Wǔhóu Qū, Chéngdū | CN 武侯区 成都市
+Chóngqìng | 29.56,106.55
+Xī'ān Shì, Shǎnxī Shěng | CN 西安市
+Hángzhōu Shì Xīhú Qū | CN 西湖区 杭州市
+Níngbō | CN 宁波市
+Kūnshān Shì | 31.385,120.955
+Sūzhōu, Jiāngsū | CN 苏州市
+Nánjīng Shì Xuánwǔ Qū | CN 玄武区 南京市
+Wǔhàn | CN 武汉市
+Qīngdǎo | CN 青岛市
+Hā'ěrbīn | 45.76,126.64
+Lǚshùnkǒu Qū, Dàlián | CN 旅顺口区 大连市
+Xiàmén | CN 厦门市
+Lìjiāng, Yúnnán | CN 丽江市
+Guìlín | CN 桂林市
+Yángshuò Xiàn | CN 阳朔县 桂林市
+Fènghuáng Xiàn, Húnán | CN 凤凰县
+Dūnhuáng | CN 敦煌市
+Píngyáo Xiàn, Shānxī | CN 平遥县
+Yìwū | CN 义乌市
+Shùndé Qū, Fóshān | CN 顺德区 佛山市
+
+## china / pinyin run together or split
+shenzhen nanshan | CN 南山区 深圳市
+shen zhen nan shan qu | CN 南山区 深圳市
+guangdongsheng shenzhenshi | CN 深圳市
+beijingshi chaoyangqu | CN 朝阳区 北京市
+bei jing hai dian | CN 海淀区 北京市
+haidianqu beijing | CN 海淀区 北京市
+shanghai pudong | 31.222,121.545
+pudongxinqu shanghai | 31.222,121.545
+shanghai minhang | CN 闵行区 上海市
+hang zhou shi yu hang qu | CN 余杭区 杭州市
+kunshanshi jiangsu | 31.385,120.955
+guang zhou tian he | CN 天河区 广州市
+cheng du shi | CN 成都市
+xian shaanxi | CN 西安市
+Xi an | CN 西安市
+dong guan guang dong | CN 东莞市
+yi wu zhe jiang | CN 义乌市
+xia men si ming qu | CN 思明区 厦门市
+zhengzhoushi henansheng | CN 郑州市
+changshashi yueluqu | CN 岳麓区 长沙市
+qing dao shi nan qu | 36.066,120.389
+fo shan shun de | CN 顺德区 佛山市
+jinjiang quanzhou | CN 晋江市 泉州市
+wu han hong shan qu | CN 洪山区 武汉市
+
+## china / English forms, by hand
+Chaoyang District, Beijing | CN 朝阳区 北京市
+Haidian, Beijing, PR China | CN 海淀区 北京市
+Pudong New Area, Shanghai | 31.222,121.545
+Pudong, Shanghai, P.R. China | 31.222,121.545
+Shenzhen, Guangdong, China | CN 深圳市
+Nanshan District, Shenzhen, Guangdong Province | CN 南山区 深圳市
+Tianhe Dist., Guangzhou | CN 天河区 广州市
+Panyu, Guangzhou | CN 番禺区 广州市
+Suzhou Industrial Park, Jiangsu, China | 31.32,120.72
+Kunshan City, Jiangsu Province, China | 31.385,120.955
+Yuhang District, Hangzhou, Zhejiang | CN 余杭区 杭州市
+Binjiang, Hangzhou | CN 滨江区 杭州市
+Wuhou District, Chengdu, Sichuan | CN 武侯区 成都市
+Yubei District, Chongqing | 29.718,106.631
+Hongshan District, Wuhan, Hubei | CN 洪山区 武汉市
+Yanta District, Xi'an, Shaanxi | CN 雁塔区 西安市
+Siming, Xiamen, Fujian | CN 思明区 厦门市
+Laoshan District, Qingdao, Shandong | 36.107,120.469
+Shunde, Foshan | CN 顺德区 佛山市
+Yiwu, Zhejiang, China | CN 义乌市
+Dongguan, China | CN 东莞市
+Dalian, Liaoning, China | CN 大连市
+Yangshuo County, Guilin, Guangxi | CN 阳朔县 桂林市
+Hohhot, Inner Mongolia | CN 呼和浩特市
+Urumqi, Xinjiang, China | CN 乌鲁木齐市
+Huangpu District, Shanghai 200001 | CN 黄浦区 上海市
+Tongzhou, Beijing | CN 通州区 北京市
+Zhuhai, Guangdong, PRC | CN 珠海市
+Changping District, Beijing | CN 昌平区 北京市
+Jiading, Shanghai | CN 嘉定区 上海市
+
+## china / English street address, by hand
+No. 1 Zhongguancun Street, Haidian District, Beijing 100080 | CN 海淀区 北京市
+Room 1203, Building 3, 88 Century Avenue, Pudong, Shanghai 200120 | 31.222,121.545
+2/F, 123 Nanjing West Road, Jing'an District, Shanghai | 31.23,121.455
+No. 9 Keyuan Road, Nanshan District, Shenzhen, 518057, China | CN 南山区 深圳市
+66 Tianhe Road, Tianhe District, Guangzhou, Guangdong 510620 | CN 天河区 广州市
+No.17 Xueyuan Road, Xihu District, Hangzhou 310012, P.R.China | CN 西湖区 杭州市
+200 Renmin Road South, Wuhou District, Chengdu | CN 武侯区 成都市
+1037 Luoyu Road, Hongshan District, Wuhan, Hubei Province | CN 洪山区 武汉市
+28 Xianning West Road, Beilin District, Xi'an 710049 | CN 碑林区 西安市
+422 Siming South Road, Siming District, Xiamen 361005 | CN 思明区 厦门市
+Bldg 5, No. 100 Qianjin East Road, Kunshan, Jiangsu 215300 | 31.385,120.955
+27 Shanda South Road, Licheng District, Jinan | CN 历城区 济南市
+No. 2 Linggong Road, Ganjingzi District, Dalian, Liaoning | CN 甘井子区 大连市
+No. 99 Shangda Road, Baoshan District, Shanghai | CN 宝山区 上海市
+22 Hankou Road, Gulou District, Nanjing, Jiangsu 210093 | CN 鼓楼区 南京市
+No. 5 Songshan Lake Avenue, Dongguan, Guangdong | CN 东莞市
+
+## china / profile locations, by hand
+中国上海 | CN 上海市
+中国·深圳 | CN 深圳市
+坐标北京 | CN 北京市
+上海 浦东 | 31.222,121.545
+广东 广州 | CN 广州市
+北京 海淀 | CN 海淀区 北京市
+浙江 杭州 | CN 杭州市
+Shanghai, CN | CN 上海市
+Beijing, PRC | CN 北京市
+Hangzhou 杭州 | CN 杭州市
+Chengdu 🇨🇳 | CN 成都市
+四川成都 | CN 成都市
+江苏-苏州 | CN 苏州市
+湖北·武汉 | CN 武汉市
+山东青岛 | CN 青岛市
+陕西/西安 | CN 西安市
+福建厦门 | CN 厦门市
+云南大理 | CN 大理市
+天津 | CN 天津市
+重庆 | 29.56,106.55
+nanjing | CN 南京市
+Guangzhou / 广州 | CN 广州市
+广西南宁 | CN 南宁市
+居住在长沙 | CN 长沙市
+
+## china / Hong Kong
+九龍尖沙咀彌敦道132號 | HK 22.297,114.172
+中環皇后大道中99號 | HK 22.283,114.155
+香港銅鑼灣軒尼詩道500號 | HK 22.280,114.183
+灣仔告士打道151號 | HK 22.279,114.175
+旺角 | HK 22.319,114.169
+新界沙田正街18號 | HK 22.382,114.188
+沙田區 | HK 22.383,114.195
+屯門 | HK 22.391,113.977
+元朗大馬路 | HK 22.445,114.030
+大埔墟 | HK 22.447,114.168
+將軍澳 | HK 22.308,114.260
+觀塘區觀塘道388號 | HK 22.311,114.225
+深水埗 | HK 22.330,114.162
+荃灣青山公路 | HK 22.371,114.114
+香港仔 | HK 22.248,114.155
+東涌 | HK 22.289,113.942
+西貢 | HK 22.382,114.271
+長洲 | HK 22.209,114.029
+上水 | HK 22.501,114.128
+葵涌 | HK 22.363,114.131
+Tsim Sha Tsui, Kowloon, Hong Kong | HK 22.297,114.172
+Mong Kok, HK | HK 22.319,114.169
+Central, Hong Kong | HK 22.282,114.158
+Flat 12B, 88 Queen's Road Central, Central, Hong Kong | HK 22.283,114.155
+Sha Tin, New Territories | HK 22.383,114.188
+Causeway Bay, HK | HK 22.280,114.183
+Kwun Tong, Kowloon | HK 22.312,114.225
+Tuen Mun, N.T., Hong Kong | HK 22.391,113.977
+Wan Chai, Hong Kong Island | HK 22.279,114.175
+Tseung Kwan O | HK 22.308,114.260
+Yuen Long, NT | HK 22.445,114.022
+Quarry Bay | HK 22.288,114.213
+Lantau Island, Hong Kong | HK 22.27,113.95
+香港 | HK 22.32,114.17
+Hong Kong SAR | HK 22.32,114.17
+HKSAR | HK 22.32,114.17
+Hongkong | HK 22.32,114.17
+香港島 | HK 22.26,114.19
+
+## china / Macau
+澳門 | MO 22.19,113.545
+澳門氹仔 | MO 22.156,113.558
+澳門新馬路 | MO 22.193,113.540
+Macau | MO 22.19,113.545
+Macao SAR | MO 22.19,113.545
+Taipa, Macau | MO 22.156,113.558
+Cotai, Macao | MO 22.140,113.563
+路環 | MO 22.12,113.565
+Avenida de Almeida Ribeiro, Macau | MO 22.193,113.540
+Coloane, Macau | MO 22.12,113.565
+澳门半岛 | MO 22.195,113.545
+Senado Square, Macau | MO 22.193,113.540
+
+## china / Taiwan
+台北市大安區 | TW 大安區 臺北市
+臺北市信義區信義路五段7號 | TW 信義區 臺北市
+台北 | TW 臺北市
+新北市板橋區文化路一段 | TW 板橋區 新北市
+新北市新店區 | TW 新店區 新北市
+桃園市中壢區 | TW 中壢區 桃園市
+新竹縣竹北市 | TW 竹北市 新竹縣
+300新竹市東區光復路二段101號 | TW 24.795,120.995
+台中市西屯區台灣大道三段99號 | TW 西屯區 臺中市
+彰化縣員林市 | TW 員林市 彰化縣
+南投縣埔里鎮 | TW 埔里鎮 南投縣
+嘉義市 | TW 嘉義市
+台南市中西區 | TW 中西區 臺南市
+高雄市左營區 | TW 左營區 高雄市
+高雄市三民區建國一路 | TW 三民區 高雄市
+屏東縣恆春鎮 | TW 恆春鎮 屏東縣
+花蓮縣花蓮市 | TW 花蓮市 花蓮縣
+台東縣台東市 | TW 22.755,121.15
+宜蘭縣羅東鎮 | TW 羅東鎮 宜蘭縣
+澎湖縣馬公市 | TW 馬公市 澎湖縣
+基隆市仁愛區 | TW 仁愛區 基隆市
+苗栗縣竹南鎮 | TW 竹南鎮 苗栗縣
+雲林縣斗六市 | TW 斗六市 雲林縣
+台湾台北 | TW 臺北市
+Da'an District, Taipei City 106, Taiwan | TW 大安區 臺北市
+Xinyi Dist., Taipei | TW 信義區 臺北市
+Banqiao, New Taipei City | TW 板橋區 新北市
+No. 1, Sec. 4, Roosevelt Rd., Da'an Dist., Taipei City 10617 | TW 大安區 臺北市
+Hsinchu, Taiwan | TW 24.805,120.97
+Taichung City, Taiwan (R.O.C.) | TW 24.145,120.67
+Kaohsiung, Taiwan | TW 22.62,120.31
+Tainan | TW 22.995,120.205
+Taoyuan City, Taiwan | TW 24.99,121.305
+Hualien, Taiwan | TW 花蓮市 花蓮縣
+Zhubei City, Hsinchu County 302 | TW 竹北市 新竹縣
+Tamsui, New Taipei | TW 淡水區 新北市
+Kenting, Pingtung | TW 21.945,120.80
+
+## japan / kana
+とうきょうとしんじゅくく | JP 新宿区 東京都
+とうきょう | 35.69,139.70
+おおさか | JP 大阪市
+おおさかしきたく | JP 北区 大阪市
+きょうと | JP 京都市
+なごや | JP 名古屋市
+よこはまし | JP 横浜市
+ヨコハマ | JP 横浜市
+サッポロ | JP 札幌市
+ふくおかけんきたきゅうしゅうし | JP 北九州市
+こうべし | JP 神戸市
+せんだい | JP 仙台市
+ひろしまけんふくやまし | JP 福山市 広島県
+さいたま市 | JP さいたま市
+つくば市 | JP つくば市
+いわき市 | JP いわき市
+うるま市 | JP うるま市
+むつ市 | JP むつ市
+カナガワケンカワサキシ | JP 川崎市 神奈川県
+トウキョウトシブヤク | JP 渋谷区 東京都
+ｵｵｻｶｼ | JP 大阪市
+ﾅｺﾞﾔｼ | JP 名古屋市
+かごしま | JP 鹿児島市
+ながさきけんさせぼし | 33.18,129.715
+なは | JP 那覇市
+かなざわし | JP 金沢市
+はこだて | JP 函館市
+べっぷし | JP 別府市
+たかやまし | JP 高山市
+あおもりけんひろさきし | JP 弘前市
+
+## japan / romaji with long vowels
+Ōsaka | JP 大阪市
+Ōsaka-shi, Kita-ku | JP 北区 大阪市
+Kōbe-shi, Hyōgo-ken | JP 神戸市
+Kyōto-shi | JP 京都市
+Tōkyō | 35.69,139.70
+Shibuya-ku, Tōkyō-to | JP 渋谷区 東京都
+Kōchi-shi | JP 高知市
+Ōita | JP 大分市
+Kitakyūshū | JP 北九州市
+Sendai-shi, Miyagi-ken | JP 仙台市
+Hyōgo-ken Himeji-shi | JP 姫路市
+Kōriyama, Fukushima | JP 郡山市 福島県
+Chōfu, Tōkyō | JP 調布市
+Fuchū-shi, Tōkyō-to | JP 府中市 東京都
+Ōtsu, Shiga | JP 大津市
+Kōfu, Yamanashi | JP 甲府市
+Asahikawa, Hokkaidō | JP 旭川市
+Ōmiya-ku, Saitama-shi | JP 大宮区 さいたま市
+Chūō-ku, Fukuoka | JP 中央区 福岡市
+Tottori-ken Kurayoshi-shi | JP 倉吉市
+Beppu, Ōita | JP 別府市
+Ōta-ku, Tōkyō | JP 大田区 東京都
+Jōetsu, Niigata | JP 上越市
+Kōtō-ku, Tōkyō | JP 江東区 東京都
+
+## japan / romaji and English, by hand
+Osaka-shi | JP 大阪市
+Osaka City, Japan | JP 大阪市
+Shinjuku-ku, Tokyo | JP 新宿区 東京都
+Shinjuku City, Tokyo | JP 新宿区 東京都
+Shinjuku | JP 新宿区 東京都
+Minato-ku, Tokyo 105-0011 | JP 港区 東京都
+Chiyoda City, Tokyo | JP 千代田区 東京都
+Setagaya, Tokyo, Japan | JP 世田谷区 東京都
+Tokyo-to Shibuya-ku | JP 渋谷区 東京都
+Yokohama, Kanagawa | JP 横浜市
+Nishi-ku, Yokohama-shi, Kanagawa-ken | JP 西区 横浜市
+Naka Ward, Nagoya | JP 中区 名古屋市
+Hakata-ku, Fukuoka-shi | JP 博多区 福岡市
+Hakata Ward, Fukuoka, Japan | JP 博多区 福岡市
+Kita-ku, Osaka | JP 北区 大阪市
+Chuo-ku, Sapporo | JP 中央区 札幌市
+Fushimi-ku, Kyoto | JP 伏見区 京都市
+Aoba Ward, Sendai, Miyagi | JP 青葉区 仙台市
+Kanagawa Prefecture, Kamakura City | JP 鎌倉市
+Karuizawa, Nagano | JP 軽井沢町
+Hakone-machi, Kanagawa | 35.232,139.107
+Niseko, Hokkaido | JP ニセコ町
+Oosaka | JP 大阪市
+Toukyou | 35.69,139.70
+Koube | JP 神戸市
+Kyouto-shi | JP 京都市
+Tukuba | JP つくば市
+Sizuoka-si | JP 静岡市
+1-1-2 Oshiage, Sumida-ku, Tokyo 131-0045, Japan | JP 墨田区 東京都
+2-8-1 Nishi-Shinjuku, Shinjuku-ku, Tokyo 163-8001 | JP 新宿区 東京都
+1-1 Marunouchi, Chiyoda-ku, Tokyo | JP 千代田区 東京都
+3-1-1 Umeda, Kita-ku, Osaka 530-0001 JAPAN | JP 北区 大阪市
+Roppongi Hills Mori Tower 6-10-1 Roppongi, Minato-ku, Tokyo | JP 港区 東京都
+2-1 Hakataeki Chuogai, Hakata-ku, Fukuoka 812-0012 | JP 博多区 福岡市
+
+## japan / real addresses, by hand
+東京都新宿区西新宿2-8-1 | JP 新宿区 東京都
+東京都千代田区永田町1丁目7番1号 | JP 千代田区 東京都
+〒100-8111 東京都千代田区千代田1-1 | JP 千代田区 東京都
+東京都墨田区押上一丁目1番2号 | JP 墨田区 東京都
+東京都港区芝公園４丁目２−８ | JP 港区 東京都
+東京都台東区浅草2-3-1 | JP 台東区 東京都
+大阪市北区梅田3-1-1 | JP 北区 大阪市
+大阪府大阪市中央区大阪城1番1号 | JP 中央区 大阪市
+大阪市此花区桜島2丁目1-33 | JP 此花区 大阪市
+京都市東山区清水1丁目294 | JP 東山区 京都市
+京都府京都市北区金閣寺町1 | JP 北区 京都市
+京都市下京区烏丸通塩小路下ル東塩小路町 | JP 下京区 京都市
+奈良県奈良市雑司町406-1 | JP 奈良市 奈良県
+広島県廿日市市宮島町1-1 | JP 廿日市市 広島県
+札幌市中央区北１条西２丁目 | JP 中央区 札幌市
+北海道函館市五稜郭町44 | JP 函館市 北海道
+宮城県仙台市青葉区国分町3丁目7番1号 | JP 青葉区 仙台市
+神奈川県横浜市西区みなとみらい2-2-1 | JP 西区 横浜市
+神奈川県鎌倉市長谷4丁目2番28号 | JP 鎌倉市 神奈川県
+千葉県浦安市舞浜1-1 | JP 浦安市 千葉県
+愛知県名古屋市中区本丸1-1 | JP 中区 名古屋市
+愛知県豊田市トヨタ町1番地 | JP 豊田市 愛知県
+兵庫県姫路市本町68 | JP 姫路市 兵庫県
+福岡市博多区博多駅中央街1-1 | JP 博多区 福岡市
+熊本県熊本市中央区本丸1-1 | JP 中央区 熊本市
+沖縄県那覇市首里金城町1-2 | JP 那覇市 沖縄県
+長崎県佐世保市ハウステンボス町1-1 | 33.086,129.788
+石川県金沢市丸の内1-1 | JP 金沢市 石川県
+静岡県静岡市葵区追手町9番6号 | JP 葵区 静岡市
+茨城県つくば市天王台1-1-1 | JP つくば市 茨城県
+
+## japan / profile locations, by hand
+東京 | 35.69,139.70
+大阪 | JP 大阪市
+福岡 | JP 福岡市
+東京都 | 35.69,139.70
+日本 東京 | 35.69,139.70
+東京/大阪 | 35.69,139.70
+大阪在住 | JP 大阪市
+札幌 | JP 札幌市
+渋谷 | JP 渋谷区 東京都
+世田谷 | JP 世田谷区 東京都
+Tokyo, JP | 35.69,139.70
+Tokyo 🇯🇵 | 35.69,139.70
+東京 (Tokyo) | 35.69,139.70
+Kyoto Japan | JP 京都市
+Nagoya, Aichi | JP 名古屋市
+神奈川県横浜市 | JP 横浜市
+横浜 | JP 横浜市
+神戸 | JP 神戸市
+京都 | JP 京都市
+沖縄県那覇 | JP 那覇市
+仙台 | JP 仙台市
+Fukuoka, Japan | JP 福岡市
+OSAKA | JP 大阪市
+広島市 | JP 広島市
+長野県松本 | JP 松本市
+石川県金沢 | JP 金沢市
+つくば | JP つくば市
+
+## australia / remote communities
+Yuendumu NT 0872 | -22.255,131.795
+Maningrida, NT | -12.053,134.228
+Wadeye | -14.238,129.522
+Wadeye (Port Keats), NT | -14.238,129.522
+Galiwin'ku NT | -12.023,135.566
+Elcho Island, NT | -12.02,135.57
+Gunbalanya | -12.322,133.056
+Oenpelli NT 0822 | -12.322,133.056
+Papunya, Northern Territory | -23.205,131.915
+Hermannsburg NT | -23.943,132.777
+Ntaria, NT | -23.943,132.777
+Kintore NT | -23.27,129.385
+Lajamanu | -18.335,130.638
+Ngukurr NT | -14.73,134.73
+Borroloola NT 0854 | -16.07,136.307
+Ti Tree, NT | -22.13,133.415
+Mutitjulu NT | -25.35,131.066
+Yulara | -25.24,130.985
+Ramingining, Arnhem Land | -12.33,134.92
+Milikapiti, Melville Island | -11.42,130.68
+Wurrumiyanga NT | -11.76,130.63
+Aurukun QLD 4892 | -13.355,141.725
+Kowanyama, Qld | -15.475,141.745
+Pormpuraaw | -14.9,141.62
+Lockhart River QLD | -12.785,143.345
+Doomadgee, Queensland | -17.94,138.83
+Mornington Island, QLD | -16.665,139.18
+Gununa | -16.665,139.18
+Wujal Wujal QLD | -15.945,145.32
+Hope Vale, Qld | -15.295,145.11
+Thursday Island QLD 4875 | -10.58,142.22
+Bamaga QLD 4876 | -10.89,142.39
+Birdsville QLD 4482 | -25.9,139.35
+Balgo WA | -20.14,127.985
+Fitzroy Crossing WA 6765 | -18.197,125.567
+Warburton, WA | -26.13,126.58
+Warmun WA | -17.02,128.22
+Turkey Creek, WA | -17.02,128.22
+Bidyadanga | -18.68,121.78
+La Grange, WA | -18.68,121.78
+Kalumburu WA | -14.295,126.64
+Jigalong WA | -23.36,120.78
+One Arm Point, WA | -16.44,123.065
+Djarindjin | -16.515,122.92
+Looma, Western Australia | -18.04,124.145
+Pukatja SA | -26.277,132.133
+Ernabella, SA | -26.277,132.133
+Amata SA 0872 | -26.15,131.15
+Indulkana SA | -26.965,133.31
+Yalata, South Australia | -31.48,131.84
+Oodnadatta SA 5734 | -27.547,135.447
+Coober Pedy | -29.014,134.754
+Cape Barren Island TAS | -40.38,148.02
+Wilcannia NSW 2836 | -31.56,143.378
+Toomelah NSW | -28.7,150.48
+
+## australia / loosely typed, by hand
+bondi beach nsw | -33.891,151.277
+bondi | -33.893,151.262
+mt isa qld | -20.725,139.493
+mt gambier | -37.829,140.783
+surfers paradise | -28.002,153.43
+st kilda melb | -37.868,144.981
+st kilda vic | -37.868,144.981
+nth sydney | -33.839,151.207
+sth melbourne | -37.834,144.96
+wagga | -35.115,147.368
+alice | -23.698,133.881
+the alice, NT | -23.698,133.881
+brissie | -27.468,153.028
+melb vic aus | -37.814,144.963
+syd nsw | -33.868,151.207
+freo wa | -32.056,115.747
+coffs harbour | -30.296,153.115
+port mac | -31.43,152.91
+kal wa | -30.749,121.466
+byron bay | -28.643,153.612
+hervey bay qld | -25.29,152.84
+sunshine coast, qld | -26.65,153.07
+gold coast australia | -28.0,153.4
+newcastle nsw | -32.927,151.78
+newcastle, australia | -32.927,151.78
+perth wa | -31.953,115.857
+perth, western australia | -31.953,115.857
+Naarm / Melbourne | -37.814,144.963
+Naarm | -37.814,144.963
+Meanjin (Brisbane) | -27.468,153.028
+Gadigal land, Sydney | -33.868,151.207
+Boorloo / Perth | -31.953,115.857
+Sydney, Aus | -33.868,151.207
+SYDNEY NSW 2000 | -33.868,151.207
+canberra, act | -35.282,149.129
+Hobart Tassie | -42.881,147.325
+launceston tas | -41.434,147.137
+darwin nt | -12.463,130.842
+Blue Mountains, NSW | -33.71,150.31
+Mornington Peninsula, Victoria | -38.33,144.97
+Inner West, Sydney | -33.89,151.13
+Northern Beaches, Sydney | -33.75,151.28
+Noosa QLD | -26.4,153.08
