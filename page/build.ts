@@ -17,6 +17,7 @@ for (const [folder, files] of [[world, worldFiles], [reverse, mapFiles]] as cons
 
 const define = {
   PACKS: names.filter((n) => /^[A-Z]{2}$/.test(n)).join(" "),
+  APART: names.filter((n) => n.endsWith("-sights")).map((n) => n.slice(0, 2)).join(" "),
   WORLD: worldFiles.filter(isData), WORLD_WASM: worldFiles.filter(isWasm),
   MAP: mapFiles.filter(isData), MAP_WASM: mapFiles.filter(isWasm),
 }

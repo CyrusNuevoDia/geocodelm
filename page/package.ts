@@ -4,7 +4,7 @@ import { connect } from "../packs/join/geocoder.ts"
 import { connectReverse } from "../packs/join/reverse.ts"
 import { create as createMap } from "geocodelm-page/reverse"
 
-declare const PACKS: string, WORLD: string[], WORLD_WASM: string[], MAP: string[], MAP_WASM: string[] // set by build.ts
+declare const PACKS: string, APART: string, WORLD: string[], WORLD_WASM: string[], MAP: string[], MAP_WASM: string[] // set by build.ts
 
 /** What has been downloaded so far, by name and in bytes. */
 export const loaded: { name: string; bytes: number }[] = []
@@ -26,6 +26,10 @@ const packs = PACKS.split(" ")
 export const { geocode } = connect({
   router: () => read("router"),
   cities: () => read("cities"),
+  words: () => read("words"),
+  index: () => read("index"),
+  rare: () => read("rare"),
+  apart: (country) => (APART.split(" ").includes(country) ? read(`${country}-sights`) : undefined),
   pack: (country) => (packs.includes(country) ? read(country) : undefined),
   world: async () => createWorld(await parts("world", WORLD, WORLD_WASM)),
 })
