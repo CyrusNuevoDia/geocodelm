@@ -1,14 +1,14 @@
-// node packs/rules/asia/build/pack.ts <ISO>... [out=data/packs/asia/dist] [most=<settlements>]   ->   <out>/<ISO>.bin
+// node packs/rules/asia/build/pack.ts <ISO>... [out=data/packs/asia/dist] [most=<settlements>] [limit=1000000]   ->   <out>/<ISO>.bin
 //
-// Packs what places.ts made: every area and postcode, then as many settlements as fit in 1,000,000 bytes after brotli.
+// Packs what places.ts made: every area and postcode, then as many settlements as fit in the limit after brotli.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { brotliCompressSync, constants } from "node:zlib"
 import { COMMON, pack, readStore, SECTIONS, type Header } from "../format.ts"
 import type { Place } from "./places.ts"
 import { DIGITS, kept, postcodes, weightOf } from "./store.ts"
 
-const LIMIT = 1_000_000
 const option = (name: string) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1)
+const LIMIT = +(option("limit") ?? 1_000_000)
 const out = option("out") ?? "data/packs/asia/dist"
 const D = "data/packs/asia/"
 const zip = (b: Uint8Array) => brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }).length

@@ -15,8 +15,15 @@ export type Found = {
   confidence: number
   /** Share of the search's letters that this answer explains. */
   covered: number
+  /** About log10 of its people. */
+  size?: number
 }
-export type Pack = { country: string; find(text: string, limit?: number): Found[] }
+export type Pack = {
+  country: string
+  find(text: string, limit?: number): Found[]
+  /** The region of the town nearest to a point. */
+  regionAt(lat: number, lng: number): string | null
+}
 /** What the fitting script sees. */
 export type Candidate = { place: number; lat: number; lng: number; score: number; features: number[]; sure: number[] }
 
@@ -443,8 +450,24 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     }
   }
 
+  function regionOf(place: number) {
+    let region = place < areas ? place : areaOf(place)
+    while (region > 0 && parent[region] > 0) region = parent[region]
+    return region
+  }
+
   return {
     country: header.country,
+    regionAt(lat, lng) {
+      const [y, x] = [(lat - header.lat) * 100, (((lng - header.lng + 540) % 360) - 180) / step]
+      let [best, least] = [0, Infinity]
+      for (let place = areas; place < places; place++) {
+        const far = (lats[place] - y) ** 2 + (lngs[place] - x) ** 2
+        if (far < least) [best, least] = [place, far]
+      }
+      const region = best && regionOf(best)
+      return region > 0 ? written(region) : null
+    },
     explain: (text, keep = 60) => search(text, keep),
     find(text, limit = 5) {
       const found: Found[] = []
@@ -456,8 +479,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
         shown.push(c)
         let place = c.place
         if (place >= places) place = townOf(place - places)
-        let region = place < areas ? place : areaOf(place)
-        while (region > 0 && parent[region] > 0) region = parent[region]
+        const region = regionOf(place)
         const logit = c.sure.reduce((sum, v, i) => sum + v * SURE.weights[i], SURE.bias)
         found.push({
           name: written(place),
@@ -468,6 +490,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
           kind: c.place >= places ? "postcode" : c.place < areas ? "area" : "town",
           confidence: +(1 / (1 + Math.exp(-logit))).toFixed(4),
           covered: +c.sure[0].toFixed(3),
+          size: +(weightOf(place) / 3).toFixed(2),
         })
       }
       return found

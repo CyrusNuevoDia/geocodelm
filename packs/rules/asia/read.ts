@@ -3,7 +3,7 @@
 import { GROUPS, KINDS, LATIN_KINDS, LATIN_STREET, LOCAL_NOISE, NOISE, PEOPLE_AT, SAID, STREET, split, type Group } from "./kinds.ts"
 import { hangul, plain, romaji, spellings, wade } from "./sound.ts"
 
-export type Found = { name: string; region: string | null; country: string; lat: number; lng: number; kind: "town" | "area" | "postcode"; confidence: number; covered: number }
+export type Found = { name: string; region: string | null; country: string; lat: number; lng: number; kind: "town" | "area" | "postcode"; confidence: number; covered: number; size?: number }
 
 /** Everything a pack holds, one entry a place. Parents come before their children. */
 export type Store = {

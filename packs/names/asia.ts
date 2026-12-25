@@ -9,5 +9,6 @@ export function withRegions(buffer: ArrayBuffer, pack: Pack): Pack {
   if (view.getUint32(0) !== 0x41534941) return pack
   const { regions }: { regions?: Record<string, string> } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, view.getUint32(4, true))))
   if (!regions) return pack
-  return { ...pack, find: (text, limit) => pack.find(text, limit).map((f) => ({ ...f, region: (f.region && regions[f.region]) ?? f.region })) }
+  const shown = (region: string | null) => (region && regions[region]) ?? region
+  return { ...pack, regionAt: (lat, lng) => shown(pack.regionAt(lat, lng)), find: (text, limit) => pack.find(text, limit).map((f) => ({ ...f, region: shown(f.region) })) }
 }
