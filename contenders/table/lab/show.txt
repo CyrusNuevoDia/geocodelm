@@ -1,0 +1,591 @@
+cut 4.471348586898728 dubaiu=Dubai13.4 schongqing=Chongqing10.9 zilidu baj=Dubai9.8 haghaia=Shanghai9.3 medrido=Madrid9.2 pienndang=Pyongyang8.9 camarinda=Samarinda8.8 koeniya=Konya8.4 kana greende=Campina Grande8.0 sheridayna=Sheridan7.8 ulenyagohana=Longshan7.6 au benloni=Benoni7.2 saint corix=Saint Croix7.1 uda men=N'Djamena7.0 breussely=Brussels6.9 terena=Teresina6.8 alsithung=Shijiazhuang6.8 tebu scam=Tébessa6.7 ston otre=Stoke-on-Trent6.7 aibechemyrski=Pechersk6.7 mushatla=Muscat6.4 oenitesi=Onitsha6.2 stanil=Istanbul6.2 changs=Changsha6.2 areksahman=Xiamen6.1 oxiaoshi=Xiaoshi6.0 uskayunmanseng=Kunming5.9 msonsada=Moncada5.9 lausnengang=Lianyungang5.8 deardede=Adelaide5.8 talenstao=Trento5.7 oshang=Shanghai5.7 wulilor=Vellore5.7 okotrateo=Stoke-on-Trent5.6 biri isan tolta=Bristol5.5 new tepe=New Taipei City5.5 brouig=Baton Rouge5.5 coah li=Cali5.4 kawantanan=Kuantan5.4 saint pial=Saint Paul5.4
+typo keelmentsi Kelmentsi Kremenets 5.7
+typo berkin Berlin Beijing 5.2
+typo baisixia Baishixia Baixi 8.2
+typo tokmoberw Tokombere 6th of October City 2.5
+typo duminggag Dumingag Mingguang 2.1
+typo conttai Contai Constanţa 5.1
+typo ilington Islington Islington 2.8
+typo bosranli Bostanlı Burnley 9.3
+typo glechshein Gelchsheim Gelsenkirchen 7.5
+typo rabar Rabat Rabat 3.5
+typo dbupryany Dnipryany Debre Birhan 15.0
+typo ipiaxu Ipiaçu El Paso 1.5
+typo uppeer montclair Upper Montclair Upper Saint Clair 10.1
+typo watage Wantage Iwata -3.4
+typo daotan Daotian Dothan 3.8
+typo chnagzhou Changzhou Zhengzhou 34.7
+typo zhaozhuannh Zhaozhuang Zaozhuang 13.3
+typo xiaso Xiasi Sikasso 1.7
+typo bannki Bānki Benin City 18.3
+typo itabwrana Itaberaba Itaporanga 16.1
+typo amupis Ampuis Campinas 7.2
+typo sarkheh Sarkhej Sharjah 6.4
+typo peiine Peine Beijing 15.0
+typo balkyy Balky Balkh 6.3
+typo kunabataangan Kinabatangan Kuantan 7.4
+typo manaa Manama Manaus 6.8
+typo sasctu Sascut Saskatoon 15.5
+typo luhuna Luhuan Lüshun 12.0
+typo yanhannsshan Yanhanshan Nanchang 15.1
+typo beilui Beiliu Beirut 13.4
+typo ha li Ha'il Hanoi 6.7
+typo cotis Cotia Cotia -2.3
+typo araabi Ārabī Harbin 8.4
+typo ensdor Ensdorf Indore 1.1
+typo kohi Kochi Kochi 4.0
+typo gatufla Gatifla Gävle 4.0
+typo kikollo Kikolo Quillacollo 7.3
+typo khaneh zeysn Khāneh Zenyān Chanhassen 17.5
+typo sjunhe Shunhe Shanghai 4.1
+typo veresihtsa Vereshitsa University Heights 22.2
+typo borgo vereckli Borgo Vercelli Blagoveshchensk -11.2
+typo kajansu Kajansi Kazan 5.6
+typo arternn Artern Tehran 14.7
+typo onerharmersbch Oberharmersbach Farmers Branch 10.1
+typo wienan Weinan Vienna 8.4
+typo morolanegn Morolaneng Erlangen 12.4
+typo boor Bogor Bogor 1.9
+typo al er Ālā'ĕr Algiers 4.7
+typo kiwngela Kitengela Chingola 16.9
+typo fairmot Fairmont Fairmont 3.2
+typo hosted kenes Horsted Keynes Los Teques 1.2
+typo gira Girga Agra -0.3
+typo pont saint esptit Pont-Saint-Esprit Chalfont Saint Peter 7.7
+typo bourefrancle chapus Bourcefranc-le-Chapus undefined -1000000000.0
+typo cuang Cupang Kunming -0.6
+typo niksat Niksar Nouakchott 4.9
+typo bmabey Bambey Mumbai 22.3
+typo almoondbank Almondbank Half Moon Bay 5.8
+typo okaa Okara Osaka 6.3
+typo sket Suket Sokoto 4.1
+typo bouxa Bouca Abuja 13.7
+typo kaliga Kaluga Kariega 5.5
+typo chortoryy Chortoryya Pretoria 2.6
+typo cichocinke Ciechocinek Chongqing 8.7
+typo nong chhki Nong Chik Nong Chok 16.2
+typo bereyn Berwyn Berlin 5.6
+typo svar Savar Salvador 2.9
+typo saill ysur la lys Sailly-sur-la-Lys Saint-Jean-sur-Richelieu 9.0
+typo cesens Cesena Cesena 1.7
+typo lunga luna Lunga-Lunga La Romana -0.0
+typo dokru Dokri Dakar 11.5
+typo muhia Mujia Umuahia 9.8
+typo wniterbach Winterbach Wächtersbach 16.3
+typo aeadac Aradac Dhaka 10.2
+typo khuatr Khūtār Chattogram 11.2
+typo curici Curicó Zürich 2.4
+typo droal Doral Dar es Salaam 7.1
+typo montegakdella Montegaldella Montevideo 7.8
+typo huanuto Huantuo Huánuco 4.6
+typo dapeg Dapeng Daegu 6.3
+typo ramirod Ramiros Ramiros 3.6
+typo hakle Halle Akure 3.6
+typo annec Annecy Annecy 3.1
+typo pavi Pavia Pavia 2.1
+typo abmaji Ambaji Bamako 18.2
+typo keedougou Kédougou Kédougou 4.3
+typo labbaikkudikkaduu Labbaikkudikkādu undefined -1000000000.0
+typo zhuraka Zhuravka Juliaca 2.6
+typo gamlastan Gamla Stan Multan 4.4
+typo taukkyi Taikkyi Taikkyi 2.4
+typo huaijng Huajing Huaiyang 19.2
+typo jahmau Jājmau Jammu 7.0
+typo bortsivka Borysivka Borshchahivka 4.8
+typo ostrod Ostróda Ostróda 4.3
+typo ba i chang Ban I Chang Baicheng 13.9
+typo irschn Irschen Shenzhen 6.2
+typo eheikrchen Ehekirchen Karachi 11.2
+typo amjan Ajman Amman 15.3
+typo drovyantaa Drovyanaya Yantai 4.8
+typo puhia Puthia Puxi 3.6
+typo strogno Strogino Strogino 2.3
+typo chlumec nad cidlniou Chlumec nad Cidlinou Jablonec nad Nisou 7.7
+typo luziaia Luziânia Luziânia 3.7
+typo koodar Kodār Goodyear 9.6
+typo hocheng Huocheng Huocheng 0.3
+typo fijanes Fraijanes Vientiane 3.9
+typo jucaa Jucás Jakarta 13.5
+typo bockley Brockley Buckley -4.9
+typo tanipela Taniperla Taipei 6.9
+typo linghceng Lingcheng Liaocheng 24.1
+typo banny Bannu Benin City 5.7
+typo huttp Hutto Tuxtepec 5.8
+typo wrringen Worringen Warrington 9.7
+typo guiang Guigang Guiyang 9.3
+typo gornj grad Gornji Grad Mrkonjić Grad -0.4
+typo dreab Drean Hyderabad 8.4
+typo firtjcliffe Firthcliffe Wickliffe 1.3
+typo pelslin rigavou Pleslin-Trigavou Collingwood 5.5
+typo zihong Zigong Wuzhong 4.7
+typo jangping Jiangping Liangping 2.4
+typo zhangj Zhangji Zhangye 14.3
+typo pobt l abbe Pont-l'Abbé Bandar Abbas 10.1
+typo tytay Taytay Tagaytay 2.7
+typo cldicot Caldicot Chillicothe 10.1
+typo nacnhuan Nanchuan Yinchuan 19.7
+typo faeh nangal Fateh Nangal Fenggang 10.0
+typo senaenti Sensenti Shenzhen 9.7
+typo uomlya Udomlya Malatya 12.0
+typo jobqueire Jonquière Jonquière 3.8
+typo itpae Itapé Taipei 15.2
+typo wimiao Weimiao Viamão 0.7
+typo nazarathoettai Nazarathpettai Naẕerat ‘Illit -0.8
+typo mmihla Mnihla Manila 17.2
+typo toaru Tāoru Otaru 3.9
+typo simbaha Simbahan Mumbai -0.3
+typo lunen nord Linden-Nord Linden-Nord 2.6
+typo cucut Cúcuta Cúcuta 4.0
+typo tuis Tunis Tunis 3.4
+typo csatalla Castalla Constanţa 5.5
+typo nhen Nghèn Shenzhen 15.8
+typo kotm Kotma Kon Tum 7.5
+typo zoualeet Zoualet Zouérat 4.0
+typo eroldin Ergolding Berlin 3.8
+typo lehrbwrg Lehrberg Harburg 13.0
+typo bltita Blitta Blida 9.4
+typo new kington New Kingston New Kingston 3.6
+typo fobxoroug Foxborough Farnborough 9.9
+typo nazarua Nazária Nazareth 2.9
+typo palu  roux Paul Roux Bengaluru 0.9
+typo kanbar Kambar Canberra 8.3
+typo hgaerw selam Hāgere Selam Jerusalem 38.6
+typo kasuna Kaduna Kaduna 3.2
+typo wets hollywood West Hollywood West Hollywood 18.3
+typo auudubon Audubon Durban 8.7
+typo fuchy Fuchū Fuzhou 2.6
+typo svprland Svortland Portland 11.4
+typo meerta Merta Meerut 7.2
+typo snta rosa Santa Rosa Santa Rosa 19.3
+typo kujkanur Kujjanūr Kannur 13.0
+typo yndo Yondó Indore 9.2
+typo ruedesheeim am rhein Rüdesheim am Rhein Ludwigshafen am Rhein 16.5
+typo slmanshahr Salmānshahr Eslamshahr 16.1
+typo muhnaga Muhanga Managua 7.3
+typo susakki Susaki Susaki 3.8
+typo aglasum Ağlasun Glasgow 3.7
+typo kanglt Kangly Chengdu 10.5
+typo sudnna Sudnā Asunción 10.6
+typo wooridge Woodridge Woodridge 0.8
+typo aaras Araras Caracas 7.0
+typo voens Vojens Wuhan 8.7
+typo las espernzas Las Esperanzas La Esperanza 12.0
+typo pioppp Pioppo Bhopal 0.5
+typo rahar Rahat Lahore 2.3
+typo tuhal Turhal Tula 2.9
+typo xinttai Xintai Xingtai 13.7
+typo cambw Cambé Colombo 6.2
+typo hevet Hever Hohhot 3.1
+typo purey Purley Puri 2.1
+typo atlhone Athlone Athlone 19.4
+typo berghofb Berghofen Berghofen 0.1
+typo horcaj Horcajo New York City 1.2
+typo karnaaglar Karabağlar Karīmnagar 18.4
+typo zattec Žatec Zacatecas 8.6
+typo la triniat vella la Trinitat Vella La Trinité -1.3
+typo redipyhlia Redipuglia Tripoli 14.1
+typo anad Anand Granada 3.1
+typo palmwoodss Palmwoods Palm Desert 0.7
+typo balkia Ballia Valencia 5.4
+typo cezinei Cezieni Quezon City 4.4
+typo bakaka Balaka Bangkok 1.8
+typo wanlong Wanling Vĩnh Long 0.9
+typo fouquebruen Fouquebrune Fuquay-Varina -6.6
+typo gouveua Gouveia Guwahati 1.5
+typo stroumi Stroumpí Strumica 1.0
+typo top1 0.759 after cut 0.723 cut 4.47
+Pei-p'ing-shih pei p ing shih want Beijing got Pingxiang 44.5, Port-de-Paix 44.5, Beijing 45.8
+Pikkin pikkin want Beijing got Pikine 16.0, Beijing 17.8, Pickering 18.0
+Chhum-chun-su chhum chun su want Shenzhen got Changchun 37.0, Ho Chi Minh City 39.5
+Shen-ch'uan-chen shen ch uan chen want Shenzhen got Gucheng Chengguanzhen 36.3, Shenzhen 37.0, Quanzhou 37.3
+Byzanz byzanz want Istanbul got Bishan 23.5, Busan 24.0, Baishan 24.0
+Costantinopoli costantinopoli want Istanbul got Tocantinópolis 38.3
+Konstantinoupolis konstantinoupolis want Istanbul got Konstantynów Łódzki 41.8, Tocantinópolis 44.0, Konstantinovsk 46.0
+Vyzantio vyzantio want Istanbul got Santiago 26.3, Vientiane 27.5, Valle de Santiago 28.3
+Gia Định gia dinh want Ho Chi Minh City got Jiading 23.5, Hà Tĩnh 23.8
+Sayqon sayqon want Ho Chi Minh City got Santiago 20.8, Yangon 20.8, Zigong 21.8
+Karaces karaces want Karachi got Caracas 12.3
+pechs pechs want Karachi got Pécs 13.8
+seoulteugbyeolsi seoulteugbyeolsi want Seoul got Sultanbeyli 53.3, Tbilisi 58.3, Daugavpils 59.0
+Edo edo want Tokyo got Doha 13.5, Davao 14.3, Oviedo 14.5
+Masr masr want Cairo got Maseru 10.5, Makassar 11.8, Mascara 14.0
+Djogkarta djogkarta want Jakarta got Yogyakarta 20.3, Jakarta 21.3
+Li-ch'eng li ch eng want Jinan got Liaocheng 16.5, Licheng 16.5, Licheng 18.0
+Tsinah tsinah want Jinan got Teresina 15.3
+ji nan shi ji nan shi want Jinan got Jianshui 25.0, Jinan 25.8
+Lueta lueta want Dalian got Luanda 16.0, Lutsk 18.0, Rosetta 18.3
+ta heliyn ta heliyn want Dalian got Tallinn 25.8
+Uchzhunpu uchzhunpu want Wuzhong got Changchun 27.8, Jaunpur 30.0, Yunfu 31.0
+Yen-t'ai-shih yen t ai shih want Yantai got New Taipei City 37.0, Yantai 38.5, Itabashi 39.8
+Khun-beng-chhi khun beng chhi want Kunming got Shuangfengqiao 38.8
+xi ni xi ni want Sydney got Xi’an 10.3, Xining 13.3, Shanghai 13.5
+Tamulinadu tamulinadu want Chennai got Kathmandu 31.0, Moundou 32.3, Malindi 32.5
+jin nai jin nai want Chennai got Jinan 14.8
+Ssu-ming ssu ming want Xiamen got Sanming 23.8, Santo Domingo 24.8, Sumy 25.8
+seiy he min seiy he min want Xiamen got Shenzhen 33.3, Shaykh Miskīn 33.5, Ho Chi Minh City 34.0
+Kuei-chu kuei chu want Guiyang got Guayaquil 20.5, Guangzhou 22.5, Huizhou 22.8
+U-sek u sek want Wuxi got Uşak 17.0, Sydney 19.0, Lusaka 19.3
+Kaolan kaolan want Lanzhou got Köln 12.0, Cao Lãnh 12.5, Caloocan 15.8
+Lan'chzhou shaary lan chzhou shaary want Lanzhou got Rancho Santa Margarita 53.3, Bulung’ur Shahri 54.0, Nakhon Si Thammarat 54.3
+Min-hou-hsien min hou hsien want Fuzhou got Ho Chi Minh City 36.0
+Tikhua tikhua want Ürümqi got Tijuana 15.3
+Wu-lu-mu-ch'i-shih wu lu mu ch i shih want Ürümqi got Los Mochis 56.5, Orūmīyeh 58.0, Lubumbashi 58.8
+Citagaon citagaon want Chattogram got Copenhagen 23.5, Cartagena 24.0, Kopargaon 25.3
+I-hsien i hsien want Zaozhuang got Xiamen 16.8, Xi’an 18.0, Shenzhen 20.0
+heng bang shi heng bang shi want Yokohama got Khwaeng Bang Khae 32.3, Huangshi 36.0, Hengbei 36.3
+Dâr-ül-Beydâ dar ul beyda want Casablanca got Dar el Beïda 23.3
+Angora angora want Ankara got Mingora 14.8, Singapore 15.5
+Kuei-sui-hsien kuei sui hsien want Hohhot got Ho Chi Minh City 43.0, Shizuishan 43.3, Quezon City 43.5
+Đường Sơn duong son want Tangshan got Yangon 23.5, Dongguan 24.5, Dongsheng 25.3
+Mairil mairil want Madrid got Marseille 14.3, Mariupol 15.3
+Ta-t'ung-shih ta t ung shih want Datong got Huangshi 38.0, Tangshan 39.0
+Smyrna smyrna want İzmir got Smyrna 12.8, Smyrna 13.3, Smyrna 14.8
+Ciudad Autonoma de Buenos Aires ciudad autonoma de buenos aires want Buenos Aires got 
+Taizhong taizhong want Taichung got Taizhou 16.3, Taizhou 17.0, Taichung 20.5
+Teyjong shehiri teyjong shehiri want Taichung got Notting Hill 50.0, Tangier 50.8, Toyohashi 50.8
+Bugat khot bugat khot want Baotou got Buôn Ma Thuột 29.5, Bagalkot 32.0, Pathānkot 34.8
+Po-teng-chhi po teng chhi want Baoding got Potenza 36.0, Tongchuanshi 36.5, Pouytenga 36.8
+bylw afq bylw afq want Belo Horizonte got Bayt al Faqīh 35.0, Paulo Afonso 37.5, Villeneuve-d'Ascq 37.5
+On Chau on chau want Wenzhou got Onitsha 17.8, Hangzhou 19.5, Jeonju 19.8
+siniga siniga want Xining got Singa 13.8, Shanghai 15.3, Singapore 15.3
+Nagpore nagpore want Nagpur got Singapore 13.0, Nagpur 14.5
+Argel argel want Algiers got Arganzuela 17.0, Los Angeles 18.0, Ouargla 18.3
+Nagoya City nagoya city want Nagoya got New York City 29.8, Gondā City 33.3, Ho Chi Minh City 33.5
+Hsiang-chou hsiang chou want Zhuhai got Hangzhou 19.0, Yangzhou 23.5, Changzhou 24.0
+de bo shi de bo shi want Depok got Bauchi 27.5, Dubai 28.8, Delhi 29.3
+Veroia veroia want Aleppo got Véroia 14.8
+Nuestra Senora de La Paz nuestra senora de la paz want La Paz got 
+akeula akeula want Accra got Akola 17.0, Kabul 17.5, Accra 17.5
+Bewout bewout want Beirut got Bogotá 20.0, Beirut 20.0, Abeokuta 23.5
+Chi-ling chi ling want Jilin got Chí Linh 16.8, Jilin 18.8, Jieyang 19.8
+Gek-ling gek ling want Jilin got Chongqing 22.5, Woking 24.3, Kunming 24.8
+Yung-chi-hsien yung chi hsien want Jilin got Wong Tai Sin 37.5, Ho Chi Minh City 39.8, Yunmeng Chengguanzhen 39.8
+Syudad han Davao syudad han davao want Davao got Ciudad Nezahualcoyotl 45.8, Ciudad Apodaca 46.8, Ciudad Río Bravo 47.0
+Ciudad de Santa Cruz de la Sierra ciudad de santa cruz de la sierra want Santa Cruz de la Sierra got 
+Santa-Kruzo santa kruzo want Santa Cruz de la Sierra got Santa Cruz 18.0, Santa Cruz 19.0, Santa Cruz do Sul 19.3
+Abu-Dabi khot abu dabi khot want Abu Dhabi got Budapest 39.3
+amart alsharqt amart alsharqt want Sharjah got Amritsar 46.3, Martha Lake 46.8, Artashat 47.5
+Kongmoon kongmoon want Jiangmen got Gwangmyeong 25.3, Jiangmen 25.8
+Yingchow yingchow want Fuyang got Yangzhou 17.5, Hangzhou 19.0, Jingzhou 20.3
+ming si ke shi ming si ke shi want Minsk got Mexico City 33.3
+Thanh Vien thanh vien want Qingyuan got Shenzhen 28.8, Hangzhou 29.8, Thanh Hóa 29.8
+Phoenix City phoenix city want Warsaw got Phenix City 26.0, Benin City 36.0, Jefferson City 38.8
+Wieden wieden want Vienna got Wiesbaden 17.0, Weiden 19.8, Providence 21.0
+Mauricea mauricea want Recife got Maricá 21.3, Muricay 22.0, Murcia 23.0
+fenikkusu fenikkusu want Phoenix got Fengkou 31.5, Kitakyushu 34.5, Phoenix 35.0
+Yen-ch'eng-chen yen ch eng chen want Yancheng got Zhengzhou 31.3, Yunmeng Chengguanzhen 33.0, Shenzhen 34.0
+T'ai-hsien-ch'eng t ai hsien ch eng want Taizhou got Xincheng 40.3, Shenzhen 41.8, Xincheng 43.3
+Tai-kheng-chhi tai kheng chhi want Daqing got Changzhi 38.8, Taichung 39.5, Chongqing 39.8
+Wuhu Shi wuhu shi want Wuhu got Wuxi 23.0, Ürümqi 23.0, Wuhan 25.5
+uhu si uhu si want Wuhu got Ürümqi 18.0, Wuxi 18.5, Ho Chi Minh City 20.3
+Sui-ting sui ting want Dazhou got Shuijiang 22.5, Suining 22.8, Shijiazhuang 23.0
+Ciudad de Leon ciudad de leon want León de los Aldama got Ciudad del Carmen 28.3, Ciudad de Huajuapan de León 29.5, Ciudad del Este 30.5
+Makkah al Mukarraman makkah al mukarraman want Makkah got 
+Mekko mekko want Makkah got Mexico City 9.3
+Lin-kuei lin kuei want Guilin got Al Ain City 21.8, Helsinki 22.5, Linqu 22.8
+Que Lam que lam want Guilin got Quilmes 22.8, Guelma 23.0, Coquitlam 23.3
+Dimaejk dimaejk want Damascus got Andīmeshk 24.3, Myeik 24.5
+kverra kverra want Quetta got Canberra 20.5, Gwalior 22.3, Owerri 22.3
+Kao-yao kao yao want Zhaoqing got Callao 18.0, Cairo 21.0, Konya 22.0
+Pho-chhan-chhi pho chhan chhi want Putian got Ho Chi Minh City 36.5
+miunkheni miunkheni want Munich got Incheon 24.0, Ho Chi Minh City 24.8, Munich 25.3
+Vele vele want Belém got Vellore 14.8, Vejle 15.3, Veles 15.5
+Gunung Berapi Asuncion gunung berapi asuncion want Asunción got 
+Paraguay paraguay want Asunción got Prague 18.8, Paranaguá 20.8, Parakou 24.3
+Choucheng choucheng want Yiwu got Zhucheng 18.0, Zoucheng 18.8, Zhoucheng 19.3
+Choan-chiu-chhi choan chiu chhi want Quanzhou got Cheongju-si 37.8, Zhangjiajie 38.0
+chwynzhw chwynzhw want Quanzhou got Wenzhou 20.5, Quanzhou 22.8, Qinzhou 23.8
+Kim Hoa kim hoa want Jinhua got Jinzhou 16.5, Qinzhou 16.8, Quanzhou 19.8
+Kejuots kejuots want Kyoto got Quetta 24.5, Kyoto 24.5, Quezon City 25.0
+Siong-tek-chhi siong tek chhi want Changde got Nishi-Tokyo-shi 43.8, Hong Kong 45.5, Karachi 46.5
+Kantipura kantipura want Kathmandu got Kanpur 19.8, Kanchipuram 20.3, Kanakapura 24.5
+Thai-tyen thai tyen want Daejeon got Thái Nguyên 23.0, Hà Tiên 25.5
+Nellai nellai want Tirunelveli got New Delhi 17.3, Nellore 17.8, Llanelli 19.3
+Ikonion ikonion want Konya got Chongqing 18.5, Concepción 20.5, Konin 20.5
+fue fue want Huế got Yunfu 13.3, Hefei 13.5, Fuzhou 13.8
+Lien-chiang-hsien lien chiang hsien want Lianjiang got Linxia Chengguanzhen 42.0, Ho Chi Minh City 45.0, Lintan Chengguanzhen 45.0
+heojjeo si heojjeo si want Heze got Hitoyoshi 34.0, Cheongju-si 34.8, Jeju City 35.5
+Medina medina want Madinah got Medellín 11.8, Madinah 12.0, Medina 13.3
+Yathrib yathrib want Madinah got Durban 25.5, Hyderabad 25.8
+Ch'in-chou-chen ch in chou chen want Qinzhou got Qingyuan 37.8, Yinchuan 38.0, Zhengzhou 38.8
+Ch'in-hsien ch in hsien want Qinzhou got Chongqing 23.5
+Siangyang-hsien siangyang hsien want Xiangyang got Anyang-si 38.5, Shenzhen 39.3
+I-hsing-ch'eng i hsing ch eng want Yixing got Xingcheng 27.0, Xiangcheng 28.0, Xiangcheng 29.3
+Luluaburg luluaburg want Kananga got Lüleburgaz 23.0
+I-yang i yang want Heshan got Guiyang 12.5, Jieyang 13.5, Yangon 14.0
+I-yang-hsien i yang hsien want Heshan got Yangzhou 30.5, Yangon 31.0, Yancheng 31.3
+krblaʾ almqdst krblaʾ almqdst want Karbala got 
+changjeu si changjeu si want Changzhi got Cheongju-si 19.8, Changzhou 23.0, Chŏngju-si 23.5
+zhang zhi shi zhang zhi shi want Changzhi got Zhangjiajie 29.0, Zhangzhou 32.8, Zhengzhou 33.0
+Mvita mvita want Mombasa got Montevideo 19.3, Wichita 19.5, Vista 20.5
+Dung-oi dung oi want Zhongwei got Đồng Hới 17.8, Đồng Xoài 18.8, Yangon 22.3
+Changte-fu changte fu want Anyang got Changde 26.0, Chengdu 26.3, Chongqing 27.3
+Ayrivan  Erivan  Erevan  Ereun  Erivan  Iravan  Irvan  Revan  Rivan ayrivan erivan erevan ereun erivan iravan irvan revan rivan want Yerevan got 
+Erevan osh erevan osh want Yerevan got Rio de Janeiro 29.8, Luanshya 31.8, Yerevan 32.0
+bi jie shi bi jie shi want Bijie got Beijing 27.5, Bijie 28.0, Bekasi 29.5
+Jui-an jui an want Rui’an got Yueyang 14.8, Xi’an 15.8
+Sui-hsi-shih sui hsi shih want Huaibei got Sioux City 37.5, Xizhi 39.0, Xai-Xai 39.5
+Hsu-chia-hui-chen hsu chia hui chen want Xuhui got Shijiazhuang 46.0, Huizhou 46.0, Ho Chi Minh City 48.0
+Kˌyzyltas kˌyzyltas want Krasnoyarsk got Qyzylorda 29.8, Kyzyl 35.3, Qiziltepa 35.8
+ʿdn ʿdn want Aden got Xi’an 18.8, Aden 19.3, Adana 20.8
+mao wu mao wu want Bogor got Moscow 19.0, Mawu 20.8, Moundou 22.3
+Heng-nan-hsien heng nan hsien want Hengyang got Gucheng Chengguanzhen 38.0, Shenzhen 38.8
+Czinchzhou czinchzhou want Jingzhou got Jinzhou 21.5, Jingzhou 24.5, Jinzhou 25.0
+Port Elizabet port elizabet want Gqeberha got Elizabeth 36.8
+Yichun Shi yichun shi want Yichun got Icheon-si 27.0, Yichun 28.0, Chennai 29.0
+Tanca tanca want Tangier got Tianjin 14.8, Astana 15.5, Tacna 15.8
+Poltoratsk poltoratsk want Ashgabat got Polotsk 27.0, Beloretsk 30.0, Proletarsk 32.0
+Siau-koan-chhi siau koan chhi want Shaoguan got Changzhi 41.3, Sakon Nakhon 41.5, Kawanishi 42.0
+Lung-yen-hsien lung yen hsien want Longyan got Long Xuyên 37.3, Langenhagen 39.5
+kalana kalana want Köln got Caloocan 14.0, Casablanca 14.3, Calama 14.3
+kalon kalon want Köln got Caloocan 11.0, Cairo 14.3, Colón 14.3
+Trichinopoly trichinopoly want Tiruchirappalli got Tripoli 30.0, Tripoli 32.5, Trinitapoli 36.5
+Tung-chen tung chen want Xinyi got Guangzhou 20.8, Tung Chung 21.5, Dongsheng 21.8
+Chan-cung chan cung want Hanzhong got Changchun 17.3, Chongqing 19.5, Changzhou 19.5
+Khan'chzhun khan chzhun want Hanzhong got Changchun 18.5
+Nueva Guatemala de la Asuncion nueva guatemala de la asuncion want Guatemala City got 
+Moi-chiu-su moi chiu su want Meizhou got Mogadishu 31.8, Los Mochis 33.8, Meizhou 34.3
+pandiceri pandiceri want Puducherry got Ponticelli 28.8, Puducherry 30.3, Bender 31.8
+eseni eseni want Essen got Shenzhen 13.3, Essen 13.5, Shanghai 14.0
+shan bing shan bing want Suginami got Shenyang 21.8, Shanghai 22.3, Suphan Buri 22.3
+San-kuang san kuang want Banqiao got Songjiang 21.3, San Chaung 21.5, Shenyang 22.0
+Tango tango want Tanggu got Tanga 14.5, Taichung 14.8, Taungoo 14.8
+Katchek katchek want Qionghai got Cuttack 21.8, Chatuchak 22.8, Katsushika 23.5
+Brezhnev brezhnev want Naberezhnyye Chelny got Bergen 27.5, Geneva 27.5, Berezniaky 28.5
+Duisburg and Hamborn duisburg and hamborn want Duisburg got 
+Đào Viên dao vien want Taoyuan got Eindhoven 23.5, Darwin 24.3, Vienna 25.8
+La Haye la haye want The Hague got Lahore 21.0, Villa Hayes 21.3, Rajshahi 21.8
+Ho-ngien-su ho ngien su want Heyuan got Ho Chi Minh City 28.8, Chongqing 31.0, Hong Kong 31.0
+g'wbh g wbh want Juba got Kobe 21.3, Gubakha 22.8, Gobō 23.5
+Yung-ting yung ting want Zhangjiajie got Yangjiang 22.8, Yongjing 23.8, Qingdao 24.8
+Palma Mallorcakoa palma mallorcakoa want Palma got Palma di Montechiaro 59.0, Al Maḩallah al Kubrá 59.8
+feng tian shi feng tian shi want Toyota got Vientiane 35.0, Fengxiang 37.3, Tianshui 37.8
+Azzah azzah want Gaza got Az Zāwīyah 17.8, Giza 18.0, Al ‘Azīzīyah 19.3
+tnja tnja want Tanga got Tunja 11.5, Tianjin 12.8, Netanya 14.0
+Misr el-Gedida misr el gedida want Heliopolis got Al Mawşil al Jadīdah 42.5, El Jadida 44.5, Miryalaguda 45.5
+Yenchow yenchow want Yanzhou got Yangzhou 16.0, Zhengzhou 18.0, Wenzhou 18.5
+Umuahia-Ibeku umuahia ibeku want Umuahia got Haikou 44.0, Baku 44.3, Virginia Beach 45.3
+ba la fu te ba la fu te want Bradford got Parras de la Fuente 30.8, Belfort 31.8, Belfast 32.0
+Chi-chou chi chou want Jizhou got Chizhou 15.0
+shan nan shi shan nan shi want Lhoka got Shanghai 30.3, San Antonio 30.8, San Francisco 30.8
+Ganalulu ganalulu want Honolulu got Bengaluru 22.3, Honolulu 23.8, Mangaluru 24.0
+xi ri ta la xi ri ta la want Xilinhot got Cherthala 31.0, Serra Talhada 31.8, Agartala 32.5
+Kusti kusti want Kosti got Kushtia 15.8
+Sao Francisco de Paula sao francisco de paula want Pelotas got São Francisco de Paula 19.8
+Sochi - Soci sochi soci want Sochi got Ho Chi Minh City 29.5, Mexico City 32.0, Quezon City 32.8
+Konstanca konstanca want Constanţa got Konstanz 17.0, Constanza 18.8, Constanţa 19.8
+Bah-siang bah siang want Baicheng got Baoding 23.8, Bắc Giang 23.8, Beijing 24.0
+Kota Kediri kota kediri want Kediri got Kotagiri 32.0, Kediri 33.3, Sekondi-Takoradi 35.8
+rybnaja stolica rybnaja stolica want Murmansk got Banská Bystrica 44.5, Banja Luka 49.5, Białystok 50.3
+ywtynhagh ywtynhagh want Kariega got Yueyang 31.5, Youting 32.3, Yonago 33.3
+Kolozsvar kolozsvar want Cluj-Napoca got Tokorozawa 31.5, Kaposvár 32.0, Coronel Suárez 32.3
+kaleusi kaleusi want Qarshi got Karachi 20.0, Callao 20.3, Calais 20.8
+yi li yi li want Ghulja got Yiwu 17.8, Lima 18.8, Aoji-ri 19.0
+alzhwr alzhwr want Az-Zuhūr got Algiers 17.3, Lahore 19.8, Alwar 19.8
+Qantarat Andamis qantarat andamis want Dezful got Neustadt an der Aisch 49.0, North Adams 50.3, Galaat el Andeless 53.5
+Khajdun khajdun want Nianbo got Kaduna 20.5, Hải Dương 21.3, Hazleton 21.8
+Ndua ndua want Oaxaca got Chengdu 10.5, Hanoi 14.8, Kindu 15.0
+Sinjah sinjah want Singa got Shenyang 18.0, Sanya 18.0, Shenzhen 19.3
+Maunath Bhanjan maunath bhanjan want Mau got Mount Hagen 41.0, Mount Vernon 43.0, Mount Lebanon 43.8
+Fukase fukase want Matsumoto got Fukuoka 21.8, Mirpur Khas 22.0, Fukushima 22.3
+boishi boishi want Boise got Bauchi 16.8, Boise 17.3, Baoshan 21.0
+alsh alsh want Elche got Lagos 14.0, Leshan 15.0, Algiers 15.3
+kyndw kyndw want Kindu got Qingdao 14.0, Chengdu 14.3, Kindu 15.3
+Asntont asntont want Ashdod got Asunción 20.8, San Antonio 21.5, Pleasanton 21.8
+Esfandabad esfandabad want Varāmīn got Faridabad 24.0
+Mogontiacum mogontiacum want Mainz got Mogadishu 33.0, Mogoditshane 35.3
+eafuruto eafuruto want Erfurt got Freetown 24.5
+ke wei duo ke wei duo want Quevedo got Koidu 30.5, Quito 31.0, Soweto 31.0
+Bade District bade district want Bade got Bang Bo District 34.3, Bang Sue subdistrict 35.8
+wwstr  masachwst wwstr masachwst want Worcester got Ywar Ma West 51.8, Warsaw 54.3, West Bromwich 54.3
+`Aliabad aliabad want Qā’em Shahr got Faisalabad 15.0
+chang ji shi chang ji shi want Changji got Zhangjiajie 26.0, Cheongju-si 28.5, Changzhi 28.8
+Bermincham bermincham want Birmingham got Birmingham 17.8, Birmingham 20.0, Birmingham 23.0
+Feng-ch'eng-hsien feng ch eng hsien want Fengcheng got Lüeyang Chengguanzhen 42.8, Fangchenggang 45.0, Gucheng Chengguanzhen 45.3
+Liex liex want Liège got Alexandria 18.8, Lishui 19.3, Lahore 19.5
+Wuchanghsien wuchanghsien want Ezhou got Shenzhen 32.5, Chongqing 32.8, Shanghai 33.5
+Fumunchai fumunchai want Humen got Munich 24.5
+co xeasu co xeasu want Jōetsu got Kinshasa 31.8, Kokshetau 32.0, Kiyosu 32.3
+dun huang shi dun huang shi want Dunhuang got Tongchuanshi 26.8, Huangshi 30.5, Dunhuang 31.3
+Ch'ien-chiang-hsien ch ien chiang hsien want Qianjiang got Ho Chi Minh City 48.3, Shenzhen 49.8, Zhu Cheng City 49.8
+neimeheon neimeheon want Nijmegen got Incheon 27.5, Nijmegen 28.5, Gimcheon 28.8
+la uigyn la uigyn want Wigan got Longyan 26.5, La Gi 27.5, Lucknow 27.8
+zhan yu zhan yu want Cianjur got Zhangzhou 15.3, Zhengzhou 15.5
+tulom tulom want Toulon got Lomé 16.8, Tullahoma 17.3, Toulouse 18.0
+hasilpur tahasil hasilpur tahasil want Hasilpur got Khairpur Nathan Shah 49.3, Kapurthala Town 51.5, Silapathar 52.3
+umutata umutata want Mthatha got Mutatá 21.8, Mthatha 23.0, Muscat 23.8
+P'u-erh p u erh want Ning’er got Pu'er 17.0, Perth 23.8, Jaipur 24.0
+Boeton boeton want Baubau got Boston 14.8
+Phu Vinh phu vinh want Trà Vinh got Phoenix 26.5, Fort Wayne 26.5, Pune 27.3
+wujibadu wujibadu want Bukit Batok New Town got Wazirabad 27.0, Ghāziābād 27.3, Ouagadougou 28.8
+Örebro  İsveç orebro isvec want Örebro got Ribeirão das Neves 42.8, Brownsville 45.3, Braunschweig 46.5
+hacan hacan want Hassan got Hangzhou 15.8, Hassan 15.8
+Hsin-nan hsin nan want Sanshui got Xi’an 19.0, Xinyang 21.8, Xining 22.8
+Castel castel want Cagliari got Castelar 14.5, Castelo 15.5
+Honggang Qu honggang qu want Honggang got Hong Kong 24.5, Honggang 25.3
+Փեքին փեքին want Beijing got Pekin 15.0
+深セン市 深セン市 want Shenzhen got Newcastle upon Tyne 32.0, Fort Wayne 33.5, Puerto Madryn 34.3
+Византија (Vizantija) византија vizantija want Istanbul got 
+경성 경성 want Seoul got Jincheng 21.5, Goseong 24.0, Jincheng 24.3
+约翰内斯堡 约翰内斯堡 want Johannesburg got Shanghai 10.0, Chongqing 10.3, Beijing 10.3
+nanijiniግ nanijiniግ want Nanjing got Nanchang 18.5, Nanchong 20.5, Nanjing 21.5
+Дьакарта дьакарта want Jakarta got Yogyakarta 14.5
+பொகோட்டா पॆाकेाट्टा want Bogotá got Prescott 25.3
+ហងកង ហងកង want Hong Kong got Genoa 38.0, Guiyang 39.0, Gagnoa 39.3
+里约热内卢 里约热内卢 want Rio de Janeiro got Kryvyy Rih 15.0
+shijiyawaniግ shijiyawaniግ want Shijiazhuang got Shenyang 35.0, Shaoyang 35.0
+ฉือเจียจวง ฉือเจียจวง want Shijiazhuang got Jiachuan 46.8, Jiaojiang 47.3, Jiawang 51.0
+མེར་བུན མེར བུན want Melbourne got Hamburg 31.5, Chom Bueng 31.5, Mbuguni 32.3
+СПб спб want Saint Petersburg got Perm 17.8, Seeb 19.8, Pemba 21.8
+레닌그라드 레닌그라드 want Saint Petersburg got Leningradskaya 27.8, Kaliningrad 35.5
+სანტიაგო დე ჩილე სანტიაგო დე ჩილე want Santiago got Santiago de Cao 41.8, Santiago de Tolú 42.8, Santiago de Cuba 44.3
+ⵏⴰⵢⵔⵓⴱⵉ ⵏⴰⵢⵔⵓⴱⵉ want Nairobi got 
+ڕیاز ڕیاز want Riyadh got Rize 18.5, Rizhao 20.3, Ruse 21.0
+利雅德 利雅德 want Riyadh got Lima 7.5, Dalian 7.5, Riyadh 8.8
+ציטגונג ציטגונג want Chattogram got Zigong 20.5, Chattogram 23.0, Zaozhuang 23.3
+Цзаочжуан цзаочжуан want Zaozhuang got Jiuquan 18.8, Zaozhuang 19.5, Jiaozhou 21.0
+Пусан пусан want Busan got Putian 12.8, Pune 13.8, Poussan 15.5
+부산광역시 부산광역시 want Busan got Vannes 55.8, Bucheon-si 56.0, Bossangoa 56.3
+후이저우 시 후이저우 시 want Huizhou got Fuzhou 15.0
+کیٹو کیٹو want Quito got Kitwe 9.5, Quito 11.8, Kyoto 12.5
+شینینگ شینینگ want Xining got Shenyang 7.5, Xining 7.8, Xinyang 9.8
+جەزائیر جەزايیر want Algiers got Juazeiro 28.5, Cajazeiras 31.8, Jersey City 34.0
+路沙卡 路沙卡 want Lusaka got Guangzhou 9.3, Chengdu 9.5, Istanbul 10.0
+Բերիա բերիա want Aleppo got Beruniy 14.3, Beirut 14.5, Berat 14.5
+Цзуньи цзуньи want Zunyi got Jounieh 18.5, Juneau 19.5, Zunyi 20.3
+Вірний вірнии want Almaty got Vienna 21.5, Vinh 22.0, Vinnytsya 23.0
+汉堡市 汉堡市 want Hamburg got Guangzhou 9.0, Shanghai 9.3, Chengdu 9.3
+庫里奇巴 庫里奇巴 want Curitiba got Kryvyy Rih 11.3, Rosario 12.5, Cheboksary 12.5
+hydrabad  snڌ hydrabad snڌ want Hyderabad got 
+Тайань таиань want Tai’an got Taiyuan 12.5, Tehran 15.0, Tây Ninh 15.0
+হেসিফি हेसिफि want Recife got Hefei 20.0
+เรซีฟี เรซีฟี want Recife got Roseville 20.5, Roseville 22.0, Roseville 22.3
+Kepeтapo kepeтapo want Santiago de Querétaro got 
+메카 메카 want Makkah got Mehkar 14.3, Mweka 15.5
+Нұр-Сұлтан нұр сұлтан want Astana got Sulţānah 45.5, Usulután 46.0, Shahr Sultan 46.3
+نور سلطان نور سلطان want Astana got Usulután 31.3, Nurlat 31.3, Sulţānah 32.3
+نورسلطان نورسلطان want Astana got Usulután 27.5, Nurlat 27.5, Sulţānah 28.5
+Стёколна стеколна want Stockholm got Köln 19.8, Stockholm 20.8
+ბელენი ბელენი want Belém got Belén 12.5, Belen 13.8, Belen 13.8
+광주시 광주시 want Gwangju got Guangzhou 10.3, Gwangju 15.5
+Хэцзэ хэцзэ want Heze got Haeju 23.5, Heze 24.5, Hezuo 25.0
+Ттуплис ттуплис want Tbilisi got Teplice 27.5, Tuapse 29.0, Tatebayashi 30.5
+巴斯拉 巴斯拉 want Basrah got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+バタム島 バタム島 want Batam got Hiroshima 46.0, Coimbatore 46.8, Libreville 47.0
+巴淡島 巴淡島 want Batam got Nashville 29.0, Padang Endau 29.8, Verkhnyaya Pyshma 30.0
+太子港 太子港 want Port-au-Prince got Hanoi 14.5, Goiânia 14.5
+水原市 水原市 want Suwon got Shiyan 21.8, Guyuan 22.3, Taiyuan 24.8
+フェズ フェズ want Fes got Fortaleza 11.0, Fuzhou 11.3, Fuzhou 14.0
+北干巴魯 北干巴魯 want Pekanbaru got Kitakyushu 13.0, London 14.0, Turkistan 15.0
+Պրահա պրահա want Prague got Perth 15.0
+蒙特雷 蒙特雷 want Monterrey got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+Дон-тӀера-Ростов дон тӏера ростов want Rostov-on-Don got 
+Դոնի Ռոստով դոնի ռոստով want Rostov-on-Don got Dharashiv 44.3, Reutov 47.8, Saratov 48.8
+پورٹ الزبتھ پورٹ الزبتھ want Gqeberha got Puerto La Cruz 38.8
+ハウラー ハウラー want Howrah got Harare 13.5, Howrah 13.5
+룽옌 시 룽옌 시 want Longyan got Hưng Yên 23.3, Longyan 24.0
+ཨོ་ཏ་ཝ། ཨོ ཏ ཝ want Ottawa got Poltava 25.3
+வொர்த் கோட்டை वॆार्त् केाट्टै want Fort Worth got Weiterstadt 58.5
+هیژو هیژو want Hezhou got Huizhou 10.8, Hezhou 12.5, Huzhou 13.5
+sn‌khwzh  kalyfrnya snkhwzh kalyfrnya want San Jose got California City 57.3, San José de Colinas 59.3
+圭亞那城 圭亞那城 want Ciudad Guayana got New York City 6.8, Ho Chi Minh City 11.3, Nagasaki 11.8
+Дніпрослав дніпрослав want Dnipro got Dniprovskyi 35.8, Yaroslavl 37.5
+Саньхэ саньхэ want Sanhe got Shanghai 12.8, Sanhe 15.0
+شارلوت، کارولینای شمالی شارلوت کارولینای شمالی want Charlotte got 
+ナポリ ナポリ want Naples got Anápolis 12.8
+กังปูกรังจี กังปูกรังจี want Campo Grande got Kampung Manjoi 53.5, Kisangani 56.5, Kishanganj 59.8
+ฉีฉีฮาร์ ฉีฉีฮาร์ want Qiqihar got Ichihara 32.0
+ভিওয়াদি भिओय़ादि want Bhiwandi got Bhiwadi 20.5
+دوکی دی کاشیس، ریو دو ژانیرو دوکی دی کاشیس ریو دو ژانیرو want Duque de Caxias got 
+ཝུ་ལན་བ་ཐུར ཝུ ལན བ ཐུར want Ulan Bator got West Lynchburg 45.3, Ulan Bator 52.3, Twinsburg 52.5
+تاكيو تاكيو want Takeo got Tokyo 9.0, Takeo 11.0, Takeo 14.8
+والنسیا والنسیا want Valencia got Valencia 8.5, Valencia 8.8, Valencia 15.5
+ڤالينسيا ڤالينسيا want Valencia got Valencia 18.5, Valencia 18.8, Valencia 25.5
+ولاية وهران ولاية وهران want Oran got Lahore 32.0, La Verne 36.8, Lianshan 37.0
+وہران وہران want Oran got Wuhan 12.5, Oran 15.5
+ਵਹਿਰਾਨ वहिरान want Oran got Wuhan 19.3, Vienna 24.3, Varna 24.8
+مدينة حمص مدينة حمص want Homs got Madīnat Ḩamad 37.0
+霍姆斯 霍姆斯 want Homs got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+Tүmen' tүmen want Tyumen got Heze 48.8, Tunis 50.0, Wuhan 52.3
+Թէոդոսուպոլիս թէոդոսուպոլիս want Erzurum got Teresópolis 45.0, Douala 49.5, Toyohashi 50.8
+Կարին կարին want Erzurum got Karachi 14.0, Cary 15.5, Kharian 15.5
+ᐄᐧᓂᐯᐠ ᐄᐧᓂᐯᐠ want Winnipeg got Wigan 47.0, Wichita 48.8, Darwin 49.0
+Барели барели want Bareilly got Bareli 12.3, Bareilly 12.5
+بريلي بريلي want Bareilly got Brasília 11.8, Bareilly 13.3, Bareli 15.3
+ಬರೇಲಿ बरॆॕलि want Bareilly got Bareli 20.0, Bareilly 21.3, Berlin 23.0
+莫雷利亚 莫雷利亚 want Morelia got Lima 8.0, Dalian 8.0, Berlin 9.3
+ܐܡܣܛܪܕܐܡ ܐܡܣܛܪܕܐܡ want Amsterdam got 
+阿贝奥库塔 阿贝奥库塔 want Abeokuta got Guangzhou 12.8, Nairobi 12.8, Chongqing 13.3
+靜岡市 靜岡市 want Shizuoka got Kolkata 14.0, Bangkok 14.5, Mogadishu 14.5
+Тунис шаары тунис шаары want Tunis got Taunsa 36.3, Tunja 39.3, Tumsar 39.3
+اشبیلیہ اشبیلیہ want Sevilla got Shibuya 27.8, Brasília 28.3, Asheville 28.8
+سویا سویا want Sevilla got Seoul 12.0, Sevilla 13.0, Suez 14.3
+塞维利亚 塞维利亚 want Sevilla got Lima 8.0, Dalian 8.0, Berlin 9.3
+pwnٹyank  anڈwnyshya pwnٹyank anڈwnyshya want Pontianak got 
+运城市 运城市 want Yuncheng got Ho Chi Minh City 9.5, New York City 9.5, Mexico City 9.8
+卡齐纳 卡齐纳 want Katsina got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+三门峡市 三门峡市 want Sanmenxia got Ho Chi Minh City 10.0, Kunming 11.0, Sanmenxia 12.0
+希莫尤 希莫尤 want Chimoio got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+Корба корба want Korba got Córdoba 10.0, Korba 10.8, Córdoba 12.0
+ܬܣܝܪܝܟ ܬܣܝܪܝܟ want Zürich got Einbeck 36.3
+サンバ サンバ want Samba got Sambhal 12.8, Sambir 12.8, Istanbul 13.0
+Тапаћула тапаћула want Tapachula de Córdova y Ordóñez got Puebla 32.5, Pula 32.5, Tapauá 33.5
+Тонги тонги want Tungi got Taunggyi 11.8
+Гәнжә гәнжә want Ganja got Guangzhou 26.5, Genet 28.8, Ganja 30.8
+匹兹堡 匹兹堡 want Pittsburgh got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+רשיד רשיד want Rosetta got Riyadh 16.0, Errachidia 16.3, Remscheid 18.3
+Семёновский семеновскии want Murmansk got Semënovskoye 23.3
+මහා නොයිඩා මහා නොයිඩා want Greater Noida got Hanoi 53.3, Machida 55.0, Samarinda 57.5
+tancavuർ tancavuॼ want Thanjavur got 
+塔克纳 塔克纳 want Tacna got Guangzhou 5.5, Shanghai 5.8, Chengdu 5.8
+ซานตามาเรีย ซานตามาเรีย want Santa Maria got Santa Maria 14.5, Santa Maria 15.0
+班達亞齊 班達亞齊 want Banda Aceh got Qingdao 11.5, Ahmedabad 12.0, Istanbul 12.5
+下関市 下関市 want Shimonoseki got Oaxaca 14.3
+צרנוביץ צרנוביץ want Chernivtsi got Cuernavaca 17.8, Chernivtsi 18.8, Cherepovets 21.8
+チャンドラー チャンドラー want Chandler got Chengdu 11.8, Changde 15.8
+Балықесір балықесір want Balıkesir got Balykshi 27.3, Balıkesir 27.8, Balykchy 27.8
+mrkt‎ mrkt want Marka got Meerut 15.0, Marquette 15.5
+นาตาเนีย นาตาเนีย want Netanya got Catania 22.5
+レジャイナ レジャイナ want Regina got Jinan 19.3, Ljubljana 20.3, Regina 20.3
+江界市 江界市 want Kanggye got Beijing 10.5, Bengaluru 12.0, Lima 12.8
+강릉시 강릉시 want Gangneung got Gaoliang 28.8, Ganshoren 29.5, Garching 31.3
+Դադլի դադլի want Dudley got Delhi 13.8, Dalian 15.3
+アバディーン アバディーン want Aberdeen got Baoding 10.5, Ibadan 15.0
+ایسپرینق والئی، نوادا ایسپرینق واليی نوادا want Spring Valley got Springvale South 57.0, Spring Valley 57.8
+小山市 小山市 want Oyama got Xiaoshan 14.8, Xi’an 15.8
+Таза қаласы таза қаласы want Taza got Talas 41.0, Tallahassee 42.3, Zahlé 42.3
+Тхань Фо Тра Винь тхань фо тра винь want Trà Vinh got Thành Phố Bà Rịa 53.5, Trà Vinh 58.3
+Сан-Фернандо-дель-Вайє-де-Катамарка сан фернандо дель ваиє де катамарка want Catamarca got 
+Орай (город) ораи город want Orai got George Town 35.3, Río Grande 35.8, Rio Verde 36.3
+Дили дили want Dili got Delhi 8.5, Dili 9.3, Dalian 15.5
+Ювяскюля ювяскюля want Jyväskylä got Wasquehal 43.5, Guayaquil 44.5, Jyväskylä 44.5
+ኡርጌንች ኡርጌንች want Urganch got Argun 38.8
+ሊዖን ሊዖን want León got Liaoyang 15.8
+ამიენი ამიენი want Amiens got Haimen 11.8, Amiens 14.3, Tyumen 15.5
+فولرتون، کالیفرنیا فولرتون کالیفرنیا want Fullerton got Fort Collins 45.8, Fortaleza 50.3, Fort-de-France 50.3
+کورولیوو کورولیوو want Korolev got Korolyov 13.5
+ニゴンボ ニゴンボ want Negombo got Ningbo 16.8, Negombo 18.5, Nianbo 20.5
+諌早市 諌早市 want Isahaya got Thanh Hóa 20.8, Shaoyang 20.8, Hargeysa 21.5
+瀨戶市 瀨戶市 want Seto got Ahmedabad 6.0, Dar es Salaam 6.5, Jeddah 6.5
+埃文斯維爾 埃文斯維爾 want Evansville got Ahmedabad 7.8, Kathmandu 10.0, Beijing 11.0
+棕榈湾 棕榈湾 want Palm Bay got Nanjing 6.8, New York City 6.8, Jinan 7.3
+安娜堡 安娜堡 want Ann Arbor got Guangzhou 9.0, Shanghai 9.3, Chengdu 9.3
+艾姆赫斯特 艾姆赫斯特 want Elmhurst got Guangzhou 6.5, Shanghai 6.8, Chengdu 6.8
+古斯曼城 古斯曼城 want Ciudad Guzmán got Kota Kinabalu 13.3, Kowloon City 14.3, Gorzów Wielkopolski 14.5
+米卢斯 米卢斯 want Mulhouse got Ho Chi Minh City 6.0, Kunming 7.0, İzmir 8.5
+캉 캉 want Caen got Yichang 10.8, Kupang 11.5, Kaesŏng 12.5
+ਸੈਨ ਜੁਆਨ सैन जुआन want San Juan got San Juan 10.8, San Juan 12.8, San Juan 13.8
+وست کووینا، کالیفرنیا وست کووینا کالیفرنیا want West Covina got West Vancouver 54.3, Rostov-on-Don 55.0, West Oak Lane 55.3
+Санта Круз санта круз want Santa Cruz got Santa Cruz 11.5, Santa Cruz 12.5, Santa Cruz 13.0
+نورواک، کیلیفورنیا نورواک کیلیفورنیا want Norwalk got California City 43.8, New Rochelle 48.8, Rockford 49.3
+ینا ینا want Jena got Xi’an 11.5, Hanoi 12.5, Huai'an 12.8
+لیک لینڈ، فلورایڈا لیک لینڈ فلورایڈا want Lakeland got Lake Elsinore 55.0, Guildford 56.0, Castleford 57.8
+كويلوز كويلوز want Queluz got Kolwezi 16.8, Queluz 16.8
+Куча куча want Xincheng got Kochi 17.8, Québec 17.8, Kotka 17.8
+آلبانی، نیویورک البانی نیویورک want Albany got New York City 36.3, Albany Creek 38.8, Bayan Nur 39.3
+筑西市 筑西市 want Chikusei got Zhuhai 14.8
+ອດເນ ອດເນ want Udine got Delhi 42.5, Elgin 43.0, El Daein 44.0
+Хуалянь хуалянь want Hualien City got Khulna 19.8, Kalyān 24.0, Hulan 24.5
+lab/r-K1-A2.json top=0 lm=0.8 show=1 extra 0 (0K)
+  latin top1 0.6774 top5 0.7333 SURE 0.6310 p50 15.0 p95 81.7 15:0.68/1.00
+  other top1 0.7759 top5 0.8377 SURE 0.7759 p50 5.0 p95 34.5 1:0.81/0.24 2:0.80/0.20 3:0.84/0.04 4:0.94/0.02 5:0.93/0.15 6:0.81/0.07 7:0.71/0.05 8:0.75/0.03 9:0.74/0.03 10:0.83/0.03 11:0.83/0.03 12:0.39/0.09 13:0.41/0.02 15:0.54/0.00

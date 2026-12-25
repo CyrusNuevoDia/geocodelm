@@ -1,0 +1,10 @@
+pairs 77597 test 7304
+rules 3896734
+3 alive 37957 prior 0.64,0.13,0.12,0.11 | held-out bits 1:6.39 2:8.33 3:2.36 4:4.33 5:8.16 6:7.95 7:4.94 8:16.66 9:10.17 10:6.27 11:21.57 12:1.25 13:42.17 latin:12.02
+5 alive 29573 prior 0.66,0.14,0.12,0.09 | held-out bits 1:6.24 2:8.24 3:2.41 4:4.37 5:8.62 6:8.08 7:5.09 8:19.62 9:13.24 10:6.99 11:21.85 12:1.03 13:42.34 latin:11.81
+7 alive 27159 prior 0.67,0.14,0.12,0.08 | held-out bits 1:6.20 2:8.21 3:3.23 4:4.48 5:8.74 6:8.04 7:5.11 8:19.62 9:14.57 10:7.00 11:23.61 12:1.11 13:42.32 latin:11.75
+9 alive 26014 prior 0.67,0.14,0.12,0.08 | held-out bits 1:6.19 2:8.19 3:3.22 4:5.23 5:8.73 6:8.07 7:5.22 8:19.67 9:14.57 10:7.02 11:23.70 12:1.10 13:42.34 latin:11.71
+0 Gaa Ding=shanghai; Valle de Mexico=mexico city; Kəraçi=karachi; Maskva=moscow; kayaro=cairo; Lungsod ng New York=new york city; da lian=dalian; Mpamako=bamako; Iokogama=yokohama; Shih-yen=shiyan; Madrite=madrid; Cangzsah=changsha
+1 tyanjn=tianjin; tay ywan=taiyuan; lws anjlys=los angeles; lnyy=linyi; ghwayakyl=guayaquil; chyngywan=qingyuan; lwdhyʼnh=ludhiana; qysryt=kayseri; qwnyt=konya; bndr lampwng=bandar lampung; yrwslym=jerusalem; rwsaryw=rosario
+2 zhang chun shi=changchun; Huai-yin-hsien=huai an; xin bei=new taipei city; si shui=surabaya; ha'ipham=haiphong; ke er duo wa=cordoba; P'u-ning-hsien=puning; Nan-ch'ung=nanchong; ho tian shi=putian; meng te wei duo=montevideo; ge ben ha gen=copenhagen; lan qi=ranchi
+3 bijiga=beijing; abijani=abidjan; peshawaru=peshawar; karakasu=caracas; antaruya=antalya; saratabha=saratov; kumirra=comilla; pilay=bhilai; phloriyanopolisa=florianopolis; karusurue=karlsruhe; Pegu=bago; pianalanchoa=fianarantsoa
