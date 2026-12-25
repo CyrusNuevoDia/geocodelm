@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>What geocodelm is</title>
-<meta name="claude:search" content="Explainer for geocodelm, a tiny offline geocoder and reverse geocoder. Type a place name or click the political world map and the page answers by itself, with no server. Below the map: what it is useful for, how many real searches it gets right beside Photon and Nominatim, accuracy with one small file per country, how it works, the types geocode() and reverseGeocode() return, and what it can't do yet. Looks like a schoolroom wall map in blue and yellow.">
+<meta name="claude:search" content="Explainer for geocodelm, a tiny offline geocoder and reverse geocoder. Type a place name or click the political world map and the page answers by itself, with no server. Below the map: what it is useful for, how many real searches it gets right beside Photon and Nominatim, a comparison table with Google, Mapbox, OpenCage and OpenStreetMap on price, storage and offline use, accuracy with one small file per country, how it works, the types geocode() and reverseGeocode() return, and what it can't do yet. Looks like a schoolroom wall map in blue and yellow.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -70,6 +70,8 @@ canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
 pre{margin:0;padding:20px 22px;overflow-x:auto;background:#10242e;color:#e9f5f9;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;border-radius:4px}
 pre span{color:#f7d358}pre i{font-style:normal;color:#f1a0b2}pre b{font-weight:400;color:#8fd3ea}pre u{text-decoration:none;color:#9db4bd}
 .two ul{padding:0;list-style:none}.two li{padding:9px 0;border-top:1px solid var(--line)}
+.versus{overflow-x:auto;margin-top:24px}table{border-collapse:collapse;width:100%;min-width:860px;font-size:15.5px;line-height:1.35}
+th,.versus td{text-align:left;vertical-align:top;padding:11px 16px 11px 0;border-top:1px solid var(--line);font-weight:400}thead th{border:0;font-weight:800}thead td{border:0!important}tbody th{font-weight:600;width:11.5em}
 footer{border-top:1px solid var(--line);padding:22px var(--side) 34px}
 footer p{max-width:none}
 @media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.top p{margin-top:10px}}
@@ -115,6 +117,20 @@ footer p{max-width:none}
     <p>We asked all three the same 1,393 real searches: addresses, towns, sights, stations and airports. Photon and Nominatim run on servers with full OpenStreetMap data. This runs on your device.</p></div>
   <div><div id="rivals"></div>
     <p class="note" style="margin-top:12px">Answers within 25 km of the right place, on searches kept out of our tuning. Many are French, which flatters whoever does well in France. On plain city names all three are level: 290, 292 and 290 of 318.</p></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Next to the paid services</h2>
+  <p>Google, Mapbox and OpenCage can find the exact building, which geocodelm can’t. It’s the better fit when the town is enough and you want to keep the results, work in bulk or stay offline.</p>
+  <div class="versus" tabindex="0" role="region" aria-label="Comparison with geocoding services"><table><thead><tr><td></td><th scope="col">geocodelm</th><th scope="col">OpenStreetMap geocoders</th><th scope="col">Google</th><th scope="col">Mapbox</th><th scope="col">OpenCage</th></tr></thead><tbody>
+      <tr><th scope="row">Right town, 1,393 real searches</th><td><b>93%</b></td><td>Photon 86%, Nominatim 73%</td><td>not tested</td><td>not tested</td><td>not tested</td></tr>
+      <tr><th scope="row">Finds the building</th><td>No, the town or postcode</td><td>Yes, where mapped</td><td>Yes</td><td>Yes</td><td>Yes, where mapped</td></tr>
+      <tr><th scope="row">100,000 lookups in a month</th><td><b>$0</b></td><td>$0, plus your own server</td><td>$450</td><td>$0, or $500 to keep results</td><td>$50 plan</td></tr>
+      <tr><th scope="row">Keeping the results</th><td>Yes, with credit</td><td>Yes, with credit</td><td>Coordinates for 30 days</td><td>Only at the higher price</td><td>Yes, on paid plans</td></tr>
+      <tr><th scope="row">Big batches</th><td>No limit</td><td>Public servers are for light use</td><td>Pay per lookup</td><td>Pay per lookup</td><td>Daily cap</td></tr>
+      <tr><th scope="row">Works offline</th><td><b>Yes</b></td><td>Only if you host it</td><td>No</td><td>No</td><td>No</td></tr>
+    </tbody></table></div>
+  <p class="note" style="margin-top:14px">Prices and rules from each company’s own pages on 24 December 2026: <a href="https://developers.google.com/maps/billing-and-pricing/pricing">Google</a> (<a href="https://developers.google.com/maps/documentation/geocoding/policies">storage</a>), <a href="https://www.mapbox.com/pricing">Mapbox</a>, <a href="https://opencagedata.com/pricing">OpenCage</a>, <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a>.</p>
 </div></section>
 
 <section class="band"><div class="in">
