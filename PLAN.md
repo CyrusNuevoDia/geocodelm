@@ -258,6 +258,21 @@ The same build on the rest, 17:44: 98.0% of the 3,000 largest cities by name alo
 
 **The first new router passes too.** `data/packs/again/router-1mb.bin` (994,871 bytes): right country first / in two / in three on the address judge 94.8 / 97.7 / 98.4 (from 92.9 / 96.4 / 97.5), and 44 of 47 traps, where the other three are airport codes it gets right. Still weak: Serbia 61 first, Luxembourg 73, Uruguay 79, New Zealand 81.
 
+**Audits of the world packages and of reverse, read 17:55.** No leaks found. These are the sealed and held numbers to quote:
+
+| | 1 MB | 2 MB | 5 MB | 10 MB |
+|---|---|---|---|---|
+| Forward, sealed (90,000 searches), with the model | 74.2 | 91.2 | 95.4 | 95.8 |
+| The same, table without a model | 71.1 | 82.1 | 88.9 | 88.8 |
+| Held real searches right, of 1,222 (Photon 1,040, Nominatim 872) | 995 | 1,064 | 1,069 | 1,063 |
+| Held non-places answered, added set | 24.8 | 21.9 | 28.1 | 25.8 |
+| Reverse, held (40,000 points), `reverse/final` | 98.3 | 99.4 | 99.8 | 99.9 |
+
+- The world package and Photon can't be told apart row by row from 2 MB up; the 1 MB one loses to it. On plain city searches both services are ahead (292 and 290 of 318, ours 264 to 270).
+- Reverse is scored against the Overture borders it was made from, so 99.8 says how well the map was copied, not whether the map is right. About one city in ten of 100,000 or more answers with a district's name at its centre (`reverse-names` is on it).
+- **For the final package:** `reverse/final`, not the encoder, which calls 5 to 7% of open sea land and doesn't open in a browser. `reverseGeocode` gives `match` ("inside", "near", "region") and no `confidence`, which takes two or three values and says nothing about one answer. 10 MB opens in 0.7 to 1.2 s in workerd, so 5 MB is the largest for Workers. A few hundred towns have their centre at 0,0: give back the point that was asked instead.
+- **join-packs:** a French address with a post office box ("120, rue de Villars BP 50213 59220 Denain") must not take the box number for the postcode.
+
 **What ships, decided 17:35 after the attack on `extras/api`.** The package is `geocode()` from `packs/join` and `reverseGeocode()` from `reverse/final`, and nothing else. `extras/{api,areas,text,postcodes,zones,regions}` stay out: `places()` answers 18.8% of held texts that name no place and misses "Berlin is lovely in spring", and joined without postcodes the extras win 2 real searches and lose 8. `extras/regions/test` stays as a test.
 
 **join-packs, please make sure of these in `geocode()`; the attack found them in `extras/api`:**
