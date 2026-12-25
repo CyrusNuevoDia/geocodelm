@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>What geocodelm is</title>
-<meta name="claude:search" content="Explainer for geocodelm, a tiny offline geocoder and reverse geocoder. Type a place name or click the political world map and the page answers by itself, with no server. Below the map: what it is useful for, accuracy against Nominatim and Photon, accuracy by file size, how it works and what it can't do yet. Looks like a schoolroom wall map in blue and yellow.">
+<meta name="claude:search" content="Explainer for geocodelm, a tiny offline geocoder and reverse geocoder. Type a place name or click the political world map and the page answers by itself, with no server. Below the map: what it is useful for, how many real searches it gets right beside Photon and Nominatim, accuracy with one small file per country, how it works, the types geocode() and reverseGeocode() return, and what it can't do yet. Looks like a schoolroom wall map in blue and yellow.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -60,6 +60,10 @@ canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
 .sizes i{background:var(--sea);color:var(--ink);height:38px}
 .sizes .best i{background:var(--pin);color:light-dark(#fff,#10242e)}
 .how{background:var(--sea)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 4vw;padding:0;list-style:none}.steps li{border-top:3px solid var(--ink);padding-top:12px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 4vw;margin-top:44px}.facts b{display:block;font-size:clamp(34px,4vw,48px);line-height:1.05;font-weight:800;color:var(--pin)}.facts span{display:block;margin-top:6px;max-width:34ch}
+.pair{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;align-items:center;padding:7px 0}.pair b{grid-row:span 2}.pair i{display:flex;align-items:center;justify-content:flex-end;height:26px;padding-right:9px;font:800 15px Overpass,sans-serif;background:var(--pin);color:light-dark(#fff,#10242e)}.pair .old{background:light-dark(#cfe0e6,#2b4a57);color:var(--ink);font-weight:600}
+.key{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px;font-size:15px}.key span::before{content:'';display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-1px;background:var(--pin)}.key .old::before{background:light-dark(#cfe0e6,#2b4a57)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 6vw}
 .code{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
 @media(max-width:960px){.code{grid-template-columns:minmax(0,1fr)}}
@@ -69,7 +73,8 @@ pre span{color:#f7d358}pre i{font-style:normal;color:#f1a0b2}pre b{font-weight:4
 footer{border-top:1px solid var(--line);padding:22px var(--side) 34px}
 footer p{max-width:none}
 @media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.top p{margin-top:10px}}
-@media(max-width:620px){.uses,.sizes,.two{grid-template-columns:minmax(0,1fr)}pre{padding:16px;font-size:13px}.bar{grid-template-columns:7.2em minmax(0,1fr)}#card b{font-size:21px}#card{padding:11px 14px 9px;bottom:14px}.zoom{bottom:14px}form button{padding:0 16px}.map{height:400px}}
+@media(max-width:760px){.steps,.facts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){#tries{flex-wrap:nowrap;overflow-x:auto;margin-right:calc(-1*var(--side));padding-right:var(--side)}#tries button{flex:none;max-width:none}.uses,.sizes,.two{grid-template-columns:minmax(0,1fr)}pre{padding:16px;font-size:13px}.bar{grid-template-columns:7.2em minmax(0,1fr)}#card b{font-size:21px}#card{padding:11px 14px 9px;bottom:14px}.zoom{bottom:14px}form button{padding:0 16px}.map{height:400px}}
 </style>
 </head>
 <body>
@@ -77,7 +82,7 @@ footer p{max-width:none}
   <div class="top">
     <div>
       <h1>A geocoder that fits in a web page</h1>
-      <p>geocodelm turns place names into coordinates, and coordinates into place names. It knows 237,941 towns and runs inside a browser tab or a Cloudflare Worker, with no geocoding service, API key or fee per lookup.</p>
+      <p>geocodelm turns addresses and place names into coordinates, and coordinates into place names. Each country is one file of at most 1 MB, and your browser downloads only the ones it needs. There’s no geocoding service, API key or fee per lookup.</p>
     </div>
     <div>
       <form id="ask"><input id="text" aria-label="Place to find" value="San Fransisco CA" autocomplete="off" spellcheck="false"><button>Find</button></form>
@@ -87,7 +92,7 @@ footer p{max-width:none}
   <div class="map" id="map">
     <canvas id="world" aria-label="World map. Click a spot to ask where it is."></canvas>
     <svg id="pin" viewBox="0 0 26 36" hidden><path d="M13 35C9 25 1 21 1 12.500a12 12 0 0 1 24 0C25 21 17 25 13 35Z"/><circle cx="13" cy="12.500" r="4.200" fill="#fff"/></svg>
-    <div id="card" role="status"><small>Loading two files, about 4 MB in all</small><b>One moment</b></div>
+    <div id="card" role="status"><small>Loading the map, about 2 MB</small><b>One moment</b></div>
     <div class="zoom"><button id="closer" aria-label="Zoom in">+</button><button id="wider" aria-label="Zoom out">−</button><button id="all" aria-label="Show the whole world"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></button></div>
   </div>
 </header>
@@ -96,7 +101,7 @@ footer p{max-width:none}
   <h2>What it’s useful for</h2>
   <ul class="uses">
     <li><h3>Cleaning up a messy location column</h3><p>Sign-up forms, profiles and spreadsheets hold whatever people typed. One pass gives each row a standard name and a point.</p>
-      <dl><dt>NYC</dt><dd>New York City, US</dd><dt>Muenchen</dt><dd>Munich, DE</dd><dt>sao paolo brasil</dt><dd>São Paulo, BR</dd></dl></li>
+      <dl><dt>NYC</dt><dd>New York, US</dd><dt>Muenchen</dt><dd>Munich, DE</dd><dt>sao paolo brasil</dt><dd>São Paulo, BR</dd></dl></li>
     <li><h3>Saying where someone is, privately</h3><p>An app can show which town someone is in, from the phone’s position, without sending that position to anyone.</p>
       <dl><dt>35.6595, 139.7005</dt><dd>Shibuya, Tokyo, JP</dd><dt>−22.95, −43.21</dt><dd>Rio de Janeiro, BR</dd></dl></li>
     <li><h3>Working in bulk, or with no connection</h3><p>There’s no quota or rate limit, so a million rows cost only computing time. Once the files are loaded, it works offline too.</p></li>
@@ -106,24 +111,30 @@ footer p{max-width:none}
 </div></section>
 
 <section class="band sun"><div class="in split">
-  <div><h2>On finding the town, it’s level with the big services</h2>
-    <p>We asked all three the same 441 real searches. Nominatim and Photon run on servers holding full OpenStreetMap data. Ours is a 10 MB download.</p></div>
+  <div><h2>It finds the right town more often than two well-known services</h2>
+    <p>We asked all three the same 1,393 real searches: addresses, towns, sights, stations and airports. Photon and Nominatim run on servers with full OpenStreetMap data. This runs on your device.</p></div>
   <div><div id="rivals"></div>
-    <p class="note" style="margin-top:12px">Searches answered correctly, out of 441. The gaps are too small to call a winner. We tune on these searches, and many are French or German, so expect some difference on yours.</p></div>
+    <p class="note" style="margin-top:12px">Answers within 25 km of the right place, on searches kept out of our tuning. Many are French, which flatters whoever does well in France. On plain city names all three are level: 290, 292 and 290 of 318.</p></div>
 </div></section>
 
 <section class="band"><div class="in">
-  <h2>Bigger files mostly buy better name matching</h2>
-  <div class="sizes"><div><h3>Name to place</h3><div id="fwd"></div></div><div><h3>Coordinates to place</h3><div id="rev"></div></div></div>
-  <p class="note" style="margin-top:20px">Score out of 100 on our own tests, which mix easy searches with hard ones such as typos and names the package has never seen. A simple exact-name lookup scores 28 on the first. The 10 MB name package adds the model we trained. The other sizes shown are compressed tables, and so are the two 2 MB files running the map above.</p>
+  <h2>One small file per country beats one big file for the world</h2>
+  <div class="split">
+    <div><p>We first squeezed the whole world into 10 MB. Splitting it by country leaves room for villages, postcodes, local spellings and the way people write addresses in each place.</p>
+      <p class="note" style="margin-top:14px">Right within the place’s own distance (25 km for a town, more for a region), on searches kept out of tuning, with no country named. Most of these answers come from the same public lists the files are built from, so they show how well it reads and chooses. The street addresses below are the harder test. They were scored once, just before the last small repairs.</p></div>
+    <div><div id="regions"></div></div>
+  </div>
+  <div class="facts" id="facts"></div>
 </div></section>
 
 <section class="band how"><div class="in">
   <h2>How it works</h2>
-  <div class="two">
-    <div><h3>From a name</h3><p>First it checks a compressed list of names in many languages. Then a small model, trained from scratch on place names, compares the letters you typed with every town, which is how misspellings and unfamiliar spellings still land. A final check decides how sure it is.</p></div>
-    <div><h3>From coordinates</h3><p>The world’s town, region and country borders are squeezed into one network of shared lines. The answer is whichever shape holds the point. The map above has no image behind it once it loads: every pixel’s colour comes from asking that file “where is this?”</p></div>
-  </div>
+  <ol class="steps">
+    <li><h3>Pick the country</h3><p>A small model we trained reads the letters and says which country the text is probably about. It’s 1 MB, and it’s skipped if you name the country yourself.</p></li>
+    <li><h3>Ask that country</h3><p>Its file holds towns, districts, postcodes and spellings, with rules for how addresses are written there. If two or three countries are likely, it asks each.</p></li>
+    <li><h3>Get a second opinion</h3><p>When the answer looks shaky, a 2 MB file for the whole world is asked too. If nothing is likely enough, you get <code>null</code>.</p></li>
+  </ol>
+  <p style="margin-top:26px"><b>Coordinates work differently.</b> The world’s town, region and country borders are squeezed into one network of shared lines, and the answer is whichever shape holds the point. The map above has no image behind it once it loads: every pixel’s colour comes from asking that file “where is this?”</p>
 <div class="code">
 <pre><code><i>type</i> Place = {
   name: <b>string</b>
@@ -135,13 +146,22 @@ footer p{max-width:none}
 }
 
 geocode(
-  text: <b>string</b>
+  text: <b>string</b>,
+  options?: {
+    country?: <b>string</b>     <u>// if you know it</u>
+    near?: { lat, lng }  <u>// prefer places here</u>
+  }
 ): Promise&lt;Place | <b>null</b>&gt;
 
 reverseGeocode(
   lat: <b>number</b>,
   lng: <b>number</b>
-): Promise&lt;Place | <b>null</b>&gt;</code></pre>
+): Promise&lt;Nearby | <b>null</b>&gt;
+
+<i>type</i> Nearby = {
+  name, region, country, lat, lng <u>// as above</u>
+  match: <span>"inside"</span> | <span>"near"</span> | <span>"region"</span>
+}</code></pre>
 <pre><code><i>import</i> { geocode, reverseGeocode }
   <i>from</i> <span>"geocodelm"</span>
 
@@ -150,9 +170,9 @@ reverseGeocode(
   name: <span>"San Francisco"</span>,
   region: <span>"California"</span>,
   country: <span>"US"</span>,
-  lat: 37.771,
-  lng: -122.3877,
-  confidence: 1
+  lat: 37.77,
+  lng: -122.4139,
+  confidence: 0.99
 }
 
 <i>await</i> reverseGeocode(35.6595, 139.7005)
@@ -162,53 +182,53 @@ reverseGeocode(
   country: <span>"JP"</span>,
   lat: 35.6595,
   lng: 139.704,
-  confidence: 0.98
+  match: <span>"inside"</span>
 }</code></pre>
 </div>
 </div></section>
 
 <section class="band"><div class="in">
-  <h2>What isn’t there yet</h2>
+  <h2>Where it falls short</h2>
   <div class="two">
-    <div><h3>Being built now</h3><ul>
-      <li>A package to install. The code above is how you’ll call it, but it isn’t on npm yet.</li>
-      <li>Better coverage of China, Japan, Australia, Canada, Latin America and Europe, including addresses as people write them there</li>
-      <li>Regions and countries as answers. “Bavaria” gives Munich today.</li>
-      <li>Postcodes, such as 90210 or SW1A 1AA</li>
-      <li>Several places in one text: “flight from Oslo to Lima”</li>
-      <li>A ranked list for shared names, such as Columbia</li>
-      <li>Time zones, and coordinates typed as text</li>
-      <li>About two million more villages, if they fit</li></ul></div>
-    <div><h3>Known weak spots</h3><ul>
-      <li>It answers too much. The 10 MB package still gives a town for about 25% of inputs that aren’t places, and the table versions, like the one above, do it more often. Try “asdfgh”.</li>
-      <li>In the 10 MB package, names it has never seen are right 71% of the time in Latin letters and 87% in other scripts.</li>
-      <li>The map has a few thin streaks, mostly in western Canada and Greenland. Those strips give the wrong answer, a fault we found while drawing this map and are fixing. Tiny areas can be wrong too: the Vatican comes out as Rome.</li>
-      <li>The final sealed test hasn’t been opened, and nothing is released yet.</li></ul></div>
+    <div><ul>
+      <li><b>98% isn’t true everywhere yet.</b> With the country named, unseen street addresses are right 99% of the time or more in Japan, Australia and France, about 98% in Germany, Canada and the USA, 96% in Mexico and 94% in Brazil.</li>
+      <li><b>It can mix up neighbours.</b> Serbia shares many town names with the countries around it, so its addresses fall from 93% to 74% if you don’t name the country.</li>
+      <li><b>It still answers some nonsense.</b> About one in six texts that name no place gets an answer. Check the confidence if your input is messy.</li></ul></div>
+    <div><ul>
+      <li><b>China, India, Indonesia, Mexico, Russia and the USA don’t fit whole</b> in 1 MB, so their smallest villages are missing.</li>
+      <li><b>A postcode alone is a guess.</b> The same digits exist in many countries, so name the country.</li>
+      <li><b>Most small countries are barely tested.</b> We had real addresses for 37 countries, and none for China, India or the UK.</li>
+      <li><b>It hasn’t run on Cloudflare itself,</b> only in the open-source engine behind Workers.</li></ul></div>
   </div>
 </div></section>
 
-<footer><p class="note">Work in progress, 24 December 2026. Place names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Borders: <a href="https://overturemaps.org/">Overture Maps Foundation</a>, including © OpenStreetMap contributors, ODbL.</p></footer>
+<footer><p class="note">Built and tested on 24 December 2026. Not on npm yet. Place names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Borders: <a href="https://overturemaps.org/">Overture Maps Foundation</a>, including © OpenStreetMap contributors, ODbL.</p></footer>
 
 <script type="module">
 {
 const $ = id => document.getElementById(id)
 const bars = (rows, max, row) => rows.map(row).join('')
-$('rivals').innerHTML = bars([['geocodelm','10 MB',375],['Nominatim','public server',374],['Photon','public server',382]], 441, ([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${v/4.41}%">${v}</i></div>`)
-const size = (rows) => rows.map(([mb,v],k) => `<div class="bar${k==3?' best':''}"><b>${mb} MB</b><div class="track"><i style="width:${v}%">${v.toFixed(1)}</i></div></div>`).join('')
-$('fwd').innerHTML = size([[1,70.3],[2,82],[5,88.9],[10,93.1]])
-$('rev').innerHTML = size([[1,97.9],[2,98.9],[5,99.5],[10,99.6]])
+const FACTS = [
+  ['98.0%', 'of unseen street addresses land within 25 km of the right spot when you name the country, averaged over 37 countries'],
+  ['96.2%', 'when you don’t, and the router has to work the country out'],
+  ['99.7%', 'is the score for coordinates to place: the right country, region and town, weighted by where people live'],
+]
+const REGIONS = [
+  ['Germany', 99.7, 77.0], ['Brazil', 99.2, 81.5], ['Japan', 98.4, 51.5], ['France', 98.0, 43.4], ['UK', 97.0, 49.6],
+  ['Australia', 96.9, 39.3], ['China', 96.8, 25.1], ['Mexico', 96.5, 58.2], ['Canada', 96.4, 66.0], ['USA', 91.3, 61.6],
+]
+$('rivals').innerHTML = bars([['geocodelm','on your device',1294],['Photon','public server',1198],['Nominatim','public server',1015]], 1393, ([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${v/13.93}%">${v.toLocaleString('en')}</i></div>`)
+$('regions').innerHTML = '<div class="key"><span>A file per country</span><span class="old">One 10 MB file</span></div>' + REGIONS.map(([name, now, old]) => `<div class="pair"><b>${name}</b><i style="width:${now}%">${now}%</i><i class="old" style="width:${old}%">${old}%</i></div>`).join('')
+$('facts').innerHTML = FACTS.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')
 
-const tries = ['NYC','北京','الرياض','Constantinople','sao paolo brasil','Paris, Texas','17 rue de la banque, 75002 paris']
+const tries = ['東京都渋谷区神南1-2-3','10 Downing Street, London SW1A 2AA','北京市朝阳区建国路88号','Rua Augusta 100, Lisboa','NYC','Av. Corrientes 1234, Buenos Aires','Wewak','asdfgh']
 for (const t of tries) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dir = 'auto'; b.onclick = () => { $('text').value = t; find(t) }; $('tries').append(b) }
 
 const LAND = [[247,211,88],[241,160,178],[164,205,116],[244,168,98],[184,163,214],[250,232,160],[226,126,112]]
-const COLOURS = '0123456112645621245060235460212346101234600123456112345631335560123456012345601234561323456012346201246560123456013345602436561323406012346601234560153556112646611254563133456012345601234560124456012345601234560123456012345601234500123456012345601234560'
+const COLOURS = '012345601234562124506023546021234610123466012345611234563133456012345601234560123456024345601234503143506012345601254601234566012345601234500123456012545602234500123656012445601234560123456012345601234560123456112345601234560123456012345611234560123456012345601'
 const canvas = $('world'), pen = canvas.getContext('2d'), pin = $('pin')
 const HOME = { lat: 22, lng: 6, zoom: 1 }
-let view = { ...HOME }, forward, reverse, at, drawn
-const round = (n, digits) => +n.toFixed(digits)
-const place = h => h && { name: h.name, region: h.region || null, country: h.country, lat: round(h.lat, 4), lng: round(h.lng, 4), confidence: round(h.confidence, 2) }
-const geocode = text => place(forward.forward(text)), reverseGeocode = (lat, lng) => place(reverse.reverse(lat, lng))
+let view = { ...HOME }, geocode, reverseGeocode, loaded, reverse, at, drawn, asked = 0
 const countries = new Intl.DisplayNames('en', { type: 'region' })
 const country = code => { try { return countries.of(code) } catch { return code } }
 
@@ -259,23 +279,36 @@ const spot = (lat, lng) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'}
 const full = h => [h.name, h.region !== h.name && h.region, country(h.country)].filter(Boolean).join(', ')
 const time = ms => ms < 1 ? 'under 1\u00a0ms' : `${Math.round(ms)}\u00a0ms`
 
-function find(text, zoom = 60) {
+// Says what a search had to download, by country.
+const fetched = files => { const names = files.map(f => /^[A-Z]{2}$/.test(f.name) ? country(f.name) : f.name === 'router' ? 'the router' : f.name === 'world-places.bin' ? 'the world file' : null).filter(Boolean), mb = files.reduce((n, f) => n + f.bytes, 0) / 1e6
+  return names.length ? `Downloaded ${new Intl.ListFormat('en').format(names)} (${mb.toFixed(1)}\u00a0MB), then answered in ` : 'Answered in ' }
+
+async function find(text, zoom = 60) {
   text = text.trim()
-  if (!forward || !text) return
-  const start = performance.now(), hit = geocode(text), took = time(performance.now() - start)
-  if (!hit) { at = null; draw(); return say(`“${text}”`, 'No place found', `Found on your device in ${took}`) }
+  if (!geocode || !text) return
+  const turn = ++asked, before = loaded.length
+  const slow = setTimeout(() => turn === asked && say(`“${text}”`, 'Looking', 'Downloading what this search needs'), 250)
+  let hit, took
+  try {
+    hit = await geocode(text)
+    if (turn !== asked) return
+    const start = performance.now(); await geocode(text); took = time(performance.now() - start)
+  } catch (error) { if (turn === asked) { console.error(error); say(`“${text}”`, 'That didn’t load', 'Check your connection and try again') } return } finally { clearTimeout(slow) }
+  if (turn !== asked) return
+  const cost = fetched(loaded.slice(before)) + took
+  if (!hit) { at = null; draw(); return say(`“${text}”`, 'No place found', cost) }
   at = [hit.lat, hit.lng]
   view = zoom === 1 ? { ...HOME, ...(canvas.clientWidth < 700 && { lng: hit.lng + 25 }) } : { lat: hit.lat, lng: hit.lng, zoom }
   draw()
-  say(`“${text}”${hit.confidence < .3 ? ', best guess' : ''}`, full(hit), `${spot(hit.lat, hit.lng)}. Found on your device in ${took}`)
+  say(`“${text}”, ${Math.round(hit.confidence * 100)}% sure`, full(hit), cost)
 }
-function where(x, y) {
+async function where(x, y) {
   if (!reverse) return
-  const [lat, lng] = toPlace(x, y)
+  const [lat, lng] = toPlace(x, y), turn = ++asked
   at = [lat, lng]; placePin()
   if (Math.abs(lat) > 90) { at = null; placePin(); return }
-  const start = performance.now(), hit = reverseGeocode(lat, lng), took = time(performance.now() - start)
-  say(spot(lat, lng), hit ? full(hit) : 'Open sea', `Found on your device in ${took}`)
+  const start = performance.now(), hit = await reverseGeocode(lat, lng), took = time(performance.now() - start)
+  if (turn === asked) say(spot(lat, lng), hit ? (hit.match === 'near' ? 'Near ' : '') + full(hit) : 'Open sea', `Answered in ${took}`)
 }
 function zoomTo(zoom) { view.zoom = Math.max(1, Math.min(600, zoom)); if (view.zoom === 1) view = { ...HOME, ...(canvas.clientWidth < 700 && at && { lng: at[1] }) }; draw() }
 
@@ -303,23 +336,13 @@ resized.observe(canvas)
 const themed = new MutationObserver(draw)
 themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
-// The two .bin files are stored as base64 text, because a shared page can't serve them as they are.
-const fetched = async path => { const answer = await fetch(new URL(path, document.baseURI)); if (!answer.ok) throw Error(`${path}: ${answer.status}`); return answer }
-async function load(folder, names) {
-  const { create } = await import(new URL(`${folder}/index.js`, document.baseURI).href)
-  const files = await Promise.all(names.map(async name => {
-    if (!name.endsWith('.bin')) return [name, await (await fetched(`${folder}/${name}`)).arrayBuffer()]
-    const text = await (await fetched(`${folder}/${name.replace('.bin', '.txt')}`)).text()
-    return [name, Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer]
-  }))
-  return create(Object.fromEntries(files))
-}
 try {
-  reverse = await load('reverse', ['map.bin', 'map.wasm']); draw()
-  forward = await load('forward', ['names.txt', 'places.bin', 'aliases.txt', 'sounds.txt', 'kernel.wasm']); find($('text').value, 1)
+  const it = await import(new URL('geocodelm.js', document.baseURI).href)
+  reverse = await it.map(); draw();
+  ({ geocode, reverseGeocode, loaded } = it); find($('text').value, 1)
 } catch (error) {
   console.error(error)
-  say('This viewer blocked the two files', 'The live map couldn’t start', 'Everything below still applies')
+  say('This viewer blocked the files', 'The live map couldn’t start', 'Everything below still applies')
 }
 }
 </script>

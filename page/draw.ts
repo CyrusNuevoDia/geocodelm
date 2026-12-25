@@ -1,9 +1,10 @@
-// node page/draw.ts <out dir>   Draws the page's world map by asking the reverse package about every pixel, and tries its example searches.
+// node page/draw.ts <reverse package> <out dir>   Draws the page's world map by asking the reverse package about every pixel.
 import { deflateSync } from "node:zlib"
 import { mkdirSync, writeFileSync } from "node:fs"
-const out = process.argv[2]
+import { resolve } from "node:path"
+const [folder, out] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
-const { open } = await import("../data/page/reverse/index.js")
+const { open } = await import(resolve(folder, "index.js"))
 const reverse = await open()
 // Equal steps of longitude and latitude, 84 north to 56 south.
 const W = 2160, TOP = 84, H = 840
@@ -36,10 +37,3 @@ const crc = (b: Buffer) => { let c = ~0; for (const x of b) c = table[(c ^ x) & 
 const chunk = (type: string, data: Buffer) => { const body = Buffer.concat([Buffer.from(type), data]), n = Buffer.alloc(8); n.writeUInt32BE(data.length); n.writeUInt32BE(crc(body), 4); return Buffer.concat([n.subarray(0, 4), body, n.subarray(4)]) }
 const head = Buffer.alloc(13); head.writeUInt32BE(W); head.writeUInt32BE(H, 4); head.set([8, 3, 0, 0, 0], 8)
 writeFileSync(`${out}/world.png`, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("PLTE", Buffer.from([[0, 0, 0], [58, 52, 66], ...LAND].flat())), chunk("tRNS", Buffer.from([0])), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]))
-const asked = ["San Fransisco CA", "NYC", "Muenchen", "北京", "الرياض", "서울특별시", "Санкт-Петербург", "Constantinople", "Paris, Texas", "17 rue de la banque, 75002 paris", "123 Main St, Peoria, IL 61602", "sao paolo brasil", "Bombay", "Los Angelos", "東京都新宿区", "Springfield, Illinois", "pop-up store in Kreuzberg Berlin", "asdfgh", "N/A", "remote", "Bavaria", "90210"]
-for (const size of ["1mb", "2mb", "5mb"]) {
-  const t = performance.now(), forward = await (await import(`../forward/table/${size}/dist/index.js`)).open(), opened = performance.now() - t
-  console.log(`== ${size} opened in ${Math.round(opened)} ms`)
-  for (const q of asked) { const s = performance.now(), h = forward.forward(q); console.log(q, "->", h && `${h.name}, ${h.region}, ${h.country} ${h.confidence.toFixed(2)}`, `${(performance.now() - s).toFixed(1)} ms`) }
-}
-for (const [a, b] of [[35.6595, 139.7005], [40.758, -73.9855], [51.4412, 4.9292], [-22.95, -43.21], [0, -140], [27.988, 86.925]]) console.log(a, b, JSON.stringify(reverse.reverse(a, b)))
