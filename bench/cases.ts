@@ -10,7 +10,7 @@ const data = resolve(import.meta.dirname, "../data")
 const fold = (s: string) =>
   s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
 
-const countryCodes = new Map(
+export const countryCodes = new Map(
   readFileSync(`${data}/geonames/countryInfo.txt`, "utf8")
     .split("\n")
     .filter((line) => line && !line.startsWith("#"))
@@ -39,7 +39,7 @@ export let skipped = 0
 const add = (kind: string, query: string, truth: Truth | undefined) =>
   truth && query.trim() ? cases.push({ kind, query: query.trim(), truth }) : skipped++
 
-const fieldsOf = (line: string, separator: string) =>
+export const fieldsOf = (line: string, separator: string) =>
   [...line.matchAll(new RegExp(`(?:"((?:[^"]|"")*)"|([^${separator}]*))(?:${separator}|$)`, "g"))].map(([, quoted, plain]) => quoted?.replaceAll('""', '"') ?? plain)
 
 for (const file of readdirSync(`${data}/outside/geocoder-tester`)) {
@@ -69,3 +69,7 @@ for (const file of readdirSync(`${data}/outside/pelias`).filter((f) => !f.starts
 
 /** Held searches are only ever scored, never listed or tuned on. */
 export const isHeld = (query: string) => createHash("sha256").update(fold(query)).digest()[0] % 2 === 1
+
+/** The larger set, written by more.ts. Kept apart, so the first 953 stay as they were. */
+export const moreCases = (): Case[] =>
+  readFileSync(`${data}/outside/more.jsonl`, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line))
