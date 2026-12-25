@@ -468,5 +468,5 @@ A 2 MB router and one trained on typed addresses gained too little to ship (pack
 
 - Older real searches, held half: 7,374 to 7,487 of 7,979. On the 1,393 asked of the services: 1,294 to 1,302.
 - `packs/test`, tuning half: 97.0% to 97.2% without a country, 98.7% to 98.6% with it. Traps 41 to 42 of 51.
-- Worse: large cities 98.2% to 98.0%, nonsense 91 to 96 of 512 answered, a first search without a country downloads 2.9 MB and not 2.3, and a Worker's peak is 181 MB and not 161.
+- Worse: large cities 98.2% to 98.0%, cities by foreign names and with typos 88.3 to 87.9 (`bench/score.ts dev`), nonsense 91 to 96 of 512 answered, a first search without a country downloads 2.9 MB and not 2.3, and a Worker's peak is 181 MB and not 161.
 - Open: the USA, India and Russia have a second file for their sights. That departs from one file a country, and it's one constant to undo.

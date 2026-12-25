@@ -87,6 +87,7 @@ On 1,393 older real searches kept out of tuning, many of them French, geocodelm 
 | Country named: Netherlands, Japan, USA | 0.4 MB, 1.2 MB, 1.2 MB |
 | Country not named, and the router is sure | about 2.9 MB |
 | Country not named, and it isn't | 4.5 MB or more |
+| "San Fransisco CA": opens the USA and India, with the sights of both | 4.9 MB |
 | `reverseGeocode`, any point | about 5 MB, once |
 
 Every file is under 1,000,000 bytes with brotli, and all countries together are 47 MB. Chromium can't unpack brotli from JavaScript, so browsers get gzip, where the 14 largest reach 1.0 to 1.14 MB.

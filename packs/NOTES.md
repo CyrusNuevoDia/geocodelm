@@ -1,10 +1,10 @@
 # Country packs
 
-`geocode()` finds the place a text names. Each country is one file of at most 1,000,000 bytes after brotli: a "pack" of its towns, and behind it its best-known sights ([`packs/sights`](sights/NOTES.md)). The sights of the USA, India and Russia are a second file. A router of 995 KB picks the country when the caller doesn't say it. The scores are of 24 December 2026, on rows kept from the builders. They were taken before sights were added and just before the last repairs, see "The final build" in [`PLAN.md`](../PLAN.md).
+`geocode()` finds the place a text names. Each country is one file of at most 1,000,000 bytes after brotli: a "pack" of its towns, and behind it its best-known sights ([`packs/sights`](sights/NOTES.md)). The sights of the USA, India and Russia are a second file. A router of 995 KB picks the country when the caller doesn't say it. The two scores of addresses below are of 24 December 2026, on rows kept from the builders, before sights were added and just before the last repairs, see "The final build" in [`PLAN.md`](../PLAN.md). Everything else on this page was measured on 25 December, with sights.
 
 - **Country given:** 98.0% of addresses land within 25 km, mean over 37 countries, and 95.9% if each town counts once. Iceland (87.5), Greenland (90.0), Estonia (92.0), Serbia (92.7) and Brazil (93.5, before its postcodes were repaired) are the weakest. Most countries have no test.
 - **Country not given:** 96.2% and 92.1%. The router costs most between neighbours that share town names: Serbia falls to 73.8, New Zealand to 85.8.
-- **Against the package for the whole world** (10 MB, `forward/both/10mb`), country not given: 97.2% against 54.7% on the regional searches. On `bench/score.ts dev`, which asks for cities by their names in many languages and with typos, the packs lose: 88.3, which is 6.5 points (5.8 to 7.3) below the 10 MB package.
+- **Against the package for the whole world** (10 MB, `forward/both/10mb`), country not given: 97.2% against 54.7% on the regional searches. On `bench/score.ts dev`, which asks for cities by their names in many languages and with typos, the packs lose: 87.9 (88.3 before sights), which is 7.0 points (6.2 to 7.8) below the 10 MB package.
 
 ## Use
 
@@ -49,9 +49,9 @@ Files are packed twice, as brotli and gzip. Chromium 161 can't unpack brotli its
 
 Before sights these were 149 KB for the Netherlands, 502 KB for Japan and 2,269 KB for France without a country. The index of famous names (576 KB) comes with the router, and the 323 KB for the rest only when the first answer is unsure.
 
-Searches drawn from all countries by population, as gzip: 4.0 MB after one, 15.3 MB after 10, 31.1 MB after 50. Someone who searches the whole world should use a world package instead.
+Searches drawn from all countries by population, as gzip: 4.0 MB after one, 15.3 MB after 10, 31.1 MB after 50. Someone who searches the whole world should use a world package instead. With everything loaded, an answer takes 3 ms (median) and 23 ms (95% point) in Node.
 
-A Worker holds 50 MB with ten countries open (US GB CA AU DE FR ES IT NL BR), and lets go of the least used beyond that. **The peak reached 181 MB** in a run of mixed searches without a country, before memory was collected (161 MB without sights). Cloudflare stops a Worker at 128 MB, so mixed worldwide use may be stopped there. With one or a few countries given I saw 112 MB at most.
+A Worker holds 50 MB with ten countries open (US GB CA AU DE FR ES IT NL BR), and lets go of the least used beyond that. **The peak reached 181 MB** in a run of mixed searches without a country, before memory was collected (161 MB without sights). Cloudflare stops a Worker at 128 MB, so mixed worldwide use may be stopped there. With the country given it reached 95 MB over ten countries, and 118 MB when the ten largest followed.
 
 ## Rebuild
 
@@ -65,7 +65,7 @@ This writes `packs/join/dist` (the package), all scores below and the table. `al
 
 ## What it gets wrong
 
-- **Texts that name no place:** 16.3% of the added set of `bench/blanks.ts` are answered, as many as with the 10 MB world package. "Audi 80331", "Password 90210" and "1024 MB" find a town with a confidence of 0.2 to 0.5, "Client 75008" gives Paris at 0.68, "241105" gives Wuhu at 0.92.
+- **Texts that name no place:** 16.3% of the added set of `bench/blanks.ts` are answered above its cut-off of 0.4, as many as with the 10 MB world package. As it ships, with a cut-off of 0.2, 96 of 512 are answered on the other half (`cloud/try/nonsense.ts`), and 91 before sights. "Audi 80331", "Password 90210" and "1024 MB" find a town with a confidence of 0.2 to 0.5, "Client 75008" gives Paris at 0.68, "241105" gives Wuhu at 0.92.
 - **Postcodes without a country:** 32% of ZIP codes typed alone are right. The same digits exist in many countries, and nothing tells them apart. Give the country.
 - **Large cities by name alone:** 98.0% of the 3,000 largest, and this flatters, because the names of cities over 100,000 come from the same file as the test. The world package alone gets 99.1% (the coordinator's figure). "Guadalupe" gives Guadeloupe, "Stavropol" Tolyatti (its old name) and "Kita" Quito.
 - **States of the USA and Canada as country hints:** "Melbourne QC" still gives Australia.
@@ -82,9 +82,9 @@ Size is after brotli. "Searches" are those of `extras/regions/test` and `bench/o
 | JP Japan | 999 | 1584 | 98.8 | 97.9 | 100.0 | 99.7 |
 | FR France | 997 | 5598 | 97.2 | 96.0 | 99.3 | 99.7 |
 | MX Mexico | 997 | 1225 | 96.2 | 95.5 | 98.0 | 97.0 |
-| RU Russia | 997 | 116 | 90.5 | 89.7 |  |  |
+| RU Russia | 997 | 116 | 88.8 | 89.7 |  |  |
 | ID Indonesia | 997 | 22 | 72.7 | 68.2 |  |  |
-| IN India | 996 | 41 | 97.6 | 97.6 |  |  |
+| IN India | 996 | 41 | 95.1 | 97.6 |  |  |
 | US United States | 996 | 2526 | 96.0 | 92.9 | 99.3 | 99.3 |
 | DE Germany | 995 | 1538 | 98.2 | 97.5 | 98.7 | 98.3 |
 | IT Italy | 994 | 1149 | 99.4 | 98.0 | 100.0 | 99.7 |
@@ -97,7 +97,7 @@ Size is after brotli. "Searches" are those of `extras/regions/test` and `bench/o
 | IR Iran | 909 | 31 | 100.0 | 100.0 |  |  |
 | TR Türkiye | 835 | 40 | 100.0 | 97.5 |  |  |
 | BR Brazil | 756 | 1259 | 99.0 | 98.4 | 97.0 | 96.3 |
-| CA Canada | 724 | 1208 | 98.0 | 93.8 | 99.3 | 97.7 |
+| CA Canada | 724 | 1208 | 98.0 | 93.9 | 99.3 | 97.7 |
 | PE Peru | 706 | 58 | 100.0 | 100.0 |  |  |
 | PH Philippines | 522 | 23 | 100.0 | 95.7 |  |  |
 | AU Australia | 513 | 1524 | 97.9 | 97.4 | 99.7 | 99.7 |
