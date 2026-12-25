@@ -38,6 +38,10 @@ const LONGEST = 300 // letters. Nobody writes an address longer than this, and t
 /** Searches in a country that are also asked of the packs GeoNames keeps apart from it, and how likely the place is there. */
 const PARTS: Record<string, [string, number][]> = { US: [["PR", 0.01]] }
 const SAME = 25 // km
+/** Below this a search is asked again without its first part, then without two, and so on, so that "Kamituga General Hospital, Kamituga" is still found. */
+const DOUBTFUL = 0.7
+/** A shorter search has to be this sure, and its confidence is worth this much of a whole one's. All three from cloud/try/parts.ts. */
+const LEAST_SHORTER = 0.3, SHORTER = 0.8, MOST_CUTS = 6
 
 type Opened = { cities: Map<string, string[]>; route: (text: string, near?: Options["near"]) => { routes: Route[]; passes: number } }
 type Part = Pack | WorldPackage | Opened
@@ -65,7 +69,21 @@ function isOnlyNumber(text: string) {
 }
 
 /** Everything found, best first, or the names of the parts that have to be loaded first. Runs again with them. */
-function search(text: string, { country, near }: Options, get: Get): Answer[] | string[] {
+function search(text: string, options: Options, get: Get): Answer[] | string[] {
+  const whole = searchWhole(text, options, get)
+  if (typeof whole[0] === "string" || (whole as Answer[])[0]?.confidence >= DOUBTFUL || text.length > LONGEST) return whole
+  const parts = text.split(/[,;،、，；]/).filter((p) => p.trim())
+  for (let cut = 1; cut < Math.min(parts.length, MOST_CUTS + 1); cut++) {
+    const shorter = searchWhole(parts.slice(cut).join(","), options, get)
+    if (typeof shorter[0] === "string") return shorter
+    const found = (shorter as Answer[]).map((a) => ({ ...a, confidence: a.confidence * SHORTER })), [first] = found
+    // A state or country alone says less than whatever the whole text found.
+    if (first?.region && first.confidence >= LEAST_SHORTER * SHORTER && first.confidence > ((whole as Answer[])[0]?.confidence ?? 0)) return [...found, ...(whole as Answer[])]
+  }
+  return whole
+}
+
+function searchWhole(text: string, { country, near }: Options, get: Get): Answer[] | string[] {
   if (!text.trim() || text.length > LONGEST) return []
   const wants = (names: string[]) => names.filter((name) => get(name) === undefined)
   if (country) {
