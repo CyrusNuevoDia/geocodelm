@@ -66,13 +66,15 @@ The street addresses are the harder test, because their source isn't in the file
 
 They were scored once, just before the last repairs to postcodes in Brazil, Canada and Australia. China, India and the UK have no addresses in this test.
 
-**Around the world.** A [second test](bench/world/README.md) weighs countries by how many people are online there. It was scored before the latest changes and once after:
+**Around the world.** A [second test](bench/world/README.md) covers searches with a clear right answer. "By users" weighs each country by how many people are online there, so India and China count most. It was scored before the latest changes and once after:
 
-| Unseen searches | Before | After |
-| --- | --- | --- |
-| Addresses from 225 countries and territories, country named (5,200) | 91.9% | 95.3% |
-| The same, country not named | 89.3% | 91.9% |
-| Places in Bing searches from 136 countries (2,812) | 80.4% | 80.4% |
+| Unseen searches | By users, before | By users, after | All searches alike, after |
+| --- | --- | --- | --- |
+| Addresses from 225 countries and territories, country named (5,200) | 87.0% | 90.7% | 95.3% |
+| The same, country not named | 87.3% | 89.4% | 91.9% |
+| Places in Bing searches from 136 countries (2,812) | 78.3% | 79.4% | 80.4% |
+
+The Bing searches gained only two right answers, so that change is noise.
 
 In the Bing searches it finds 92% of countries, 89% of towns and 72% of regions, but only 41% of sights and other single places, because the files hold few of them.
 

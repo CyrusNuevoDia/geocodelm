@@ -74,7 +74,7 @@ The gap to Nominatim is real (30 to 64 where only one is right, p 0.0006), the o
 What to know before quoting them:
 
 - **China looks worse than it is** (75% with the country named). In the tuning half, most of its misses name the county in the address, "Feixi", while the register gives the prefecture's city, "Hefei". Both are correct, and the test only accepts the second.
-- **Sights are the largest gap.** A third of them get no answer. GeoNames has about 31% of the 1,907 landmarks in [GeoQueryCA](https://github.com/Geotagging-Research/GeoQueryCA) under the same name, so it can't close the gap alone.
+- **Sights are the largest gap.** A third of them get no answer. GeoNames has at least 31% of the 1,907 landmarks in [GeoQueryCA](https://github.com/Geotagging-Research/GeoQueryCA) (CC BY 4.0). That counts only names that match exactly, so it holds more.
 - **Both readers of the web searches are Claude models.** They worked apart and agree on 97% of the rows, but they could share a mistake.
 - Fewer than five searches in the scoring half come from each of 44 countries and territories, such as Kiribati, North Korea and Vatican City. Their own scores mean nothing.
 

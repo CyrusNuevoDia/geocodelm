@@ -14,12 +14,12 @@ cloud/run cpu=16 memory=48 minutes=8 note=join-packs -- 'node packs/join/build/c
 
 ## How a search goes
 
-1. `marks.ts` looks for a country in the text: its name in 14 languages, and in 55 more when the search is in their script (from `Intl`, no download), a state or province at the end, or the name of a city of 100,000 people or more (`cities.bin`, 25 KB). A country found this way is always asked.
+1. `marks.ts` looks for a country in the text: its name in 14 languages, and in 57 more when the search is in their script (from `Intl`, no download), a state or province at the end, or the name of a city of 100,000 people or more (`cities.bin`, 25 KB). A country found this way is always asked.
 2. The router adds countries until their chances reach 0.8, three at most.
 3. Their packs answer, and `choose.ts` picks with the weights `ALONE`.
 4. Below a confidence of 0.9, or when a pack couldn't be loaded, the world package answers too, the pack of its country is opened, and the weights `BOTH` pick.
 5. Below 0.2 the answer is null.
-6. If a text with commas is still under 0.7, it's asked again without its first part, then without two, up to six. A shorter answer counts for 0.8 of its confidence, so the whole text wins when it's any good. This finds "Klinik Eppendorf, Martinistr. 52, Hamburg" when the first part misleads.
+6. If a text with commas is still under 0.7, it's asked again without its first part, then without two, up to six. A shorter answer counts for 0.8 of its confidence, so the whole text wins when it's any good. This finds "Klinik Eppendorf, Martinistr. 52, Hamburg" when the first part misleads. On older tuning searches without a country it gains 44 addresses and loses 4, but on names it gains 7 and loses 15: when a village isn't known, what is left may be its state ("Racine, Quebec, Canada") or a short code ("One Arm Point, WA" gives Wa in Ghana).
 
 A search that is only a country's name goes to the router and the packs in English, because they know few of the other languages.
 
