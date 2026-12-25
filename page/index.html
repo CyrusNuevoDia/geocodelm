@@ -113,17 +113,19 @@ footer p{max-width:none}
 </div></section>
 
 <section class="band sun"><div class="in split">
-  <div><h2>It finds the right town more often than two well-known services</h2>
-    <p>We asked all three the same 1,393 real searches: addresses, towns, sights, stations and airports. Photon and Nominatim run on servers with full OpenStreetMap data. This runs on your device.</p></div>
-  <div><div id="rivals"></div>
-    <p class="note" style="margin-top:12px">Answers within 25 km of the right place, on searches kept out of our tuning. Many are French, which flatters whoever does well in France. On plain city names all three are level: 290, 292 and 290 of 318.</p></div>
+  <div><h2>It keeps up with servers on towns, but not on sights</h2>
+    <p>We asked geocodelm, Photon and Nominatim the same two sets of real searches. The other two run on servers with full OpenStreetMap data. This runs on your device.</p>
+    <p style="margin-top:12px">In the web searches, all three find about 9 in 10 towns. For sights, stations and other single places, geocodelm finds 42 of 99, Photon 76 and Nominatim 66.</p></div>
+  <div><h3>500 places typed into Bing, worldwide</h3><div id="rivals-web"></div>
+    <h3 style="margin-top:26px">1,393 addresses, towns, stations and airports, many of them French</h3><div id="rivals"></div>
+    <p class="note" style="margin-top:12px">Answers within 25 km of the right place, or within its own size, on searches kept out of our tuning.</p></div>
 </div></section>
 
 <section class="band"><div class="in">
   <h2>Next to the paid services</h2>
   <p>Google, Mapbox and OpenCage can find the exact building, which geocodelm can’t. It’s the better fit when the town is enough and you want to keep the results, work in bulk or stay offline.</p>
   <div class="versus" tabindex="0" role="region" aria-label="Comparison with geocoding services"><table><thead><tr><td></td><th scope="col">geocodelm</th><th scope="col">OpenStreetMap geocoders</th><th scope="col">Google</th><th scope="col">Mapbox</th><th scope="col">OpenCage</th></tr></thead><tbody>
-      <tr><th scope="row">Right town, 1,393 real searches</th><td><b>93%</b></td><td>Photon 86%, Nominatim 73%</td><td>not tested</td><td>not tested</td><td>not tested</td></tr>
+      <tr><th scope="row">Right place, 500 web searches</th><td>78%</td><td>Photon 82%, <b>Nominatim 84%</b></td><td>not tested</td><td>not tested</td><td>not tested</td></tr>
       <tr><th scope="row">Finds the building</th><td>No, the town or postcode</td><td>Yes, where mapped</td><td>Yes</td><td>Yes</td><td>Yes, where mapped</td></tr>
       <tr><th scope="row">100,000 lookups in a month</th><td><b>$0</b></td><td>$0, plus your own server</td><td>$450</td><td>$0, or $500 to keep results</td><td>$50 plan</td></tr>
       <tr><th scope="row">Keeping the results</th><td>Yes, with credit</td><td>Yes, with credit</td><td>Coordinates for 30 days</td><td>Only at the higher price</td><td>Yes, on paid plans</td></tr>
@@ -208,6 +210,7 @@ reverseGeocode(
   <div class="two">
     <div><ul>
       <li><b>98% isn’t true everywhere yet.</b> With the country named, unseen street addresses are right 99% of the time or more in Japan, Australia and France, about 98% in Germany, Canada and the USA, 96% in Mexico and 94% in Brazil.</li>
+      <li><b>It misses most sights.</b> Of the landmarks, stations and single addresses people typed into Bing, 41% came out right. The files hold mostly towns.</li>
       <li><b>It can mix up neighbours.</b> Serbia shares many town names with the countries around it, so its addresses fall from 93% to 74% if you don’t name the country.</li>
       <li><b>It still answers some nonsense.</b> About one in six texts that name no place gets an answer. Check the confidence if your input is messy.</li></ul></div>
     <div><ul>
@@ -227,13 +230,14 @@ const bars = (rows, max, row) => rows.map(row).join('')
 const FACTS = [
   ['98.0%', 'of unseen street addresses land within 25 km of the right spot when you name the country, averaged over 37 countries'],
   ['96.2%', 'when you don’t, and the router has to work the country out'],
+  ['95.3%', 'of company and hospital addresses with a clear right answer, from 225 countries and territories, when you name the country. Without it, 91.9%'],
   ['99.4%', 'is the score for coordinates to place, on points used while tuning: the right country, region and town, weighted by where people live'],
 ]
 const REGIONS = [
   ['Germany', 99.7, 77.0], ['Brazil', 99.2, 81.5], ['Japan', 98.4, 51.5], ['France', 98.0, 43.4], ['UK', 97.0, 49.6],
   ['Australia', 96.9, 39.3], ['China', 96.8, 25.1], ['Mexico', 96.5, 58.2], ['Canada', 96.4, 66.0], ['USA', 91.3, 61.6],
 ]
-$('rivals').innerHTML = bars([['geocodelm','on your device',1294],['Photon','public server',1198],['Nominatim','public server',1015]], 1393, ([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${v/13.93}%">${v.toLocaleString('en')}</i></div>`)
+for (const [id, right, of] of [['rivals-web', [388, 411, 422], 500], ['rivals', [1294, 1198, 1015], 1393]]) $(id).innerHTML = bars([['geocodelm','on your device',right[0]],['Photon','public server',right[1]],['Nominatim','public server',right[2]]], of, ([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${100*v/of}%">${v.toLocaleString('en')}</i></div>`)
 $('regions').innerHTML = '<div class="key"><span>A file per country</span><span class="old">One 10 MB file</span></div>' + REGIONS.map(([name, now, old]) => `<div class="pair"><b>${name}</b><i style="width:${now}%">${now}%</i><i class="old" style="width:${old}%">${old}%</i></div>`).join('')
 $('facts').innerHTML = FACTS.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')
 

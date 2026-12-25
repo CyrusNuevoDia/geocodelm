@@ -66,7 +66,19 @@ The street addresses are the harder test, because their source isn't in the file
 
 They were scored once, just before the last repairs to postcodes in Brazil, Canada and Australia. China, India and the UK have no addresses in this test.
 
-On 1,393 real searches kept out of tuning, many of them French, geocodelm got 1,294 right, [Photon](https://photon.komoot.io/) 1,198 and [Nominatim](https://nominatim.org/) 1,015. On plain city names the three are level.
+**Around the world.** A [second test](bench/world/README.md) weighs countries by how many people are online there. It was scored before the latest changes and once after:
+
+| Unseen searches | Before | After |
+| --- | --- | --- |
+| Addresses from 225 countries and territories, country named (5,200) | 91.9% | 95.3% |
+| The same, country not named | 89.3% | 91.9% |
+| Places in Bing searches from 136 countries (2,812) | 80.4% | 80.4% |
+
+In the Bing searches it finds 92% of countries, 89% of towns and 72% of regions, but only 41% of sights and other single places, because the files hold few of them.
+
+On 500 of those Bing searches geocodelm got 388 right, [Photon](https://photon.komoot.io/) 411 and [Nominatim](https://nominatim.org/) 422. The three are level on towns, and the servers are far ahead on sights.
+
+On 1,393 older real searches kept out of tuning, many of them French, geocodelm got 1,294 right, Photon 1,198 and Nominatim 1,015. On plain city names the three are level.
 
 ## Downloads
 

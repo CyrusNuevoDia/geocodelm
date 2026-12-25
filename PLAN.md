@@ -451,3 +451,13 @@ No score moved by more than one city. The 3,000 largest cities stay at 98.2%, wi
 | `packs/test`, 16,398 searches | 98.5 | 96.8 |
 
 Any later build needs fresh rows for an honest final number: these have now been seen.
+
+## The world test, 24 December, evening
+
+"Let's expand our evalset to be a proper, thoughtful evalset with searches/queries from across the internet-access world", "Do it for all 190 countries". The set, its rules and all results are in [bench/world/README.md](bench/world/README.md).
+
+Two changes came out of its tuning half: a text with commas that is still unsure is asked again without its first parts, and names of countries are read in 69 languages, not 14 (5,466 names typed alone: 4,574 right before, 5,293 after). Addresses in the scoring half went from 90.0% to 93.3% with the country named and from 87.5% to 90.0% without. Web searches didn't move, because they are mostly bare names of places.
+
+Nothing older got worse: 3,000 largest cities 98.2%, older real searches 7,374 of 7,979, traps 41 of 51, and Node, workerd and Chromium give one checksum. Tuning addresses are at 97.4 / 94.6 without a country and 99.2 / 97.6 with it.
+
+A 2 MB router and one trained on typed addresses gained too little to ship (packs/router/NOTES.md). **Next: sights.** They are 18% of the places people type into Bing, and 41% come out right. They are also why Nominatim (422 of 500) and Photon (411) beat geocodelm (388) on those searches, though towns are level.
