@@ -260,6 +260,7 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 
 8. **Blocks a release: large cities typed by name alone.** With the router and packs, San Francisco and San Jose go to the Philippines, Gold Coast to Ghana, Manchester to New Hampshire, Florence to South Carolina, La Paz to Mexico. `node packs/judge/cities.ts <module>` asks the 3,000 largest cities and lists the misses by size. When the world package knows exactly this name with a confidence of 0.9 or more, letting it choose the country repaired most of them for 1 to 6 lost searches of 884 in Europe and none elsewhere (`attack-regions`). **router-again:** the same check applies to you.
 9. When the router is silent, ask the world package: "番禺" and "SW1A 1AA" get nothing today, though their packs know them.
+   The yardstick: the world package alone gets 99.6% of those 3,000 cities at 1 MB and 99.1% at 2 MB. At 2 MB it puts Islamabad in Chattogram and Cancún in Changchun, both at 1.00, so for bare city names the 1 MB one is the better partner.
 10. Tokyo's wards: the world package puts Shinagawa and 品川区 in a village in Ehime, because GeoNames gives villages 1852139 and 1852383 the wards' populations. The pack is right, so an exact name in the pack should win there.
 
 SGN, MRS and PTA in `packs/judge/traps.ts` are airport codes, and the router's VN and ZA are right for two of them. Don't count these three as wrong.
