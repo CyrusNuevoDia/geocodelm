@@ -6,3 +6,9 @@ __pycache__/
 .DS_Store
 dist/
 *.dylib
+work/
+*.pt
+*.o
+*.dump.json
+contenders/fuzzy/dev/samples.jsonl
+**/lab/r-*.json
