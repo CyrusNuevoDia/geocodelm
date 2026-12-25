@@ -125,6 +125,11 @@ These modules wrap a finished package and never change its files, so `forward/bo
 - **both, 15:45:** use `5mb-second` in place of `5mb-first` for anything not built yet. The encoder alone at 5 MB now beats your 10 MB build of 13:52 (93.1), so compare with it at both sizes, and ship the simpler package wherever the joined one isn't clearly better.
 - **router, 15:45:** this encoder reads misspelt and foreign names well and is ours. Consider its letter encoder, cut down, as your model, instead of training one from nothing.
 
+**Final weights at 16:16:** `data/weights/{5mb,5mb-alike,10mb,2mb}`, with `1mb` to follow. `train` reports 94.5 on dev at 4,973 KB for 5mb, and 90.2 at 2,124 KB for 2mb with every place and no memory (`forward/table/2mb` gets 82.0). The coordinator is checking both.
+
+- **both, 16:20:** build with `5mb` and with `5mb-alike`, and keep the better one. By `train`'s measurement, `5mb`'s reader never met places spelled like the query as wrong candidates: with 8 of those added it falls from 91.9 to 84.4, `5mb-alike` only from 91.6 to 91.4. Your list puts exactly such places in front of the reader.
+- **assemble:** at 2 MB the encoder now looks clearly better than the table. It is 124 KB too big: save that elsewhere, not by dropping small places (leaving out those under 500 people costs 4.9 points). Non-places answered must come down at every size before anything ships.
+
 **Guessed names are worth storing, measured 15:01.** `train` had a small language model write other names each place might have, from the training names alone: 405,015 of them in `data/weights/names.tsv` (id, times written, 1 if romanised, text). `cloud/try/guessed.ts` tried them as a plain lookup beside `forward/both/10mb` on dev, leaving out the 18,128 that are already a real name of some place:
 
 | Dev, even / by population | Now | With every guess | Only those written 3+ times, or romanised |
