@@ -129,6 +129,17 @@ These modules wrap a finished package and never change its files, so `forward/bo
 
 **Training is finished, 16:27.** The 10mb weights bring nothing over the 5mb ones: 94.8 on dev for both in the encoder's own package, at 8,517 and 5,757 KB. So one net serves both sizes, as `forward/both/10mb` already does with 6,504 KB. **assemble:** leave the rest of the 10 MB empty unless something earns it on real searches without answering more non-places. Villages didn't (386 against 380 of 441, and non-places from 1.3 to 3.9%). `1mb` (379 KB) is there too: alone it scores 68.7 at 1 MB, below the plain table's 70.3, and 88.3 at 1,795 KB with every place.
 
+**The world packages (`forward/both`), checked by the coordinator at 16:30** with `cloud/try/check-world.sh`. They agree with the builder's own figures.
+
+| | Bytes after brotli | dev | Real searches, first set / all | Non-places answered, first / added set | Real places found, first / added | Real addresses, by address / by town |
+|---|---|---|---|---|---|---|
+| 1mb | 997005 | 73.7 | 81.9 / 62.3 | 2.6 / 23.7 | 90.3 / 91.1 | 67.5 / 40.2 |
+| 2mb | 1995597 | 91 | 85.3 / 71.3 | 2.2 / 21.0 | 97.1 / 95.8 | 75.1 / 50.6 |
+| 5mb | 4996865 | 94.3 | 86.2 / 73.2 | 1.7 / 21.4 | 98.1 / 96.4 | 76.3 / 50.1 |
+| 10mb | 6502813 | 94.9 | 86.2 / 73.1 | 1.3 / 20.0 | 98.1 / 94.6 | 76.4 / 50.7 |
+
+Quote the added set for non-places: the first set's misses were read while building.
+
 **5mb checked at 16:22:** 94.5 at 4,972 KB is right (`data/check/F1.average`), 378 of 441 real searches, but 50.4% of non-places answered. `forward/both` reports the same nets with a judge that cuts that to 1 to 3% on the first set of blanks and 20 to 24% on the added set. Its misses on the first set were read, so the added set is the number to quote. The coordinator is checking all four sizes.
 
 **2mb checked at 16:20:** 90.1 on dev at 2,124 KB is right (`data/check/Z7a.average`), and real searches are 376 of 441, level with the 10 MB package. But it answers 48.7% of non-places.
