@@ -437,12 +437,12 @@ The demo draws the world by asking the package about every pixel, with no map da
 
 The sealed and held scores below are of the build frozen at 18:14. The attack on that build found four faults with simple causes, and they were worth more than an untouched freeze, so the package changed once more.
 
-- **A postcode beside its state** ("2042 NSW", "T2P 1J9 AB") gave the whole state in Australia and Canada. `packs/rules/english/words.ts` now reads it as the postcode.
-- **Brazilian postcodes:** the reader takes the nearest known code below, and gave up too early (`packs/engine/index.ts`). 182 of 400 were right before and 360 after, in the attacker's trial.
+- **A postcode beside its state** ("2042 NSW", "T2P 1J9 AB") gave the whole state in Australia and Canada. `packs/rules/english/words.ts` now reads it as the postcode: 300 of 300 Canadian codes with their province, and 254 of 300 Australian ones, the same as without the state. "03576 New Hampshire" and "44100 Jal." still give the state.
+- **Brazilian postcodes:** the reader takes the nearest known code below, and gave up too early (`packs/engine/index.ts`). 182 of 400 were right before and 360 are now. The other 40 are Manaus.
 - **"York" was Yorkshire,** 28 km away, because GeoNames gives the county that other name (`packs/rules/english/index.ts`).
-- **A search that is only a state's name** gave a town ("Rio Grande do Sul", "Sachsen", "Wyoming"). `regionFirst` in `packs/join/geocoder.ts` and `stateOf` in `marks.ts` fix it. "Tocantins" and "Hidalgo" still give towns.
+- **A search that is only a state's name** gave a town ("Rio Grande do Sul", "Sachsen", "Wyoming"). `regionFirst` in `packs/join/geocoder.ts` and `stateOf` in `marks.ts` fix it. "Tocantins" and "Hidalgo" still give towns, and "Victoria" alone now means the Australian state and not Hong Kong's district.
 
-Nothing got worse. Tuning addresses are still 97.3 / 94.2 without a country and 99.2 / 97.5 with it, traps 41 of 51. The held half of `packs/test` is 96.8 without a country and 98.5 with it, as before (USA 90.8 to 91.3 without). Nonsense: 90 of 512 answered, 92 before. Node, workerd and Chromium give one checksum. The replaced packs are in `data/packs/before/frozen`.
+No score moved by more than one city. The 3,000 largest cities stay at 98.2%, with Hong Kong's Victoria lost. The 1,393 real searches come out the same against Photon (147 to 54) and Nominatim (324 to 46). Tuning addresses are still 97.3 / 94.2 without a country and 99.2 / 97.5 with it, traps 41 of 51. The held half of `packs/test` is 96.8 without a country and 98.5 with it, as before (USA 90.8 to 91.3 without). Nonsense: 90 of 512 answered, 92 before. Node, workerd and Chromium give one checksum. The replaced packs are in `data/packs/before/frozen`.
 
 | Sealed or held, build of 18:14 | Country given | Not given |
 | --- | --- | --- |
