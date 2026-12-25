@@ -56,9 +56,10 @@ function read({ countries, exact, english, read }: Names, language: string) {
   read.add(language)
   const said = new Intl.DisplayNames(language, { type: "region", fallback: "none" })
   for (const code of english.keys()) {
-    const name = plain(said.of(code) ?? "")
+    const written = said.of(code)?.toLowerCase()
+    if (!written) continue
+    const name = plain(written)
     if (name && !countries.has(name)) countries.set(name, code)
-    const written = said.of(code)!.toLowerCase()
     if (written !== name && !exact.has(written)) exact.set(written, code)
   }
 }
