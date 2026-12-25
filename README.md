@@ -1,8 +1,8 @@
 # geocodelm
 
-geocodelm turns addresses and place names into coordinates, and coordinates into place names. It runs in a browser, in Node or in a Cloudflare Worker, without a geocoding service. It finds the town, district or postcode, not the building.
+geocodelm turns addresses and place names into coordinates, and coordinates into place names. It runs in a browser, in Node or in a Cloudflare Worker, without a geocoding service. It finds towns, districts, postcodes and well-known sights, but not a building by its address.
 
-Each country is one file of at most 1 MB. A small model picks the country, and only the files a search needs are downloaded.
+Each country is one file of at most 1 MB, and the USA, India and Russia have a second one of 0.5 MB for their sights. A small model picks the country, and only the files a search needs are downloaded.
 
 It isn't on npm yet.
 
@@ -64,34 +64,32 @@ The street addresses are the harder test, because their source isn't in the file
 | France | 99.6% | Mexico | 95.6% |
 | Germany | 98.3% | Brazil | 93.5% |
 
-They were scored once, just before the last repairs to postcodes in Brazil, Canada and Australia. China, India and the UK have no addresses in this test.
+Both tables were scored on 24 December, before sights were added. On our tuning searches the scores have moved by 0.2 points or less since. China, India and the UK have no addresses in this test.
 
-**Around the world.** A [second test](bench/world/README.md) covers searches with a clear right answer. "By users" weighs each country by how many people are online there, so India and China count most. It was scored before the latest changes and once after:
+**Around the world.** A [second test](bench/world/README.md) covers searches with a clear right answer. "By users" weighs each country by how many people are online there, so India and China count most. "Before" is without sights. This was the third time the test was scored, and nothing was tuned on it:
 
-| Unseen searches | By users, before | By users, after | All searches alike, after |
+| Unseen searches | By users, before | By users, now | All searches alike, now |
 | --- | --- | --- | --- |
-| Addresses from 225 countries and territories, country named (5,200) | 87.0% | 90.7% | 95.3% |
-| The same, country not named | 87.3% | 89.4% | 91.9% |
-| Places in Bing searches from 136 countries (2,812) | 78.3% | 79.4% | 80.4% |
+| Addresses from 225 countries and territories, country named (5,200) | 90.7% | 90.7% | 95.5% |
+| The same, country not named | 89.4% | 89.7% | 92.3% |
+| Places in Bing searches from 136 countries (2,812) | 79.4% | 84.2% | 84.6% |
 
-The Bing searches gained only two right answers, so that change is noise.
+In the Bing searches it finds 92% of countries, 91% of towns and 80% of regions, but 54% of sights and other single places (41% before).
 
-In the Bing searches it finds 92% of countries, 89% of towns and 72% of regions, but only 41% of sights and other single places, because the files hold few of them.
+On 500 of those Bing searches geocodelm got 413 right (388 before), [Photon](https://photon.komoot.io/) 411 and [Nominatim](https://nominatim.org/) 422. Those gaps could be chance. On sights the servers are still ahead: 55 of 99 against 76 and 66.
 
-On 500 of those Bing searches geocodelm got 388 right, [Photon](https://photon.komoot.io/) 411 and [Nominatim](https://nominatim.org/) 422. The three are level on towns, and the servers are far ahead on sights.
-
-On 1,393 older real searches kept out of tuning, many of them French, geocodelm got 1,294 right, Photon 1,198 and Nominatim 1,015. On plain city names the three are level.
+On 1,393 older real searches kept out of tuning, many of them French, geocodelm got 1,302 right, Photon 1,198 and Nominatim 1,015. On plain city names the three are level.
 
 ## Downloads
 
 | First answer | Download, gzip |
 | --- | --- |
-| Country named: Netherlands, Japan, USA | 0.1 MB, 0.5 MB, 1.1 MB |
-| Country not named, and the router is sure | about 2.2 MB |
-| Country not named, and it isn't | 4 to 6 MB |
+| Country named: Netherlands, Japan, USA | 0.4 MB, 1.2 MB, 1.2 MB |
+| Country not named, and the router is sure | about 2.9 MB |
+| Country not named, and it isn't | 4.5 MB or more |
 | `reverseGeocode`, any point | about 5 MB, once |
 
-Every country file is under 1,000,000 bytes with brotli. Chromium can't unpack brotli from JavaScript, so browsers get gzip, where the ten largest reach 1.0 to 1.2 MB.
+Every file is under 1,000,000 bytes with brotli, and all countries together are 47 MB. Chromium can't unpack brotli from JavaScript, so browsers get gzip, where the 14 largest reach 1.0 to 1.14 MB.
 
 After loading, an answer takes a few milliseconds.
 
@@ -105,12 +103,13 @@ The country files are too big to bundle, so the Worker needs to know where they 
 Both work in `workerd`, the open-source runtime behind Workers. Nothing has run on Cloudflare itself yet.
 
 - **CPU:** opening a country file takes 15 to 480 ms, which is over the free plan's 10 ms.
-- **Memory:** a Worker is stopped at 128 MB. A mix of searches from all over the world peaked at about 160 MB, so give the country where you can.
+- **Memory:** a Worker is stopped at 128 MB. A mix of searches from all over the world peaked at about 180 MB, so give the country where you can.
 
 ## Limits
 
-- **It answers some text that isn't a place.** About one in six texts that name no place gets an answer. Check `confidence` if your input is messy.
+- **It answers some text that isn't a place.** About one in five texts that name no place gets an answer. Check `confidence` if your input is messy.
 - **Bare postcodes without a country** are usually wrong, because the same digits exist in many countries.
+- **Smaller sights are missing.** Each country has room for its best-known ones only. Of the sights in Wikivoyage's guides it finds 32% by name alone.
 - **Neighbours that share town names** are hard to tell apart. Serbian addresses without a country are the worst case.
 - **China, India, Indonesia, Mexico, Russia and the USA don't fit whole** in 1 MB, so their smallest villages are missing.
 - **Most small countries are barely tested.** We have addresses to test 37 countries, and only a few searches or none for the rest.
@@ -118,6 +117,7 @@ Both work in `workerd`, the open-source runtime behind Workers. Nothing has run 
 ## Data and licences
 
 - Place names: [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). You must credit GeoNames.
+- Sights and further names: [Wikidata](https://www.wikidata.org/), CC0, ranked by page views with [QRank](https://qrank.toolforge.org/), CC0.
 - Borders in `reverseGeocode`: [Overture Maps Foundation](https://overturemaps.org/), including © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). The ODbL asks you to share changes to the data under the same licence.
 - Overture's address data was used for testing only. None of it is in the files.
 

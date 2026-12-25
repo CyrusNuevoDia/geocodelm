@@ -42,6 +42,40 @@ All four came from reading the tuning half. None looks at a geocoder's answer.
 
 - For tuning the router, a third of the tuning towns were kept from it as a check.
 
+## Results, 25 December, with sights
+
+The third time this half was scored. Nothing was tuned on it, and nobody read its misses. "Only one right" counts all rows where the builds of 24 and 25 December differ. How sights work is in [`packs/sights/NOTES.md`](../../packs/sights/NOTES.md).
+
+| | 24 December | 25 December | Clear | Clear, by users | Only one right, 24 : 25 |
+| --- | --- | --- | --- | --- | --- |
+| Addresses, country named (5,420) | 93.3% | 93.4% | 95.5% | 90.7% | 27 : 31 |
+| Addresses, no country (5,420) | 90.0% | 90.3% | 92.3% | 89.7% | 25 : 45 |
+| Web searches (2,897) | 78.5% | 82.7% | 84.6% | 84.2% | 15 : 137 |
+| Sights in Wikivoyage's guides, name only (6,000) | 14.8% | 31.6% | | 35.2% | 7 : 1,016 |
+| The same with their town (6,000) | 46.2% | 57.6% | | 44.3% | 102 : 785 |
+| Popular places from Wikidata (12,000) | 45.0% | 78.1% | | 82.6% | 39 : 4,011 |
+
+The last row flatters: `lookups.py` draws those places by page views from the same Wikidata names that the files are built from. It shows how well a search finds what the files hold. The sights from Wikivoyage (`voyage.py`, CC BY-SA, for testing only) are named by other people, and most are obscure.
+
+| Web searches | 24 December | 25 December |
+| --- | --- | --- |
+| Countries (373) | 92.2% | 92.5% |
+| Towns (1,603) | 89.2% | 90.5% |
+| Regions (400) | 71.8% | 80.5% |
+| Sights, stations, addresses (521) | 41.1% | 53.6% |
+
+The same 500 web searches as below, against the answers the services gave on 24 December:
+
+| | geocodelm | Photon | Nominatim |
+| --- | --- | --- | --- |
+| All (500) | 413 | 411 | 422 |
+| Towns (267) | 243 | 235 | 240 |
+| Sights, stations, addresses (99) | 55 | 76 | 66 |
+| Regions (71) | 57 | 52 | 57 |
+| Countries (63) | 58 | 48 | 59 |
+
+**The target was 422, level with Nominatim, set before the work began. It was missed by 9.** The gap to Nominatim may now be chance (37 to 46 where only one is right, p 0.38), as may the one to Photon (59 to 57, p 0.93). On sights Photon is still clearly ahead (13 to 34, p 0.003).
+
 ## Results, 24 December
 
 Right answers in the scoring half. "Clear" leaves out the doubtful rows, and "by users" weighs each country by its internet users. "Only one right" counts all rows where the two builds differ.

@@ -461,3 +461,12 @@ Two changes came out of its tuning half: a text with commas that is still unsure
 Older tests, against the build before: addresses without a country 96.2% to 96.5% (4 lost, 44 gained), names and postcodes 97.09% to 97.04% (15 lost, 7 gained, p 0.13; the cause is in packs/join/NOTES.md). The rest is the same: 3,000 largest cities 98.2%, older real searches 7,374 of 7,979, traps 41 of 51, and Node, workerd and Chromium give one checksum. Tuning addresses are at 97.4 / 94.6 without a country and 99.2 / 97.6 with it.
 
 A 2 MB router and one trained on typed addresses gained too little to ship (packs/router/NOTES.md). **Next: sights.** They are 18% of the places people type into Bing, and 41% come out right. They are also why Nominatim (422 of 500) and Photon (411) beat geocodelm (388) on those searches, though towns are level.
+
+## Sights, 25 December
+
+"Keep iterating /be-ambitious make it epic". The target, set before starting: 422 of the 500 web searches that were asked of the services, level with Nominatim. **Result: 413, from 388.** Photon has 411. The web searches were scored once, at the end. What was built, what it costs and what was tried is in [packs/sights/NOTES.md](packs/sights/NOTES.md), all scores are in [bench/world/README.md](bench/world/README.md).
+
+- Older real searches, held half: 7,374 to 7,487 of 7,979. On the 1,393 asked of the services: 1,294 to 1,302.
+- `packs/test`, tuning half: 97.0% to 97.2% without a country, 98.7% to 98.6% with it. Traps 41 to 42 of 51.
+- Worse: large cities 98.2% to 98.0%, nonsense 91 to 96 of 512 answered, a first search without a country downloads 2.9 MB and not 2.3, and a Worker's peak is 181 MB and not 161.
+- Open: the USA, India and Russia have a second file for their sights. That departs from one file a country, and it's one constant to undo.

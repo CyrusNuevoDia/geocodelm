@@ -79,7 +79,7 @@ if (against) {
   const both = rows.filter((r) => other.has(`${r.kind}|${r.query}`))
   const second = (r: Judged) => other.get(`${r.kind}|${r.query}`)!
   const pairs = (of: Judged[]) => of.map((r) => ({ kind: r.kind, item: r.query, first: r.right, second: second(r) }))
-  console.log(`\n${both.length} searches that both were asked. The first 953:`)
+  console.log(`\n${both.length} searches that both were asked, right: ${both.filter((r) => r.right).length} and ${both.filter(second).length}. The first 953:`)
   printPairs(pairs(both.filter((r) => r.first)), [dir, against])
   console.log("All, with the new ones:")
   printPairs(pairs(both), [dir, against])
