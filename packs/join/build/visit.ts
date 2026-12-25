@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
-import { brotliCompressSync } from "node:zlib"
+import { brotliCompressSync, brotliDecompressSync } from "node:zlib"
 import { connect } from "../geocoder.ts"
 
 const dist = resolve(process.argv[2] ?? "packs/join/dist")
@@ -58,7 +58,7 @@ const total = people.reduce((s, [c, n]) => s + (rows.has(c) ? n : 0), 0)
 let seed = 11
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
 const drawn = () => { let at = random() * total; for (const [c, n] of people) if (rows.has(c) && (at -= n) < 0) return rows.get(c)![Math.floor(random() * rows.get(c)!.length)]; return drawn() }
-const home = (path: string) => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer }
+const home = (name: string) => { const b = brotliDecompressSync(readFileSync(join(dist, "files/br", `${name}.bin`))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer }
 const world = await (await import(resolve("forward/final/2mb/dist/index.js"))).open()
 const worldSize = Object.keys(sizes).filter((n) => n.startsWith("world-"))
 const marks = [1, 10, 50], VISITS = 40
@@ -66,9 +66,9 @@ const seen = marks.map(() => [0, 0, 0, 0]), times: number[] = []
 for (let v = 0; v < VISITS; v++) {
   const got = new Set<string>()
   const { geocode } = connect({
-    router: async () => (got.add("router"), home("packs/router/dist/router.bin")),
-    cities: async () => (got.add("cities"), home(join(dist, "cities.bin"))),
-    pack: (c) => (sizes[c] ? (got.add(c), Promise.resolve(home(`packs/dist/${c}.bin`))) : undefined),
+    ...Object.fromEntries((["router", "cities", "words", "index", "rare"] as const).map((n) => [n, async () => (got.add(n), home(n))])) as Record<"router" | "cities" | "words" | "index" | "rare", () => Promise<ArrayBuffer>>,
+    pack: (c) => (sizes[c] ? (got.add(c), Promise.resolve(home(c))) : undefined),
+    apart: (c) => (sizes[`${c}-sights`] ? (got.add(`${c}-sights`), Promise.resolve(home(`${c}-sights`))) : undefined),
     world: async () => (worldSize.forEach((n) => got.add(n)), world),
   })
   for (let i = 1; i <= 50; i++) {
