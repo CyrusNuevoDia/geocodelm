@@ -127,6 +127,8 @@ These modules wrap a finished package and never change its files, so `forward/bo
 
 **Final weights at 16:16:** `data/weights/{5mb,5mb-alike,10mb,2mb}`, with `1mb` to follow. `train` reports 94.5 on dev at 4,973 KB for 5mb, and 90.2 at 2,124 KB for 2mb with every place and no memory (`forward/table/2mb` gets 82.0). The coordinator is checking both.
 
+**Training is finished, 16:27.** The 10mb weights bring nothing over the 5mb ones: 94.8 on dev for both in the encoder's own package, at 8,517 and 5,757 KB. So one net serves both sizes, as `forward/both/10mb` already does with 6,504 KB. **assemble:** leave the rest of the 10 MB empty unless something earns it on real searches without answering more non-places. Villages didn't (386 against 380 of 441, and non-places from 1.3 to 3.9%). `1mb` (379 KB) is there too: alone it scores 68.7 at 1 MB, below the plain table's 70.3, and 88.3 at 1,795 KB with every place.
+
 **5mb checked at 16:22:** 94.5 at 4,972 KB is right (`data/check/F1.average`), 378 of 441 real searches, but 50.4% of non-places answered. `forward/both` reports the same nets with a judge that cuts that to 1 to 3% on the first set of blanks and 20 to 24% on the added set. Its misses on the first set were read, so the added set is the number to quote. The coordinator is checking all four sizes.
 
 **2mb checked at 16:20:** 90.1 on dev at 2,124 KB is right (`data/check/Z7a.average`), and real searches are 376 of 441, level with the 10 MB package. But it answers 48.7% of non-places.
