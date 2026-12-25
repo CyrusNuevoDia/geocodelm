@@ -5,11 +5,11 @@ const JUNK = "asdfgh|qwerty|John Smith|Maria Garcia|hello world|good morning|inv
 const more = JSON.parse(readFileSync("bench/blanks.json", "utf8")).nonplaces.map((b: { text: string }) => b.text)
 const COUNTRIES = ["US", "DE", "FR", "JP", "GB", "BR", "IN", "CN", "NG", "TR"]
 for (const [name, list] of [["mine, 40", JUNK], [`bench/blanks.ts, ${more.length}`, more]] as [string, string[]][]) {
-  console.log(`== ${name}: % answered at a confidence of 0.2 / 0.5 / 0.9 or more`)
+  console.log(`== ${name}: % answered at a confidence of 0.05 / 0.1 / 0.2 / 0.5 or more`)
   for (const country of COUNTRIES) {
     const said = list.map((text) => ({ text, hit: geocode(text, { country }) }))
     const share = (c: number) => ((100 * said.filter((s) => (s.hit?.confidence ?? 0) >= c).length) / list.length).toFixed(1)
     const worst = name.startsWith("mine") ? said.filter((s) => (s.hit?.confidence ?? 0) >= 0.5).slice(0, 5).map((s) => `${s.text} > ${s.hit!.name} ${s.hit!.confidence.toFixed(2)}`).join("; ") : ""
-    console.log(country, share(0.2), share(0.5), share(0.9), worst)
+    console.log(country, share(0.05), share(0.1), share(0.2), share(0.5), worst)
   }
 }

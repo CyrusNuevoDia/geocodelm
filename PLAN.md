@@ -421,3 +421,14 @@ The demo draws the world by asking the package about every pixel, with no map da
 ## Decisions
 
 - 12:05, reverse truth: the five additions to the town rule in `reverse/labels/NOTES.md` are accepted, and the points are final. The headline doesn't speak for places without mapped town areas (much of Pakistan, India, Vietnam, Iran, Nigeria and Bangladesh). Say so wherever it's quoted.
+
+### The final build (18:08)
+
+- **In `packs/dist`:** the 250 renamed packs, and new files for IN, ID, IR, PK, TH, PH, BD and CN. US, MX and RU stay as they were, because their new versions lose searches they were built for (US 8 and MX 3 in `packs/test`, RU one on its own scorer). The packs from before are in `data/packs/before` on the volume.
+- **Router: the 1 MB one.** Without a country, the mean by address over 37 countries is 96.8 with the first router, 97.3 with the 1 MB one and 97.7 with the 2 MB one, on tuning rows. 0.4 points isn't worth doubling what every visitor downloads first, and the rule (half a point) was set before the comparison. The 2 MB one is `data/packs/again/router-2mb.bin`.
+- **A country given:** answers under 0.05 are null, not under 0.2. The cut at 0.2 cost 0.3 points by address and 0.8 by town. It answers a few more junk texts (US 20.6 to 23.1% of `bench/blanks.ts`, Japan 5.2 to 7.2%).
+- **The package has two functions,** `geocode` and `reverseGeocode` (`packs/join/reverse.ts`, over `reverse/final/5mb` or its successor). `candidates` is only for the scorers now, through `packs/join/index.ts`.
+- **A Worker keeps 45 MB of files between searches,** not 70, because `reverseGeocode()` needs about 60 MB beside it. It didn't lower the peak of a mixed worldwide run, which is 159 MB before memory is collected (161 before).
+- **Reverse is `reverse/final2/5mb`.** My own check over 5,885 cities of 100,000 or more: 96.7% say their own name at the centre, 89.5% before. The headline of `bench/reverse.ts` is 99.7, 99.8 before.
+- **Weights fitted again** with the new router and packs. Tuning addresses, mean over 37 countries by address / by town: 97.3 / 94.2 without a country, 99.2 / 97.5 with it. Traps 41 of 51.
+- **Frozen at about 18:14** (`packs/dist/FROZEN`). Nothing in `packs/dist`, `packs/router/dist`, `packs/join/*.ts` or `reverse/final2` changes after this, so the sealed scores are of what ships.
