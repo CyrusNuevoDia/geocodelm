@@ -183,6 +183,18 @@ All on tuning rows. "Other half" is the half of the tuning places that no weight
 - **Small places with a state** in Canada (82%) and Australia, and First Nations communities (63 to 75%, on 28 searches).
 - **Bare names shared by big places.** "London" comes back as Britain, but with less certainty than it should have.
 
+## Two other routers, 24 December
+
+Both were tested inside the whole geocoder on the tuning half of the world test (5,260 addresses with a clear answer, no country given) and on the older tuning addresses. Neither ships.
+
+| Router | Size, brotli | World test | Older addresses, 16,273 |
+| --- | --- | --- | --- |
+| The one that ships | 1.0 MB | 91.5% | 96.5% |
+| Twice the size, `data/packs/again/router-2mb.bin` | 2.0 MB | 91.6% | 96.8% |
+| The same, trained on typed addresses too, `data/world/router-typed.bin` | 2.0 MB | 91.8% | 96.9% |
+
+The typed addresses (`build/typed.ts`) helped only in towns the router may have seen: 89.1% against 88.7%. In towns no training saw it was 90.8% against 90.9%. The older test of names and postcodes doesn't favour it either, 97.26% against 97.33%.
+
 ## Building it again
 
 Everything runs through `cloud/run`, and big files go to `data/packs/router`.
