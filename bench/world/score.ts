@@ -10,7 +10,7 @@ import { promisify } from "node:util"
 import { distanceKm } from "../places.ts"
 import { wilson } from "../stats.ts"
 
-type Row = { query: string; kind: string; country: string; lat: number; lng: number; km: number; source: string; doubt: string | null }
+type Row = { query: string; kind: string; country: string; lat: number; lng: number; km: number; source: string; doubt: string | null; check?: boolean }
 const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith("--")), [target, file] = args.filter((a) => !a.startsWith("--"))
 const given = flags.includes("--given"), save = flags.find((f) => f.startsWith("--save="))?.slice(7)
 if (!file || !existsSync(file)) throw Error("usage: node bench/world/score.ts <package folder or module.ts> <searches.jsonl> [--given] [--misses] [--save=<file>]")
@@ -58,7 +58,7 @@ const clear = all.filter((i) => !rows[i].doubt)
 console.log(line("all searches", all))
 console.log(line("with a clear right answer", clear))
 console.log(`  the same, by users          ${(100 * weighted(Object.entries(Object.groupBy(clear, (i) => rows[i].country)) as [string, number[]][])).toFixed(1)}%`)
-for (const [name, of] of [["kind", (r: Row) => r.kind], ["script", (r: Row) => script(r.query)], ["source", (r: Row) => r.source], ["right answer", (r: Row) => r.doubt ?? "clear"]] as [string, (r: Row) => string][])
+for (const [name, of] of [["kind", (r: Row) => r.kind], ["script", (r: Row) => script(r.query)], ["source", (r: Row) => r.source], ["right answer", (r: Row) => r.doubt ?? "clear"], ...(rows[0].check === undefined ? [] : [["use", (r: Row) => (r.check ? "towns no training saw" : "towns the router may have seen")]])] as [string, (r: Row) => string][])
   console.log(` by ${name}\n${by(of).sort((a, b) => b[1].length - a[1].length).map(([k, at]) => line(k, at)).join("\n")}`)
 console.log(` by country, most internet users first\n${countries.slice(0, 40).map(([c, at]) => line(c, at)).join("\n")}`)
 if (flags.includes("--misses")) for (const i of all) if (!right[i]) {

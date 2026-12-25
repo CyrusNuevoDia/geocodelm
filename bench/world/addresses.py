@@ -22,6 +22,7 @@ clean = lambda s: " ".join((s or "").split()).strip(" ,.")
 HIDDEN = re.compile(r"investigat|research site|clinical site|study site|local institution|\bsite\b|\d{3,}|\bfor additional\b|call center", re.I)
 
 gazetteer = Gazetteer()
+pool = []  # What the router may learn from: country, town, and [name or street, city, state, postcode, country].
 cities, unknown = collections.defaultdict(list), collections.Counter()
 for name in ("sites", "sites-more"):
     for line in open(f"data/world/{name}.jsonl"):
@@ -43,6 +44,7 @@ for name in ("sites", "sites-more"):
             ways.append(("full address line", [p for p in (facility, f"{postcode} {city}", country) if p]))
         kind, parts = ways[int(key(line)[:8], 16) % len(ways)]
         g = r["geoPoint"]
+        pool.append((code, f"{g['lat']},{g['lon']}", [facility, city, state, postcode, country]))
         cities[code, f"{g['lat']},{g['lon']}"].append({"query": ", ".join(parts), "kind": kind, "country": code, "lat": g["lat"], "lng": g["lon"], "km": 25, "source": "hospital", "doubt": gazetteer.doubt(code, g["lat"], g["lon"], city, state)})
 
 # Companies: the register has no coordinates, so the town must have a name that's clear within its country.
@@ -61,6 +63,7 @@ for line in open("data/world/companies.jsonl"):
     postcode = clean(r["postalCode"])
     town = f"{postcode} {city}" if postcode else city
     kind, parts = [("street, town", [lines[0], city]), ("street, postcode, town", [lines[0], town]), ("whole address", [*lines, town, names.get(code, code)])][int(key(line)[:8], 16) % 3]
+    pool.append((code, f"{where[0]},{where[1]}", [lines[0], city, "", postcode, names.get(code, code)]))
     text = ", ".join(parts)
     if len(text) <= 200:
         companies[code, f"{where[0]},{where[1]}"].append({"query": text, "kind": kind, "country": code, "lat": where[0], "lng": where[1], "km": 25, "source": "company", "doubt": gazetteer.also(code, *where, " ".join(lines))})
@@ -92,10 +95,15 @@ def split(places, least):
         yield half, [r for c in sorted(ordered) for r in ordered[c][: max(take.get(c, 0), least)]]
 
 
+# The router may learn from the rest of the tuning half, but never from the held half or from these towns, a third of the tuning half.
+is_check = lambda r: int(key(f"check {r['country']} {r['lat']} {r['lng']}")[:4], 16) % 3 == 0
 both = collections.defaultdict(list)
 for places, least in ((cities, 8), (companies, 8)):
     for half, rows in split(places, least):
         both[half] += rows
+for r in both["tuning"]:
+    r["check"] = is_check(r)
+unseen = both["held"] + [r for r in both["tuning"] if r["check"]]
 for half, rows in both.items():
     with open(f"data/world/addresses-{half}.jsonl", "w") as f:
         f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
@@ -103,3 +111,11 @@ for half, rows in both.items():
     print(half, len(rows), "searches,", len(count), "countries;", dict(collections.Counter(r["source"] for r in rows)), dict(collections.Counter(r["doubt"] for r in rows)), "not Latin", sum(any(ord(ch) > 0x370 for ch in r["query"]) for r in rows))
     print("  fewer than 5:", sorted(c for c in {*iso.values()} if count[c] < 5 and c not in GONE))
 print("names without a code:", dict(unknown))
+# A tenth of a degree covers a town's other points.
+near = {(r["country"], round(r["lat"], 1) + y / 10, round(r["lng"], 1) + x / 10) for r in unseen for y in (-1, 0, 1) for x in (-1, 0, 1)}
+near = {(c, round(y, 1), round(x, 1)) for c, y, x in near}
+asked = {(r["country"], part.strip().lower()) for r in unseen for part in r["query"].split(",")}
+free = [(c, parts) for c, point, parts in pool if (c, *(round(float(v), 1) for v in point.split(","))) not in near and (c, parts[1].lower()) not in asked]
+with open("data/world/pool.jsonl", "w") as f:
+    f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in free)
+print("for training:", len(free), "of", len(pool), "lines,", len({c for c, _ in free}), "countries")

@@ -1,11 +1,12 @@
-"""Fetches what the world test is made from into data/world: python3 bench/world/fetch.py <bing|sites|more|users>
+"""Fetches what the world test is made from into data/world: python3 bench/world/fetch.py <bing|sites|more|landmarks|users>
 
 more:   the countries that `sites` had too few lines for.
 bing:  MS MARCO Web Search queries_train.tsv, 678 MB. Non-commercial research only: for scoring, never for training, and never in git.
 sites: location lines of ClinicalTrials.gov, by country. 415 MB, because the limit is only checked between groups.
+landmarks: GeoQueryCA, 1.3 MB, CC BY 4.0. For tuning only.
 users: internet users per country, from the World Bank.
 """
-import concurrent.futures, json, os, sys, time, urllib.parse, urllib.request
+import concurrent.futures, csv, io, json, os, sys, time, urllib.parse, urllib.request
 
 OUT = "data/world"
 MOST_BYTES = 300_000_000
@@ -121,6 +122,16 @@ def more():
     print("more fetched", total, "bytes,", len(rows), "lines; nothing for", none)
 
 
+def landmarks():
+    raw = get("https://raw.githubusercontent.com/Geotagging-Research/GeoQueryCA/main/GEOQUERYCA_DATASET_v1.1.csv")
+    seen = {}
+    for r in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+        seen.setdefault((r["Landmark"], r["Country"]), {"name": r["Landmark"], "city": r["City"], "country": r["Country"], "kind": r["Category"], "lat": float(r["Latitude"]), "lng": float(r["Longitude"])})
+    with open(f"{OUT}/landmarks.jsonl", "w") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in seen.values())
+    print(len(raw), "bytes,", len(seen), "landmarks")
+
+
 def users():
     def values(what):
         rows = json.loads(get(f"https://api.worldbank.org/v2/country/all/indicator/{what}?format=json&mrnev=1&per_page=400"))[1]
@@ -134,4 +145,4 @@ def users():
     print(len(out), "countries,", sum(r["users"] for r in out) / 1e9, "billion users;", [(r["country"], round(r["users"] / 1e6)) for r in out[:12]])
 
 
-{"bing": bing, "sites": sites, "more": more, "users": users}[sys.argv[1]]()
+{"bing": bing, "sites": sites, "more": more, "landmarks": landmarks, "users": users}[sys.argv[1]]()
