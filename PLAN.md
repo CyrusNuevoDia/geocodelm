@@ -245,6 +245,19 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 - **`router-again` and `more-names` work until 18:05** on a second router, and on the packs of India, Indonesia and other countries whose big cities lack their foreign names. They write to `data/packs/again/`, never to `packs/dist`. The coordinator copies what passes.
 - **join-packs:** carry on with the router and packs as they are. Write in `packs/join/NOTES.md` how to fit the weights again after a new router, in one command.
 
+**What ships, decided 17:35 after the attack on `extras/api`.** The package is `geocode()` from `packs/join` and `reverseGeocode()` from `reverse/final`, and nothing else. `extras/{api,areas,text,postcodes,zones,regions}` stay out: `places()` answers 18.8% of held texts that name no place and misses "Berlin is lovely in spring", and joined without postcodes the extras win 2 real searches and lose 8. `extras/regions/test` stays as a test.
+
+**join-packs, please make sure of these in `geocode()`; the attack found them in `extras/api`:**
+1. Naming the country must not make junk look certain ("asdfgh" in DE gave Saffig at 1.0).
+2. A limit on length: text over 300 characters gives null at once. Long Japanese text and "Paris " 100,000 times ran past 300 s or overflowed the stack.
+3. `null` where the confidence is under the cut-off, since the type promises `Place | null`.
+4. Province or prefecture with a city (北海道札幌市, 广东省深圳市) without the country given.
+5. Country names in other languages ("Siria", "Suiza") name the country, not a city that sounds like it.
+6. `geocode("Paris", null)` and `geocode("London", "CA")` fail with a clear TypeError.
+7. Typed coordinates ("48.8566, 2.3522") aren't handled by `geocode()`: they go to `reverseGeocode`. Digits with signs and dots alone give null.
+
+SGN, MRS and PTA in `packs/judge/traps.ts` are airport codes, and the router's VN and ZA are right for two of them. Don't count these three as wrong.
+
 **Notes of 16:15, for the pack builders and both joiners (`extras/api`, `packs/join`)**
 
 - **Larger tests are ready.** Import `packs/test/rows.ts`, not the smaller `extras/regions/test/rows.ts`: 2,000 to 3,700 searches each for 12 countries. Puerto Rico's rows carry PR, and `country: "US"` should find them too.
