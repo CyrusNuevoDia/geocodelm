@@ -17,7 +17,6 @@ Call Maria at 2125550187
 1731024000
 Audi 80331
 Password 90210
-Room 2000 Sydney Hotel
 Client 75008
 P51 1944
 T34 1942
