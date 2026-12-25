@@ -127,6 +127,8 @@ These modules wrap a finished package and never change its files, so `forward/bo
 
 **Final weights at 16:16:** `data/weights/{5mb,5mb-alike,10mb,2mb}`, with `1mb` to follow. `train` reports 94.5 on dev at 4,973 KB for 5mb, and 90.2 at 2,124 KB for 2mb with every place and no memory (`forward/table/2mb` gets 82.0). The coordinator is checking both.
 
+**5mb checked at 16:22:** 94.5 at 4,972 KB is right (`data/check/F1.average`), 378 of 441 real searches, but 50.4% of non-places answered. `forward/both` reports the same nets with a judge that cuts that to 1 to 3% on the first set of blanks and 20 to 24% on the added set. Its misses on the first set were read, so the added set is the number to quote. The coordinator is checking all four sizes.
+
 **2mb checked at 16:20:** 90.1 on dev at 2,124 KB is right (`data/check/Z7a.average`), and real searches are 376 of 441, level with the 10 MB package. But it answers 48.7% of non-places.
 
 - **both, 16:20:** build with `5mb` and with `5mb-alike`, and keep the better one. By `train`'s measurement, `5mb`'s reader never met places spelled like the query as wrong candidates: with 8 of those added it falls from 91.9 to 84.4, `5mb-alike` only from 91.6 to 91.4. Your list puts exactly such places in front of the reader.
