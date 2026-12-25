@@ -82,7 +82,7 @@ footer p{max-width:none}
   <div class="top">
     <div>
       <h1>A geocoder that fits in a web page</h1>
-      <p>geocodelm turns addresses and place names into coordinates, and coordinates into place names. Each country is one file of at most 1 MB, and your browser downloads only the ones it needs. There’s no geocoding service, API key or fee per lookup.</p>
+      <p>geocodelm turns addresses and place names into coordinates, and coordinates into place names. Each country is one file of about 1 MB or less, and your browser downloads only the ones it needs. There’s no geocoding service, API key or fee per lookup.</p>
     </div>
     <div>
       <form id="ask"><input id="text" aria-label="Place to find" value="San Fransisco CA" autocomplete="off" spellcheck="false"><button>Find</button></form>
@@ -148,8 +148,8 @@ footer p{max-width:none}
 geocode(
   text: <b>string</b>,
   options?: {
-    country?: <b>string</b>     <u>// if you know it</u>
-    near?: { lat, lng }  <u>// prefer places here</u>
+    country?: <b>string</b>     <u>// if known</u>
+    near?: { lat, lng }  <u>// nearby</u>
   }
 ): Promise&lt;Place | <b>null</b>&gt;
 
@@ -158,8 +158,8 @@ reverseGeocode(
   lng: <b>number</b>
 ): Promise&lt;Nearby | <b>null</b>&gt;
 
-<i>type</i> Nearby = {
-  name, region, country, lat, lng <u>// as above</u>
+<i>type</i> Nearby = {        <u>// like Place</u>
+  name, region, country, lat, lng
   match: <span>"inside"</span> | <span>"near"</span> | <span>"region"</span>
 }</code></pre>
 <pre><code><i>import</i> { geocode, reverseGeocode }
@@ -211,7 +211,7 @@ const bars = (rows, max, row) => rows.map(row).join('')
 const FACTS = [
   ['98.0%', 'of unseen street addresses land within 25 km of the right spot when you name the country, averaged over 37 countries'],
   ['96.2%', 'when you don’t, and the router has to work the country out'],
-  ['99.7%', 'is the score for coordinates to place: the right country, region and town, weighted by where people live'],
+  ['99.4%', 'is the score for coordinates to place, on points used while tuning: the right country, region and town, weighted by where people live'],
 ]
 const REGIONS = [
   ['Germany', 99.7, 77.0], ['Brazil', 99.2, 81.5], ['Japan', 98.4, 51.5], ['France', 98.0, 43.4], ['UK', 97.0, 49.6],
