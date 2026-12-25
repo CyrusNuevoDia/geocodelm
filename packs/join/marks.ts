@@ -20,26 +20,50 @@ const table = (lists: Record<string, string>) => {
   return out
 }
 const LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "tr", "ar", "zh", "ja", "ko"]
+/** Read only for a search in that script, because every language takes a millisecond or two. */
+const MORE_LANGUAGES: [RegExp, string][] = [
+  [/\p{Script=Latin}/u, "sv da nb fi cs hu ro id vi hr sk lt sl et lv sq ms fil ca sw uz az is eu gl af"],
+  [/\p{Script=Cyrillic}/u, "uk bg sr mk kk mn be ky"],
+  [/\p{Script=Arabic}/u, "fa ur"],
+  [/\p{Script=Han}/u, "zh-Hant"],
+  [/\p{Script=Devanagari}/u, "hi mr ne"],
+  [/\p{Script=Bengali}/u, "bn"],
+  ...["Greek el", "Hebrew he", "Thai th", "Tamil ta", "Telugu te", "Gujarati gu", "Kannada kn", "Malayalam ml", "Gurmukhi pa", "Sinhala si", "Khmer km", "Lao lo", "Myanmar my", "Georgian ka", "Armenian hy", "Ethiopic am"].map((l): [RegExp, string] => [new RegExp(`\\p{Script=${l.split(" ")[0]}}`, "u"), l.split(" ")[1]]),
+]
 const NOT_COUNTRIES = ["EU", "UN", "EZ", "QO", "XA", "XB", "ZZ", "UK", "AN", "CS"]
-type Names = { countries: Map<string, string>; english: Map<string, string>; regions: Map<string, string[]>; short: Map<string, string[]> }
+type Names = { countries: Map<string, string>; /** With their accents, small letters. */ exact: Map<string, string>; english: Map<string, string>; regions: Map<string, string[]>; short: Map<string, string[]>; read: Set<string> }
 let names: Names | undefined
 /** Every runtime brings the names of countries in many languages, so they cost no download. */
-function namesOf(): Names {
-  if (names) return names
-  const [countries, english] = [new Map<string, string>(), new Map<string, string>()]
-  for (const language of LANGUAGES) {
-    const said = new Intl.DisplayNames(language, { type: "region", fallback: "none" })
+function namesOf(text: string): Names {
+  if (!names) {
+    const said = new Intl.DisplayNames("en", { type: "region", fallback: "none" }), english = new Map<string, string>()
     for (let i = 0; i < 676; i++) {
-      const code = String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26))
-      const name = NOT_COUNTRIES.includes(code) ? undefined : said.of(code)
-      if (!name) continue
-      if (language === "en") english.set(code, name)
-      if (!countries.has(plain(name))) countries.set(plain(name), code)
+      const code = String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)), name = NOT_COUNTRIES.includes(code) ? undefined : said.of(code)
+      if (name) english.set(code, name)
     }
+    // The packs don't know these by the names that runtimes use.
+    for (const [code, name] of [["MM", "Myanmar"], ["CG", "Republic of the Congo"], ["CD", "Democratic Republic of the Congo"]]) english.set(code, name)
+    names = { countries: new Map(), exact: new Map(), english, regions: table(REGIONS), short: table(SHORT), read: new Set() }
+    for (const language of LANGUAGES) read(names, language)
+    for (const [name, code] of [...PARTS, ["アメリカ", "US"], ["eeuu", "US"], ["рф", "RU"]]) names.countries.set(plain(name), code)
   }
-  for (const [name, code] of [["usa", "US"], ["uk", "GB"], ["england", "GB"], ["scotland", "GB"], ["wales", "GB"]]) countries.set(name, code)
-  return (names = { countries, english, regions: table(REGIONS), short: table(SHORT) })
+  for (const [script, languages] of MORE_LANGUAGES) if (script.test(text)) for (const language of languages.split(" ")) read(names, language)
+  return names
 }
+/** The first language with a name keeps it. */
+function read({ countries, exact, english, read }: Names, language: string) {
+  if (read.has(language)) return
+  read.add(language)
+  const said = new Intl.DisplayNames(language, { type: "region", fallback: "none" })
+  for (const code of english.keys()) {
+    const name = plain(said.of(code) ?? "")
+    if (name && !countries.has(name)) countries.set(name, code)
+    const written = said.of(code)!.toLowerCase()
+    if (written !== name && !exact.has(written)) exact.set(written, code)
+  }
+}
+/** Names that the packs know as they are. England isn't the United Kingdom. */
+const PARTS = [["usa", "US"], ["uk", "GB"], ["england", "GB"], ["scotland", "GB"], ["wales", "GB"]]
 
 export type Marked = {
   /** How likely each country is at least. */
@@ -48,22 +72,24 @@ export type Marked = {
   text: string
   /** The country, when the whole search is one of its states and it has no large city of that name. */
   stateOf?: string
+  /** Whether the whole search is a country. */
+  isCountry?: boolean
 }
 const LIKELY = 0.9, POSSIBLE = 0.3
 
 /** What a search says about its country. `cities` gives the countries of the largest cities with a name, see build/cities.ts. */
 export function marked(text: string, cities: Map<string, string[]>): Marked {
-  const { countries, english, regions, short } = namesOf()
+  const { countries, exact, english, regions, short } = namesOf(text)
   const chances = new Map<string, number>()
   const add = (country: string, chance: number) => chances.set(country, Math.max(chance, chances.get(country) ?? 0))
   const done = (said = text): Marked => ({ named: [...chances].map(([country, probability]) => ({ country, probability })), text: said })
 
   const whole = plain(text)
-  const nation = countries.get(whole), homes = cities.get(whole)
-  // Salvador and Franca are large cities, and El Salvador and France in other languages. The city's own name wins over a foreign one.
-  if (nation && (!homes || plain(english.get(nation)!) === whole)) {
+  const written = exact.get(text.trim().toLowerCase()), nation = written ?? countries.get(whole), homes = cities.get(whole)
+  // Salvador and Franca are large cities, and El Salvador and France in other languages. The city's own name wins over a foreign one, but "França" is France.
+  if (nation && (!homes || written || plain(english.get(nation)!) === whole)) {
     add(nation, LIKELY)
-    return done(["GB", "US"].includes(nation) ? text : english.get(nation))
+    return { ...done(PARTS.some(([name]) => name === whole) ? text : english.get(nation)), isCountry: true }
   }
   const [stateOf] = regions.get(whole) ?? []
   if (stateOf && !homes?.includes(stateOf)) return { ...done(), stateOf }

@@ -100,8 +100,10 @@ function searchWhole(text: string, { country, near }: Options, get: Get): Answer
 
   if (wants(["router"]).length) return ["router"]
   const router = get("router") as Opened | null
+  const { named, text: said, stateOf, isCountry } = marked(text, router?.cities ?? new Map())
+  // The router reads few of the languages that country names are known in, and would call "Njemačka" no place.
+  if (isCountry) text = said
   const { routes, passes } = router?.route(text, near) ?? { routes: [], passes: 0 }
-  const { named, text: said, stateOf } = marked(text, router?.cities ?? new Map())
   const open = stateOf ? [{ country: stateOf, probability: 1 }] : countriesFor(routes, null, undefined, undefined, named)
   const missing = wants(open.map((r) => r.country))
   if (missing.length) return missing
