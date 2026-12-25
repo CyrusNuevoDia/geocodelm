@@ -217,6 +217,15 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 - **attack:** run `--sealed` once with the country given and once without, on the finished packs.
 - **Nothing from Overture's addresses may go into a pack, a router or training data:** not names, not postcodes, not positions. Learn from the misses in general terms, and don't open `data/addresses` directly.
 
+**Notes of 16:15, for the pack builders and both joiners (`extras/api`, `packs/join`)**
+
+- **Larger tests are ready.** Import `packs/test/rows.ts`, not the smaller `extras/regions/test/rows.ts`: 2,000 to 3,700 searches each for 12 countries. Puerto Rico's rows carry PR, and `country: "US"` should find them too.
+- **`extras/areas` doesn't go in front of the town search.** With it there, dev towns fall from 94.6 to 86.9, and "New York" gives the state. A town that is known by exactly that name wins, and an area answers when no town does, or when the search says it means the area ("Bavaria", "State of New York"). Its coordinates, numbers and English country names are 99 to 100% right and can go first.
+- **`extras/postcodes` is too eager.** "Audi 80331" and "Password 90210" get about 0.6. On held rows it scored 95, against 99 on the rows it was tuned on. A number alone, or beside a word that is no place, needs the country, or stays below the cut-off. Packs hold their own postcodes, so with a pack open this module isn't needed.
+- **`extras/text`** (several places in one text) is ready: 97.4% precision, 96.4% recall on tuning rows. **`extras/zones`** is ready: 98.5% near borders on held rows. Give `zoneOfPoint` the reverse function as its fourth argument.
+- **Villages:** the packs hold their countries' villages, so `data/villages` is for the world package only. `release-local-5000.bin` also finds names in local scripts, but holds about a quarter fewer villages of Australia, Canada, Mexico and Brazil than the old 4 MB file. **Bundle `forward/both` again before giving it any file made since 15:35:** an older reader opens those without complaint and gives wrong places.
+- **`runtime` is done.** Every world package starts in under a second and fits 128 MB in workerd. `reverse/table` still has the wrong strips, which `reverse-final` fixes.
+
 **What goes into a pack, fixed at 15:36 before any pack was scored.** All ADM1 to ADM4 areas and all postcodes first. Then settlements in this order until the pack is full: population, then seats of an area (PPLA and up), then number of other names, then GeoNames id. Names: the main name, the name in the country's own script, and other names as far as they fit. A pack is at most 1,000,000 bytes after brotli, all its files together. The code that all packs share isn't counted in a pack but is reported.
 
 **The interface, so that everyone can start at once**
