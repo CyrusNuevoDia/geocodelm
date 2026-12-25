@@ -247,6 +247,8 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 
 **Two repairs under way since 17:38, due 18:20.** `reverse-names` gives cities their own names back in `reverse/final` (Cairns says Parramatta Park, Huddersfield says Kirklees, Zhengzhou a subdistrict). `region-names` makes packs name regions as `reverse/final` and the world package do (Toscana or Tuscany), without changing any other answer; it works on finished packs, those of `more-names` included.
 
+**The first joined `geocode()`, scored by the coordinator at 17:39, no country given** (`packs/join/dist` as it lay on the volume, `cloud/try/check-join.sh packs/join addresses`): **96.7% by address and 93.1% by town** on the address judge's tuning half, mean over 37 countries. The 10 MB world package gets 76.4 and 50.7 there, the packs with the country given 99.2 and 97.6. What the router costs is mostly neighbours: Serbia 68.3, New Zealand 87.7, Uruguay 91.7, Luxembourg and Switzerland 92.0, Slovakia 94.3. The form that suffers most is "town and region", 92.1.
+
 **What ships, decided 17:35 after the attack on `extras/api`.** The package is `geocode()` from `packs/join` and `reverseGeocode()` from `reverse/final`, and nothing else. `extras/{api,areas,text,postcodes,zones,regions}` stay out: `places()` answers 18.8% of held texts that name no place and misses "Berlin is lovely in spring", and joined without postcodes the extras win 2 real searches and lose 8. `extras/regions/test` stays as a test.
 
 **join-packs, please make sure of these in `geocode()`; the attack found them in `extras/api`:**
