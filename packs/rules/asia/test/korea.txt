@@ -1,0 +1,104 @@
+# 102 searches for South Korea, written from memory on 2026-12-24 by the engineer who built the pack, before scoring any of them.
+# kind | search | lat | lng. Right within 25 km. Lines whose number is even are for tuning, odd ones are held back (see score.ts).
+province, city and district | 서울특별시 강남구 | 37.517 | 127.047
+province, city and district | 경기도 수원시 팔달구 | 37.283 | 127.020
+province, city and district | 부산광역시 해운대구 | 35.163 | 129.164
+province, city and district | 강원특별자치도 춘천시 | 37.881 | 127.730
+province, city and district | 전라남도 순천시 | 34.951 | 127.487
+province, city and district | 경상북도 경주시 | 35.856 | 129.225
+province, city and district | 충청남도 천안시 동남구 | 36.807 | 127.151
+province, city and district | 전북특별자치도 전주시 완산구 | 35.812 | 127.120
+province, city and district | 경상남도 창원시 마산합포구 | 35.197 | 128.568
+province, city and district | 대전광역시 유성구 | 36.362 | 127.356
+province, city and district | 인천광역시 강화군 | 37.747 | 126.488
+province, city and district | 제주특별자치도 서귀포시 | 33.254 | 126.560
+province, city and district | 충청북도 단양군 | 36.985 | 128.365
+province, city and district | 울산광역시 울주군 | 35.522 | 129.242
+short forms | 서울 강남 | 37.517 | 127.047
+short forms | 경기 수원 | 37.263 | 127.029
+short forms | 전남 여수 | 34.760 | 127.662
+short forms | 경북 안동 | 36.568 | 128.730
+short forms | 충북 청주시 | 36.642 | 127.489
+short forms | 경남 진주시 | 35.180 | 128.108
+short forms | 전북 군산 | 35.968 | 126.737
+short forms | 충남 공주 | 36.447 | 127.119
+short forms | 강원 속초 | 38.207 | 128.592
+short forms | 부산 | 35.180 | 129.075
+short forms | 대구 수성구 | 35.858 | 128.631
+short forms | 제주시 | 33.500 | 126.531
+short forms | 광주광역시 | 35.160 | 126.852
+town in its county | 강원도 평창군 대관령면 | 37.677 | 128.706
+town in its county | 전라남도 완도군 완도읍 | 34.311 | 126.755
+town in its county | 경상북도 울릉군 울릉읍 | 37.484 | 130.906
+town in its county | 경기도 양평군 용문면 | 37.488 | 127.594
+town in its county | 충청남도 태안군 안면읍 | 36.520 | 126.340
+town in its county | 전라북도 부안군 변산면 | 35.640 | 126.500
+town in its county | 경상남도 하동군 화개면 | 35.190 | 127.625
+town in its county | 서울 종로구 삼청동 | 37.586 | 126.982
+town in its county | 서울 마포구 서교동 | 37.555 | 126.921
+town in its county | 인천 중구 운서동 | 37.493 | 126.490
+street address in Hangul | 서울특별시 강남구 테헤란로 152 | 37.500 | 127.036
+street address in Hangul | 서울특별시 중구 세종대로 110 | 37.566 | 126.978
+street address in Hangul | 부산광역시 연제구 중앙대로 1001 | 35.180 | 129.075
+street address in Hangul | 경기도 성남시 분당구 판교역로 235 | 37.402 | 127.108
+street address in Hangul | 대구광역시 중구 공평로 88 | 35.871 | 128.601
+street address in Hangul | 광주광역시 서구 내방로 111 | 35.160 | 126.852
+street address in Hangul | 강원도 강릉시 강릉대로 33 | 37.752 | 128.876
+street address in Hangul | 전라남도 목포시 양을로 203 | 34.812 | 126.392
+street address in Hangul | 경상북도 포항시 남구 시청로 1 | 36.019 | 129.343
+street address in Hangul | (06236) 서울 강남구 테헤란로 152, 101동 1502호 | 37.500 | 127.036
+street address in Hangul | 세종특별자치시 한누리대로 2130 | 36.480 | 127.289
+street address in Hangul | 제주특별자치도 제주시 문연로 6 | 33.489 | 126.498
+street address in Hangul | 충청북도 충주시 으뜸로 21 | 36.991 | 127.926
+romanised chain | Gangnam-gu, Seoul | 37.517 | 127.047
+romanised chain | Suwon-si, Gyeonggi-do | 37.263 | 127.029
+romanised chain | Jongno-gu, Seoul, South Korea | 37.573 | 126.979
+romanised chain | Haeundae-gu, Busan | 35.163 | 129.164
+romanised chain | Gyeongju-si, Gyeongsangbuk-do, Republic of Korea | 35.856 | 129.225
+romanised chain | Jeonju, Jeollabuk-do | 35.824 | 127.148
+romanised chain | Seogwipo-si, Jeju-do | 33.254 | 126.560
+romanised chain | Pyeongchang-gun, Gangwon-do | 37.370 | 128.390
+romanised chain | Mokpo, Jeollanam-do, Korea | 34.812 | 126.392
+romanised chain | Cheonan-si, Chungcheongnam-do | 36.815 | 127.114
+romanised chain | Bundang-gu, Seongnam-si, Gyeonggi-do | 37.383 | 127.119
+romanised chain | Icheon, Gyeonggi | 37.272 | 127.435
+romanised chain | Yeongdeungpo-gu Seoul | 37.526 | 126.896
+romanised chain | Andong, Gyeongbuk | 36.568 | 128.730
+old spellings | Pusan | 35.180 | 129.075
+old spellings | Taegu, Korea | 35.871 | 128.601
+old spellings | Kwangju | 35.160 | 126.852
+old spellings | Taejon | 36.350 | 127.385
+old spellings | Inchon, South Korea | 37.456 | 126.705
+old spellings | Kyongju | 35.856 | 129.225
+old spellings | Cheju | 33.500 | 126.531
+old spellings | Chonju, Cholla-bukto | 35.824 | 127.148
+old spellings | Ch'unch'ŏn | 37.881 | 127.730
+old spellings | Kangnung | 37.752 | 128.876
+English street address | 152 Teheran-ro, Gangnam-gu, Seoul 06236 | 37.500 | 127.036
+English street address | 110 Sejong-daero, Jung-gu, Seoul 04524, Republic of Korea | 37.566 | 126.978
+English street address | 235 Pangyoyeok-ro, Bundang-gu, Seongnam-si, Gyeonggi-do 13494 | 37.402 | 127.108
+English street address | 1001 Jungang-daero, Yeonje-gu, Busan | 35.180 | 129.075
+English street address | 55 Centum jungang-ro, Haeundae-gu, Busan, South Korea | 35.172 | 129.130
+English street address | 99 Yuseong-daero, Yuseong-gu, Daejeon | 36.362 | 127.356
+English street address | 33 Gangneung-daero, Gangneung-si, Gangwon-do | 37.752 | 128.876
+English street address | 6 Munyeon-ro, Jeju-si, Jeju-do 63122 | 33.489 | 126.498
+profile locations | Seoul, Korea | 37.566 | 126.978
+profile locations | 서울 | 37.566 | 126.978
+profile locations | 대한민국 서울 | 37.566 | 126.978
+profile locations | Seoul, Republic of Korea | 37.566 | 126.978
+profile locations | Incheon, KR | 37.456 | 126.705
+profile locations | 부산, 대한민국 | 35.180 | 129.075
+profile locations | Ulsan South Korea | 35.539 | 129.311
+profile locations | 首尔 | 37.566 | 126.978
+profile locations | 釜山 | 35.180 | 129.075
+profile locations | ソウル | 37.566 | 126.978
+neighbourhoods | 명동 | 37.563 | 126.986
+neighbourhoods | 이태원 | 37.534 | 126.994
+neighbourhoods | 홍대 | 37.556 | 126.923
+neighbourhoods | Itaewon, Seoul | 37.534 | 126.994
+neighbourhoods | Myeongdong | 37.563 | 126.986
+neighbourhoods | Songdo, Incheon | 37.382 | 126.656
+neighbourhoods | 여의도 | 37.522 | 126.924
+neighbourhoods | 잠실동 | 37.512 | 127.083
+neighbourhoods | Pangyo | 37.395 | 127.111
+neighbourhoods | 동탄 | 37.200 | 127.072

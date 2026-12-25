@@ -1,0 +1,273 @@
+# Searches written by hand for the five largest countries of this group with fewer than ten rows in extras/regions/test: Turkey, Belarus, Bosnia, Albania and Moldova.
+# Positions from memory, to about 0.1 degree. rows.ts checks each against GeoNames: the town named in the fourth column has to lie within 25 km.
+# country | kind | search | town | lat | lng
+TR | town and its province | Alanya, Antalya | Alanya | 36.54 | 32.00
+TR | town and its province | Bodrum/Muğla | Bodrum | 37.03 | 27.43
+TR | town and its province | Kadıköy, İstanbul | Kadıköy | 40.99 | 29.03
+TR | town and its province | Fethiye Muğla Türkiye | Fethiye | 36.62 | 29.12
+TR | town and its province | Ereğli / Konya | Ereğli | 37.51 | 34.05
+TR | town and its province | Karadeniz Ereğli, Zonguldak | Ereğli | 41.28 | 31.42
+TR | town and its province | Edremit, Balıkesir | Edremit | 39.59 | 27.02
+TR | town and its province | Edremit, Van | Edremit | 38.42 | 43.26
+TR | town and its province | Ürgüp (Nevşehir) | Ürgüp | 38.63 | 34.91
+TR | town and its province | Çeşme, İzmir ili | Çeşme | 38.32 | 26.30
+TR | town and its province | Gölbaşı/Ankara | Gölbaşı | 39.79 | 32.80
+TR | without its letters | Eskisehir | Eskişehir | 39.78 | 30.52
+TR | without its letters | Sanliurfa, Turkiye | Şanlıurfa | 37.16 | 38.79
+TR | without its letters | Kahramanmaras | Kahramanmaraş | 37.58 | 36.93
+TR | without its letters | Igdir | Iğdır | 39.92 | 44.04
+TR | without its letters | cekmekoy istanbul | Çekmeköy | 41.03 | 29.18
+TR | street address | Atatürk Cad. No:12, 07400 Alanya/Antalya | Alanya | 36.54 | 32.00
+TR | street address | Cumhuriyet Mah. İstasyon Sok. No: 5/3 Çorlu / Tekirdağ | Çorlu | 41.16 | 27.80
+TR | street address | Bağdat Caddesi 210, 34728 Kadıköy İstanbul | Kadıköy | 40.98 | 29.05
+TR | street address | Fatih Mahallesi Gazi Bulvarı 44 Merkez/Aksaray | Aksaray | 38.37 | 34.03
+TR | postcode and town | 48400 Bodrum | Bodrum | 37.03 | 27.43
+TR | postcode and town | TR-06100 Ankara | Ankara | 39.92 | 32.85
+TR | other names | Constantinople | İstanbul | 41.01 | 28.98
+TR | other names | Smyrna | İzmir | 38.42 | 27.14
+TR | other names | Antep | Gaziantep | 37.06 | 37.38
+TR | other names | Afyon | Afyonkarahisar | 38.76 | 30.54
+TR | other names | Trebizond | Trabzon | 41.00 | 39.72
+TR | other names | Urfa | Şanlıurfa | 37.16 | 38.79
+TR | village and its district | Şirince, Selçuk, İzmir | Selçuk | 37.94 | 27.43
+TR | village and its district | Göreme, Nevşehir | Göreme | 38.64 | 34.83
+BY | town and its region | г. Орша, Витебская область | Орша | 54.51 | 30.42
+BY | town and its region | Лида, Гродненская обл. | Лида | 53.89 | 25.30
+BY | town and its region | Мозырь (Гомельская область) | Мозырь | 52.05 | 29.25
+BY | town and its region | Слуцк, Минская обл., Беларусь | Слуцк | 53.02 | 27.55
+BY | town and its region | Баранавічы, Брэсцкая вобласць | Баранавічы | 53.13 | 26.02
+BY | town and its region | Бобруйск, Могилёвская обл. | Бобруйск | 53.14 | 29.22
+BY | in Belarusian | Гродна | Гродна | 53.68 | 23.83
+BY | in Belarusian | Магілёў | Магілёў | 53.90 | 30.33
+BY | in Belarusian | Полацк | Полацк | 55.49 | 28.79
+BY | in Belarusian | Мінск, Беларусь | Мінск | 53.90 | 27.57
+BY | in Belarusian | Маладзечна | Маладзечна | 54.31 | 26.85
+BY | in Latin letters | Grodno, Belarus | Гродно | 53.68 | 23.83
+BY | in Latin letters | Hrodna | Гродна | 53.68 | 23.83
+BY | in Latin letters | Gomel | Гомель | 52.43 | 30.98
+BY | in Latin letters | Homyel | Гомель | 52.43 | 30.98
+BY | in Latin letters | Mogilev Belarus | Могилёв | 53.90 | 30.33
+BY | in Latin letters | Vitebsk | Витебск | 55.19 | 30.20
+BY | in Latin letters | Nesvizh | Несвиж | 53.22 | 26.67
+BY | in Latin letters | Baranovichi | Барановичи | 53.13 | 26.02
+BY | in Latin letters | Zhodino | Жодино | 54.10 | 28.33
+BY | in Latin letters | Brest-Litovsk | Брест | 52.10 | 23.69
+BY | in Latin letters | Pińsk | Пинск | 52.12 | 26.10
+BY | street address | 230023, г. Гродно, ул. Ожешко, 22 | Гродно | 53.68 | 23.83
+BY | street address | ул. Советская, д. 5, г. Речица, Гомельская обл. | Речица | 52.36 | 30.39
+BY | street address | 225320, Брестская область, г. Барановичи, ул. Ленина 14 | Барановичи | 53.13 | 26.02
+BY | street address | пр-т Независимости, 65, Минск, 220013 | Минск | 53.92 | 27.59
+BY | village and its district | аг. Мир, Кореличский район, Гродненская обл. | Мир | 53.45 | 26.47
+BY | village and its district | д. Вязынка, Молодечненский р-н | Молодечно | 54.15 | 27.05
+BY | village and its district | г.п. Россь, Волковысский район | Россь | 53.28 | 24.40
+BY | village and its district | Ружаны, Пружанский р-н, Брестская обл. | Ружаны | 52.86 | 24.89
+BA | town and its canton or entity | Zenica, FBiH | Zenica | 44.20 | 17.91
+BA | town and its canton or entity | Bijeljina, Republika Srpska | Bijeljina | 44.76 | 19.21
+BA | town and its canton or entity | Trebinje, RS | Trebinje | 42.71 | 18.34
+BA | town and its canton or entity | Livno (Hercegbosanska županija) | Livno | 43.83 | 17.01
+BA | town and its canton or entity | Konjic, Hercegovačko-neretvanski kanton | Konjic | 43.65 | 17.96
+BA | town and its canton or entity | Doboj Jug, Zeničko-dobojski kanton | Doboj | 44.65 | 18.08
+BA | in Cyrillic | Бања Лука | Banja Luka | 44.78 | 17.19
+BA | in Cyrillic | Источно Сарајево | Sarajevo | 43.82 | 18.40
+BA | in Cyrillic | Приједор, Република Српска | Prijedor | 44.98 | 16.71
+BA | in Cyrillic | Мостар | Mostar | 43.34 | 17.81
+BA | in Cyrillic | Бијељина | Bijeljina | 44.76 | 19.21
+BA | short or without its letters | B. Luka | Banja Luka | 44.78 | 17.19
+BA | short or without its letters | Bos. Gradiška | Gradiška | 45.14 | 17.25
+BA | short or without its letters | Siroki Brijeg | Široki Brijeg | 43.38 | 17.59
+BA | short or without its letters | Visegrad BiH | Višegrad | 43.78 | 19.29
+BA | short or without its letters | Gorazde | Goražde | 43.67 | 18.98
+BA | short or without its letters | Capljina | Čapljina | 43.12 | 17.71
+BA | street address | Ferhadija 12, 71000 Sarajevo | Sarajevo | 43.86 | 18.42
+BA | street address | Ulica Kralja Tomislava 3, 88320 Ljubuški | Ljubuški | 43.20 | 17.55
+BA | street address | Trg slobode 1, 75000 Tuzla, BiH | Tuzla | 44.54 | 18.67
+BA | street address | Kralja Petra I Karađorđevića 97, 78000 Banja Luka | Banja Luka | 44.78 | 17.19
+BA | postcode and town | 77000 Bihać | Bihać | 44.81 | 15.87
+BA | postcode and town | BA-72270 Travnik | Travnik | 44.23 | 17.66
+BA | postcode and town | 88400 Konjic | Konjic | 43.65 | 17.96
+BA | village and its municipality | Međugorje, Čitluk | Čitluk | 43.19 | 17.68
+BA | village and its municipality | Blagaj, općina Mostar | Mostar | 43.26 | 17.89
+BA | village and its municipality | Vlašić, Travnik | Travnik | 44.28 | 17.60
+BA | other names | Medjugorje | Međugorje | 43.19 | 17.68
+BA | other names | Sarajewo | Sarajevo | 43.86 | 18.42
+BA | other names | Travnik Bosnia | Travnik | 44.23 | 17.66
+AL | town and its county | Sarandë, Vlorë | Sarandë | 39.87 | 20.00
+AL | town and its county | Pogradec, Qarku Korçë | Pogradec | 40.90 | 20.65
+AL | town and its county | Krujë, Qarku i Durrësit | Krujë | 41.51 | 19.79
+AL | town and its county | Peshkopi (Dibër) | Peshkopi | 41.68 | 20.43
+AL | town and its county | Përmet, Gjirokastër, Shqipëri | Përmet | 40.23 | 20.35
+AL | town and its county | Bajram Curri, Kukës | Bajram Curri | 42.36 | 20.08
+AL | town and its county | Lushnjë, Fier | Lushnjë | 40.94 | 19.70
+AL | without its letters | Vlore | Vlorë | 40.47 | 19.49
+AL | without its letters | Shkoder Albania | Shkodër | 42.07 | 19.51
+AL | without its letters | Korce | Korçë | 40.62 | 20.78
+AL | without its letters | Durres | Durrës | 41.32 | 19.45
+AL | without its letters | Lac, Kurbin | Laç | 41.64 | 19.71
+AL | without its letters | Fushe-Kruje | Fushë-Krujë | 41.48 | 19.72
+AL | with its article | Tirana | Tiranë | 41.33 | 19.82
+AL | with its article | Shkodra | Shkodër | 42.07 | 19.51
+AL | with its article | Vlora | Vlorë | 40.47 | 19.49
+AL | with its article | Saranda | Sarandë | 39.87 | 20.00
+AL | with its article | Gjirokastra | Gjirokastër | 40.08 | 20.14
+AL | with its article | Berati | Berat | 40.71 | 19.95
+AL | with its article | Elbasani | Elbasan | 41.11 | 20.08
+AL | other names | Valona | Vlorë | 40.47 | 19.49
+AL | other names | Durazzo | Durrës | 41.32 | 19.45
+AL | other names | Scutari | Shkodër | 42.07 | 19.51
+AL | other names | Santi Quaranta | Sarandë | 39.87 | 20.00
+AL | street address | Rruga e Durrësit 45, Tiranë 1001 | Tiranë | 41.33 | 19.82
+AL | street address | Bulevardi Republika 10, Fier | Fier | 40.72 | 19.56
+AL | street address | Rr. Skënderbeu, Nr. 7, 9401 Vlorë | Vlorë | 40.47 | 19.49
+AL | village and its municipality | Ksamil, Sarandë | Ksamil | 39.77 | 20.00
+AL | village and its municipality | Dhërmi, Himarë | Himarë | 40.15 | 19.64
+AL | village and its municipality | Theth, Shkodër | Shkodër | 42.39 | 19.77
+MD | town and its district | Comrat, Găgăuzia | Comrat | 46.30 | 28.66
+MD | town and its district | or. Căușeni, r-nul Căușeni | Căuşeni | 46.64 | 29.41
+MD | town and its district | Vadul lui Vodă, mun. Chișinău | Vadul lui Vodă | 47.09 | 29.08
+MD | town and its district | Soroca, Republica Moldova | Soroca | 48.16 | 28.30
+MD | town and its district | Ceadîr-Lunga, UTA Găgăuzia | Ceadîr-Lunga | 46.06 | 28.83
+MD | town and its district | Rîbnița, Transnistria | Rîbniţa | 47.77 | 29.01
+MD | without its letters | Balti | Bălţi | 47.76 | 27.93
+MD | without its letters | Hincesti, Moldova | Hînceşti | 46.83 | 28.59
+MD | without its letters | Calarasi, Moldova | Călăraşi | 47.26 | 28.31
+MD | without its letters | Straseni | Străşeni | 47.14 | 28.61
+MD | without its letters | Floresti | Floreşti | 47.89 | 28.30
+MD | without its letters | Causeni | Căuşeni | 46.64 | 29.41
+MD | in Russian | Кишинёв | Chişinău | 47.01 | 28.86
+MD | in Russian | Бельцы | Bălţi | 47.76 | 27.93
+MD | in Russian | Тирасполь | Tiraspol | 46.84 | 29.63
+MD | in Russian | Бендеры, Молдова | Bender | 46.83 | 29.48
+MD | in Russian | Комрат, Гагаузия | Comrat | 46.30 | 28.66
+MD | in Russian | Рыбница | Rîbniţa | 47.77 | 29.01
+MD | other names | Tighina | Bender | 46.83 | 29.48
+MD | other names | Kishinev | Chişinău | 47.01 | 28.86
+MD | other names | Beltsy | Bălţi | 47.76 | 27.93
+MD | other names | Kischinau | Chişinău | 47.01 | 28.86
+MD | street address | str. Ștefan cel Mare 45, MD-2001 Chișinău | Chişinău | 47.01 | 28.86
+MD | street address | bd. Ștefan cel Mare și Sfânt 73, Chișinău | Chişinău | 47.01 | 28.86
+MD | street address | str. Independenței 12, or. Cahul, MD-3901 | Cahul | 45.90 | 28.19
+MD | street address | str. Mihai Eminescu 8, Orhei | Orhei | 47.38 | 28.82
+MD | village and its district | s. Butuceni, r. Orhei | Orhei | 47.30 | 28.97
+MD | village and its district | satul Cojușna, raionul Strășeni | Străşeni | 47.10 | 28.68
+MD | postcode and town | MD-3100 Bălți | Bălţi | 47.76 | 27.93
+MD | postcode and town | MD-3501 Orhei | Orhei | 47.38 | 28.82
+# Small places that many people visit, typed by their name alone, in all countries of the group: does the pack hold them, and rank them before their namesakes?
+DE | village people visit | Oberammergau | Oberammergau | 47.60 | 11.07
+DE | village people visit | Ramsau bei Berchtesgaden | Ramsau bei Berchtesgaden | 47.61 | 12.90
+DE | village people visit | Neuharlingersiel | Neuharlingersiel | 53.70 | 7.70
+DE | village people visit | Triberg im Schwarzwald | Triberg im Schwarzwald | 48.13 | 8.23
+FR | village people visit | Gordes | Gordes | 43.91 | 5.20
+FR | village people visit | Riquewihr | Riquewihr | 48.17 | 7.30
+FR | village people visit | Èze | Èze | 43.73 | 7.36
+FR | village people visit | Rocamadour | Rocamadour | 44.80 | 1.62
+FR | village people visit | Le Mont-Saint-Michel | Le Mont-Saint-Michel | 48.64 | -1.51
+FR | village people visit | Giverny | Giverny | 49.08 | 1.53
+FR | village people visit | Saint-Cirq-Lapopie | Saint-Cirq-Lapopie | 44.46 | 1.67
+FR | village people visit | Locronan | Locronan | 48.10 | -4.21
+IT | village people visit | Positano | Positano | 40.63 | 14.48
+IT | village people visit | Vernazza | Vernazza | 44.13 | 9.68
+IT | village people visit | Civita di Bagnoregio | Civita di Bagnoregio | 42.63 | 12.11
+IT | village people visit | Portofino | Portofino | 44.30 | 9.21
+IT | village people visit | Alberobello | Alberobello | 40.78 | 17.24
+NL | village people visit | Giethoorn | Giethoorn | 52.74 | 6.08
+NL | village people visit | Kinderdijk | Kinderdijk | 51.88 | 4.64
+NL | village people visit | Zaanse Schans | Zaanse Schans | 52.47 | 4.82
+NL | village people visit | Volendam | Volendam | 52.50 | 5.07
+BE | village people visit | Durbuy | Durbuy | 50.35 | 5.46
+BE | village people visit | Dinant | Dinant | 50.26 | 4.91
+AT | village people visit | Hallstatt | Hallstatt | 47.56 | 13.65
+AT | village people visit | Alpbach | Alpbach | 47.40 | 11.94
+AT | village people visit | Dürnstein | Dürnstein | 48.39 | 15.52
+AT | village people visit | Heiligenblut am Großglockner | Heiligenblut am Großglockner | 47.04 | 12.84
+CH | village people visit | Gimmelwald | Gimmelwald | 46.55 | 7.89
+CH | village people visit | Lauterbrunnen | Lauterbrunnen | 46.59 | 7.91
+CH | village people visit | Grindelwald | Grindelwald | 46.62 | 8.04
+CH | village people visit | Zermatt | Zermatt | 46.02 | 7.75
+CH | village people visit | Gruyères | Gruyères | 46.58 | 7.08
+NO | village people visit | Reine | Reine | 67.93 | 13.09
+NO | village people visit | Flåm | Flåm | 60.86 | 7.11
+NO | village people visit | Geiranger | Geiranger | 62.10 | 7.21
+NO | village people visit | Undredal | Undredal | 60.95 | 7.10
+SE | village people visit | Jukkasjärvi | Jukkasjärvi | 67.85 | 20.61
+SE | village people visit | Smögen | Smögen | 58.35 | 11.22
+DK | village people visit | Skagen | Skagen | 57.72 | 10.58
+DK | village people visit | Gudhjem | Gudhjem | 55.21 | 14.97
+FI | village people visit | Nuorgam | Nuorgam | 70.08 | 27.89
+FI | village people visit | Saariselkä | Saariselkä | 68.42 | 27.41
+IS | village people visit | Vík í Mýrdal | Vík í Mýrdal | 63.42 | -19.01
+IS | village people visit | Húsavík | Húsavík | 66.04 | -17.34
+IS | village people visit | Seyðisfjörður | Seyðisfjörður | 65.26 | -14.01
+IS | village people visit | Skógar | Skógar | 63.53 | -19.50
+GR | village people visit | Οία | Οία | 36.46 | 25.38
+GR | village people visit | Μονεμβασιά | Μονεμβασιά | 36.69 | 23.05
+GR | village people visit | Άσσος | Άσσος | 38.38 | 20.54
+TR | village people visit | Göreme | Göreme | 38.64 | 34.83
+TR | village people visit | Şirince | Şirince | 37.94 | 27.43
+TR | village people visit | Pamukkale | Pamukkale | 37.92 | 29.12
+TR | village people visit | Uçhisar | Uçhisar | 38.63 | 34.81
+TR | village people visit | Cumalıkızık | Cumalıkızık | 40.18 | 29.17
+PL | village people visit | Zalipie | Zalipie | 50.24 | 20.85
+PL | village people visit | Kazimierz Dolny | Kazimierz Dolny | 51.32 | 21.95
+PL | village people visit | Krutyń | Krutyń | 53.69 | 21.43
+CZ | village people visit | Holašovice | Holašovice | 48.96 | 14.27
+CZ | village people visit | Karlštejn | Karlštejn | 49.94 | 14.19
+SK | village people visit | Vlkolínec | Vlkolínec | 49.04 | 19.28
+SK | village people visit | Čičmany | Čičmany | 48.96 | 18.52
+SK | village people visit | Ždiar | Ždiar | 49.27 | 20.26
+HU | village people visit | Hollókő | Hollókő | 48.00 | 19.59
+HU | village people visit | Tihany | Tihany | 46.91 | 17.89
+RO | village people visit | Viscri | Viscri | 46.06 | 25.09
+RO | village people visit | Biertan | Biertan | 46.14 | 24.52
+RO | village people visit | Bran | Bran | 45.52 | 25.37
+RO | village people visit | Săpânța | Săpânța | 47.97 | 23.70
+BG | village people visit | Копривщица | Копривщица | 42.64 | 24.36
+BG | village people visit | Мелник | Мелник | 41.52 | 23.39
+BG | village people visit | Банско | Банско | 41.84 | 23.49
+HR | village people visit | Primošten | Primošten | 43.59 | 15.92
+HR | village people visit | Motovun | Motovun | 45.34 | 13.83
+HR | village people visit | Hum | Hum | 45.35 | 14.05
+SI | village people visit | Bled | Bled | 46.37 | 14.11
+SI | village people visit | Piran | Piran | 45.53 | 13.57
+SI | village people visit | Kobarid | Kobarid | 46.25 | 13.58
+RS | village people visit | Mokra Gora | Mokra Gora | 43.79 | 19.51
+RS | village people visit | Sirogojno | Sirogojno | 43.69 | 19.89
+BA | village people visit | Počitelj | Počitelj | 43.13 | 17.73
+BA | village people visit | Lukomir | Lukomir | 43.64 | 18.18
+ME | village people visit | Perast | Perast | 42.49 | 18.70
+ME | village people visit | Sveti Stefan | Sveti Stefan | 42.26 | 18.90
+ME | village people visit | Virpazar | Virpazar | 42.25 | 19.09
+MK | village people visit | Галичник | Галичник | 41.59 | 20.65
+AL | village people visit | Valbonë | Valbonë | 42.45 | 19.89
+RU | village people visit | Кижи | Кижи | 62.07 | 35.22
+RU | village people visit | Суздаль | Суздаль | 56.42 | 40.45
+RU | village people visit | Листвянка | Листвянка | 51.85 | 104.87
+RU | village people visit | Териберка | Териберка | 69.16 | 35.14
+RU | village people visit | Варзуга | Варзуга | 66.40 | 36.58
+RU | village people visit | Кимжа | Кимжа | 65.57 | 44.60
+RU | village people visit | Хужир | Хужир | 53.19 | 107.34
+RU | village people visit | Вятское | Вятское | 57.87 | 40.27
+RU | village people visit | Плёс | Плёс | 57.46 | 41.51
+RU | village people visit | Мышкин | Мышкин | 57.79 | 38.45
+RU | village people visit | Оймякон | Оймякон | 63.46 | 142.79
+RU | village people visit | Эльбрус | Эльбрус | 43.26 | 42.65
+RU | village people visit | Домбай | Домбай | 43.29 | 41.62
+RU | village people visit | Архыз | Архыз | 43.57 | 41.28
+UA | village people visit | Криворівня | Криворівня | 48.18 | 24.89
+UA | village people visit | Яремче | Яремче | 48.46 | 24.56
+UA | village people visit | Верховина | Верховина | 48.15 | 24.83
+UA | village people visit | Космач | Космач | 48.33 | 24.82
+UA | village people visit | Петриківка | Петриківка | 48.73 | 34.63
+UA | village people visit | Вилкове | Вилкове | 45.40 | 29.59
+UA | village people visit | Опішня | Опішня | 49.96 | 34.61
+BY | village people visit | Мір | Мір | 53.45 | 26.47
+EE | village people visit | Altja | Altja | 59.58 | 26.11
+EE | village people visit | Koguva | Koguva | 58.60 | 23.08
+LV | village people visit | Kolka | Kolka | 57.75 | 22.59
+LV | village people visit | Līgatne | Līgatne | 57.23 | 25.04
+LT | village people visit | Nida | Nida | 55.30 | 21.00
+LT | village people visit | Zervynos | Zervynos | 54.11 | 24.50
+LU | village people visit | Vianden | Vianden | 49.93 | 6.21
+LU | village people visit | Schengen | Schengen | 49.47 | 6.37
+FO | village people visit | Gjógv | Gjógv | 62.33 | -6.94
+FO | village people visit | Saksun | Saksun | 62.25 | -7.18
+FO | village people visit | Tjørnuvík | Tjørnuvík | 62.29 | -7.15

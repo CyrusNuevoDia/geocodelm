@@ -1,0 +1,278 @@
+Searches as people in ten countries write them, by hand on 24 December 2026, with coordinates from memory: latitude,longitude|search|search...
+Half the places are for tuning, the other half was scored once at the end (compare.ts --final).
+IN
+28.63,77.22|Connaught Place, New Delhi 110001|B-12, 2nd Floor, Lajpat Nagar II, New Delhi - 110024|नई दिल्ली|Sector 7, Rohini, Delhi 110085
+19.08,72.88|Flat 402, Sai Krupa CHS, Andheri (East), Mumbai 400069|मुंबई, महाराष्ट्र|Bandra West, Mumbai|Dadar, Bombay
+12.97,77.59|#45, 5th Cross, Indiranagar, Bangalore - 560038|Koramangala, Bengaluru, Karnataka|ಬೆಂಗಳೂರು|Whitefield, Blr
+13.08,80.27|12/3 Anna Salai, T. Nagar, Chennai 600017|சென்னை|Mylapore, Chennai, TN
+22.57,88.36|24 Park Street, Kolkata 700016|কলকাতা|Salt Lake Sector V, Kolkata, W.B.
+17.39,78.49|Plot No 18, Banjara Hills, Hyderabad 500034|హైదరాబాద్|Secunderabad, Telangana
+26.85,80.95|Hazratganj, Lucknow, UP|लखनऊ|Gomti Nagar, Lucknow 226010
+18.52,73.86|Kothrud, Pune 411038|पुणे
+23.03,72.58|C.G. Road, Navrangpura, Ahmedabad - 380009|અમદાવાદ
+26.91,75.79|MI Road, Jaipur, Rajasthan 302001|जयपुर
+25.59,85.14|Boring Road, Patna, Bihar|पटना
+9.93,76.27|MG Road, Ernakulam, Kochi, Kerala 682016|കൊച്ചി
+8.52,76.94|Pattom P.O., Trivandrum 695004|Thiruvananthapuram, Kerala
+26.45,80.33|Civil Lines, Kanpur Nagar, U.P.|कानपुर
+25.32,82.97|Lanka, Varanasi, UP 221005|Banaras
+30.73,76.78|SCO 22, Sector 17-C, Chandigarh
+11.02,76.96|Gandhipuram, Coimbatore, Tamil Nadu
+31.63,74.87|Golden Temple, Amritsar, Punjab|ਅੰਮ੍ਰਿਤਸਰ
+24.80,85.00|Bodh Gaya, Dist. Gaya, Bihar
+21.15,79.09|Sitabuldi, Nagpur, MH 440012
+23.26,77.41|Arera Colony, Bhopal, M.P.|भोपाल
+27.18,78.02|Vill. Dayalbagh, Teh. & Distt. Agra, UP|आगरा
+20.30,85.82|Saheed Nagar, Bhubaneswar, Odisha 751007
+26.14,91.74|Paltan Bazaar, Guwahati, Assam
+ID
+-6.20,106.83|Jl. M.H. Thamrin No. 1, Jakarta Pusat 10310|Jl. Kemang Raya No. 24, RT 03/RW 05, Kel. Bangka, Kec. Mampang Prapatan, Jakarta Selatan|DKI Jakarta|Kebayoran Baru, Jaksel|Kelapa Gading, Jakut
+-7.26,112.75|Jl. Raya Darmo 54, Surabaya 60264|Kec. Wonokromo, Kota Surabaya, Jatim|Surabaya, Jawa Timur|sby
+-6.92,107.61|Jl. Asia Afrika No. 65, Bandung, Jawa Barat|Kota Bandung 40111|Dago, Bandung|bdg
+3.59,98.67|Jl. Gatot Subroto Km 4,5, Medan, Sumatera Utara|Kota Medan|Medan, Sumut
+-6.97,110.42|Jl. Pandanaran No 12, Semarang, Jateng|Semarang Tengah, Kota Semarang 50241
+-7.80,110.37|Jl. Malioboro 60, Yogyakarta|Jogja|Kab. Sleman, DIY|Gondokusuman, Kota Yogyakarta
+-5.14,119.42|Jl. Penghibur, Makassar, Sulawesi Selatan 90111|Ujung Pandang|Makassar, Sulsel
+-8.65,115.22|Jl. Teuku Umar, Denpasar, Bali|Kuta, Kab. Badung, Bali|Ubud, Gianyar, Bali|Sanur, Denpasar
+-2.99,104.76|Jl. Jend. Sudirman, Palembang, Sumsel|Ilir Barat I, Kota Palembang
+-7.98,112.63|Jl. Soekarno Hatta, Lowokwaru, Kota Malang 65141|Kab. Malang, Jawa Timur
+-6.60,106.80|Jl. Pajajaran, Bogor|Kec. Bogor Tengah, Kota Bogor, Jabar
+-6.24,106.99|Harapan Indah, Bekasi 17132|Kota Bekasi, Jawa Barat
+-6.40,106.82|Jl. Margonda Raya, Depok|Beji, Depok, Jawa Barat
+-7.57,110.82|Jl. Slamet Riyadi, Solo|Surakarta, Jawa Tengah
+-1.27,116.83|Balikpapan, Kaltim|Jl. MT Haryono, Balikpapan Selatan
+-0.03,109.34|Pontianak, Kalbar|Jl. Ahmad Yani, Pontianak 78124
+-0.95,100.35|Padang, Sumbar|Jl. Khatib Sulaiman, Kota Padang
+5.55,95.32|Banda Aceh, Aceh|Kota Banda Aceh 23116
+1.47,124.84|Manado, Sulut|Jl. Sam Ratulangi, Manado
+-8.58,116.11|Kota Mataram, NTB|Lombok Barat, NTB
+-6.71,108.56|Kota Cirebon|Jl. Siliwangi, Cirebon 45124
+-7.43,109.24|Purwokerto, Kab. Banyumas, Jawa Tengah
+-10.17,123.60|Kupang, NTT|Kota Kupang, Nusa Tenggara Timur
+-6.18,106.63|Kota Tangerang, Banten|Cipondoh, Tangerang 15148
+-3.32,114.59|Banjarmasin, Kalsel
+0.51,101.45|Pekanbaru, Riau
+PK
+24.86,67.01|House No. 45, Block 13-D, Gulshan-e-Iqbal, Karachi|DHA Phase 6, Karachi 75500|کراچی|Saddar, Karachi, Sindh|Clifton Block 5, Khi
+31.55,74.34|23-C Main Boulevard, Gulberg III, Lahore|لاہور|Model Town, Lahore 54700|Anarkali Bazar, Lahore, Punjab|Johar Town, Lhr
+33.70,73.05|House 12, Street 34, F-7/1, Islamabad|اسلام آباد|G-9 Markaz, Islamabad 44000|Blue Area, Isb
+33.60,73.05|Saddar, Rawalpindi|راولپنڈی|Satellite Town, Pindi|Rawalpindi 46000
+31.42,73.08|D Ground, Peoples Colony, Faisalabad|فیصل آباد|Lyallpur|Chak No. 204 RB, Faisalabad
+34.01,71.58|University Road, Peshawar, KPK|پشاور|Hayatabad Phase 3, Peshawar|Peshawar, Khyber Pakhtunkhwa 25000
+30.19,67.01|Jinnah Road, Quetta, Balochistan|کوئٹہ|Quetta 87300
+30.20,71.47|Bosan Road, Multan|ملتان|Multan Cantt
+25.39,68.37|Latifabad No. 7, Hyderabad, Sindh|حیدرآباد
+32.16,74.19|G.T. Road, Gujranwala|گوجرانوالہ|Tehsil Kamoke, Distt. Gujranwala
+32.49,74.53|Paris Road, Sialkot|سیالکوٹ|Sialkot Cantt 51310
+32.08,72.67|Satellite Town, Sargodha|سرگودھا
+29.40,71.68|Model Town A, Bahawalpur|بہاولپور
+27.71,68.85|Military Road, Sukkur|سکھر
+27.56,68.21|Larkana, Sindh|لاڑکانہ
+34.15,73.22|Mandian, Abbottabad, KPK|ایبٹ آباد
+32.57,74.08|Bhimber Road, Gujrat, Punjab|گجرات
+34.77,72.36|Mingora, Swat|Saidu Sharif, Distt. Swat
+33.15,73.75|Mirpur, Azad Kashmir
+34.37,73.47|Muzaffarabad, AJK
+28.42,70.30|Rahim Yar Khan, Punjab
+30.67,73.11|Sahiwal, Punjab
+35.92,74.31|Gilgit, Gilgit-Baltistan
+25.12,62.33|Gwadar, Balochistan
+34.20,72.04|Mardan, KP
+NG
+6.50,3.38|15 Allen Avenue, Ikeja, Lagos|23 Awolowo Road, Ikoyi, Lagos|Plot 5, Lekki Phase 1, Lagos State|Surulere, Lagos|Eko|12 Herbert Macaulay Way, Yaba, Lagos
+9.06,7.48|Plot 123, Wuse Zone 4, Abuja|Garki II, Abuja, FCT|Maitama, Abuja|Gwarinpa Estate, FCT Abuja|900211 Garki, Abuja
+12.00,8.52|Bompai Road, Kano|Kano State|Sabon Gari, Kano
+7.39,3.90|Ring Road, Ibadan, Oyo State|Bodija, Ibadan|University of Ibadan, Ibadan
+4.82,7.03|25 Aba Road, Port Harcourt, Rivers State|GRA Phase 2, PH|Trans Amadi, Port Harcourt
+6.34,5.62|Sapele Road, Benin City, Edo State|Ugbowo, Benin City
+6.45,7.50|Ogui Road, Enugu|Independence Layout, Enugu, Enugu State
+10.52,7.44|Ahmadu Bello Way, Kaduna|Barnawa, Kaduna State
+9.92,8.89|Rayfield, Jos, Plateau State|Jos
+11.83,13.15|Maiduguri, Borno State|Baga Road, Maiduguri
+7.15,3.35|Oke-Ilewo, Abeokuta, Ogun State|Abeokuta
+5.48,7.03|Wetheral Road, Owerri, Imo State|Owerri
+6.15,6.79|Upper Iweka, Onitsha, Anambra State|Onitsha Main Market
+5.11,7.37|Ariaria Market, Aba, Abia State|No 14 Azikiwe Road, Aba
+4.95,8.32|Calabar, Cross River State|Marian Road, Calabar
+5.03,7.92|Ikot Ekpene Road, Uyo, Akwa Ibom|Uyo
+8.50,4.55|Taiwo Road, Ilorin, Kwara State|Ilorin
+11.07,7.71|Samaru, Zaria|Zaria, Kaduna
+5.52,5.75|Effurun, Warri, Delta State|Warri
+7.25,5.20|Oba Adesida Road, Akure, Ondo State|Akure
+13.06,5.24|Sokoto|Sokoto North LGA
+7.77,4.56|Osogbo, Osun State|Station Road, Oshogbo
+10.31,9.84|Bauchi, Bauchi State
+6.21,7.07|Awka, Anambra
+7.73,8.54|Makurdi, Benue State
+9.61,6.55|Minna, Niger State
+9.21,12.48|Jimeta, Yola, Adamawa
+6.82,3.20|Ota, Ogun State
+TR
+41.01,28.97|Bağdat Cad. No: 123, Kadıköy, İstanbul|İstiklal Caddesi 45, Beyoğlu/İstanbul|34710 Kadıköy İstanbul|Üsküdar, İst.|Şişli/İstanbul
+39.93,32.86|Atatürk Bulvarı No:88 Kızılay Çankaya/Ankara|Keçiören, Ankara|06420 Çankaya/ANKARA
+38.42,27.14|Kordon Boyu, Alsancak, İzmir|Karşıyaka/İzmir|Bornova İzmir 35040
+40.19,29.06|Nilüfer, Bursa|Osmangazi/BURSA|Fevzi Çakmak Cad., Bursa
+36.89,30.70|Lara Cad., Muratpaşa, Antalya|Konyaaltı/Antalya|Antalya
+37.00,35.32|Seyhan, Adana|Turhan Cemal Beriker Blv., Adana|Çukurova/Adana
+37.07,37.38|Şahinbey/Gaziantep|Antep
+37.87,32.48|Selçuklu, Konya|Mevlana Cad. Karatay/Konya
+38.72,35.49|Melikgazi/Kayseri|Kayseri
+41.00,39.72|Ortahisar/Trabzon|Trabzon
+37.91,40.24|Kayapınar, Diyarbakır|Diyarbakir
+39.78,30.52|Tepebaşı/Eskişehir|Eskisehir
+41.29,36.33|İlkadım/Samsun|Atakum, Samsun
+37.16,38.79|Urfa|Haliliye/Şanlıurfa
+36.80,34.63|Yenişehir/Mersin|İçel
+37.77,29.09|Pamukkale/Denizli|Merkezefendi, Denizli
+38.50,43.38|İpekyolu/Van|Van
+39.90,41.27|Yakutiye/Erzurum|Erzurum
+40.77,29.92|İzmit/Kocaeli|İzmit
+38.35,38.31|Battalgazi/Malatya|Malatya
+37.58,36.93|Onikişubat/Kahramanmaraş|Maraş
+36.20,36.16|Antakya/Hatay
+37.04,27.43|Bodrum/Muğla|Bodrum
+38.64,34.83|Nevşehir|Ürgüp, Nevşehir
+40.15,26.41|Çanakkale Merkez
+41.68,26.56|Edirne
+40.98,27.51|Süleymanpaşa/Tekirdağ
+EG
+30.05,31.24|12 شارع طلعت حرب، القاهرة|15 Tahrir Square, Cairo|مدينة نصر، القاهرة|Nasr City, Cairo|Zamalek, Cairo|مصر الجديدة، القاهرة|Heliopolis, Cairo|المعادي
+30.01,31.20|شارع الهرم، الجيزة|Dokki, Giza|6 شارع فيصل، الجيزة
+31.20,29.92|سيدي جابر، الإسكندرية|Corniche Road, Alexandria|الإسكندرية|محطة الرمل، اسكندرية|Smouha, Alex
+31.26,32.30|بورسعيد|Port Said
+29.97,32.55|السويس|Suez, Egypt
+25.69,32.64|الأقصر|Luxor|Corniche el Nil, Luxor
+24.09,32.90|أسوان|Aswan
+27.18,31.18|أسيوط|Assiut|شارع الجمهورية، أسيوط
+31.04,31.38|المنصورة، الدقهلية|Mansoura, Dakahlia
+30.79,31.00|طنطا، الغربية|Tanta
+30.59,31.50|الزقازيق، الشرقية|Zagazig, Sharqia
+30.60,32.27|الإسماعيلية|Ismailia
+27.26,33.81|الغردقة، البحر الأحمر|Hurghada|Sheraton Road, Hurghada
+27.92,34.33|شرم الشيخ|Sharm El Sheikh, South Sinai
+28.10,30.75|المنيا|Minya
+29.31,30.84|الفيوم|Fayoum
+31.42,31.81|دمياط
+26.56,31.69|سوهاج
+26.16,32.72|قنا|Qena
+31.04,30.47|دمنهور، البحيرة|Damanhur
+30.97,31.17|المحلة الكبرى|El Mahalla El Kubra
+29.07,31.10|بني سويف|Beni Suef
+31.35,27.24|مرسى مطروح|Marsa Matruh
+29.97,30.95|6 October City, Giza|السادس من أكتوبر
+30.47,31.18|بنها، القليوبية
+31.11,30.94|كفر الشيخ
+VN
+10.78,106.70|123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh|45/6 Lê Văn Sỹ, P.13, Q.3, TP.HCM|Q. Bình Thạnh, HCM|Sài Gòn|Quan 7, TPHCM|Thủ Đức, Hồ Chí Minh|Tân Bình, tphcm
+21.03,105.85|36 Hoàng Cầu, Đống Đa, Hà Nội|Quận Cầu Giấy, Hà Nội|Hoàn Kiếm, HN|Ngõ 12 Láng Hạ, Ba Đình, Hà Nội|ha noi
+16.05,108.21|254 Nguyễn Văn Linh, Thanh Khê, Đà Nẵng|Hải Châu, Đà Nẵng|da nang
+20.86,106.68|Lê Chân, Hải Phòng|TP Hải Phòng
+10.04,105.78|Ninh Kiều, Cần Thơ|30/4, TP. Cần Thơ
+16.46,107.59|TP Huế, Thừa Thiên Huế|Huế
+12.24,109.19|Trần Phú, Nha Trang, Khánh Hòa|Nha Trang
+11.94,108.44|Đà Lạt, Lâm Đồng|Da Lat
+10.95,106.82|Biên Hòa, Đồng Nai|KCN Biên Hòa 2, Đồng Nai
+10.35,107.08|TP. Vũng Tàu|Vung Tau, BRVT
+12.67,108.04|Buôn Ma Thuột, Đắk Lắk|BMT
+13.78,109.22|Quy Nhơn, Bình Định|Qui Nhon
+18.67,105.69|TP Vinh, Nghệ An|Vinh
+19.81,105.78|TP Thanh Hóa|Thanh Hóa
+20.95,107.08|Hạ Long, Quảng Ninh|Bãi Cháy, Hạ Long
+21.59,105.84|Thái Nguyên
+15.88,108.33|Hội An, Quảng Nam|Phố cổ Hội An
+10.98,106.65|Thủ Dầu Một, Bình Dương
+10.36,106.36|Mỹ Tho, Tiền Giang
+10.38,105.43|Long Xuyên, An Giang
+10.22,103.96|Phú Quốc, Kiên Giang|Dương Đông, Phú Quốc
+13.98,108.00|Pleiku, Gia Lai
+9.18,105.15|Cà Mau
+20.44,106.17|Nam Định
+22.34,103.84|Sa Pa, Lào Cai
+21.18,106.07|Bắc Ninh
+10.93,108.10|Phan Thiết, Bình Thuận
+9.60,105.97|Sóc Trăng
+17.47,106.62|Đồng Hới, Quảng Bình
+TH
+13.75,100.52|123 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110|กทม.|99/1 Sukhumvit Soi 11, Khlong Toei Nuea, Watthana, Bangkok 10110|เขตบางรัก กรุงเทพมหานคร|Silom Road, Bang Rak, BKK|จตุจักร กทม|Lat Phrao, Bangkok
+18.79,98.98|อ.เมือง จ.เชียงใหม่ 50000|เชียงใหม่|Nimmanhaemin Rd, Chiang Mai|ต.สุเทพ อ.เมืองเชียงใหม่
+7.88,98.39|ภูเก็ต|Patong, Kathu, Phuket 83150|Phuket Town
+12.93,100.88|พัทยา ชลบุรี|Pattaya|Bang Lamung, Chonburi
+16.44,102.83|อ.เมือง จ.ขอนแก่น|Khon Kaen
+14.97,102.10|นครราชสีมา|โคราช|Korat
+7.01,100.47|หาดใหญ่ สงขลา|Hat Yai, Songkhla 90110
+17.41,102.79|อุดรธานี|Udon Thani
+15.24,104.85|อุบลราชธานี|Ubon Ratchathani
+13.86,100.51|นนทบุรี|Pak Kret, Nonthaburi
+14.35,100.57|พระนครศรีอยุธยา|อยุธยา|Ayutthaya
+19.91,99.83|เชียงราย|Chiang Rai
+16.82,100.26|พิษณุโลก|Phitsanulok
+9.14,99.33|สุราษฎร์ธานี|Surat Thani
+9.53,100.06|เกาะสมุย|Koh Samui
+12.57,99.96|หัวหิน ประจวบคีรีขันธ์|Hua Hin
+8.09,98.91|กระบี่|Krabi|Ao Nang, Krabi
+14.02,99.53|กาญจนบุรี|Kanchanaburi
+18.29,99.49|ลำปาง
+13.82,100.06|นครปฐม
+8.43,99.96|นครศรีธรรมราช|Nakhon Si Thammarat
+13.60,100.60|สมุทรปราการ|Bang Phli, Samut Prakan
+12.68,101.28|ระยอง|Rayong
+15.70,100.14|นครสวรรค์
+14.99,103.10|บุรีรัมย์
+PH
+14.60,120.98|1234 Taft Ave, Ermita, Manila 1000|Sampaloc, Manila|Maynila|Quiapo, Manila
+14.65,121.04|45 Tomas Morato Ave, Brgy. Laging Handa, Quezon City|Cubao, QC|Lungsod Quezon|Diliman, Quezon City 1101
+14.55,121.03|Ayala Avenue, Makati City 1226|Brgy. Poblacion, Makati, Metro Manila|BGC, Taguig|Taguig City
+10.32,123.90|Osmeña Blvd, Cebu City 6000|Lahug, Cebu City|Brgy. Guadalupe, Cebu City, Cebu|Mandaue City, Cebu
+7.07,125.61|Bajada, Davao City|Davao City 8000|Davao del Sur
+8.48,124.65|Corrales Ave, Cagayan de Oro City|CDO|Cagayan de Oro, Misamis Oriental
+16.41,120.60|Session Road, Baguio City, Benguet|Baguio
+10.70,122.56|Jaro, Iloilo City|Iloilo City 5000
+10.68,122.95|Lacson St., Bacolod City, Negros Occidental|Bacolod
+6.91,122.07|Zamboanga City|Lungsod ng Zamboanga
+14.59,121.18|Brgy. San Roque, Antipolo City, Rizal|Antipolo
+14.33,120.94|Dasmariñas, Cavite|Imus, Cavite
+14.21,121.17|Calamba City, Laguna|Los Baños, Laguna
+15.15,120.59|Angeles City, Pampanga|Clark, Pampanga
+15.03,120.69|San Fernando, Pampanga
+13.76,121.06|Batangas City|Lipa City, Batangas
+11.24,125.00|Tacloban City, Leyte|Tacloban
+9.74,118.74|Puerto Princesa City, Palawan|Puerto Princesa
+6.11,125.17|General Santos City|GenSan
+8.23,124.24|Iligan City
+13.14,123.74|Legazpi City, Albay|Daraga, Albay
+9.31,123.31|Dumaguete City, Negros Oriental
+8.95,125.53|Butuan City, Agusan del Norte
+9.65,123.85|Tagbilaran City, Bohol
+16.04,120.33|Dagupan City, Pangasinan
+18.20,120.59|Laoag City, Ilocos Norte
+17.57,120.39|Vigan City, Ilocos Sur
+13.62,123.19|Naga City, Camarines Sur
+15.49,120.97|Cabanatuan City, Nueva Ecija
+14.83,120.28|Olongapo City, Zambales
+11.97,121.92|Boracay, Malay, Aklan
+BD
+23.78,90.40|House 12, Road 5, Dhanmondi, Dhaka 1205|ঢাকা|Mirpur-10, Dhaka 1216|বাড়ি ৭, রোড ৩, গুলশান-১, ঢাকা|Uttara Sector 7, Dhaka-1230|মতিঝিল, ঢাকা|Dacca|Banani, Dhaka
+22.34,91.83|Agrabad C/A, Chittagong|চট্টগ্রাম|Chattogram|GEC Circle, Chattogram 4000|নাসিরাবাদ, চট্টগ্রাম
+22.82,89.55|KDA Avenue, Khulna|খুলনা|Khulna 9100
+24.37,88.60|Shaheb Bazar, Rajshahi|রাজশাহী|Rajshahi 6000
+24.89,91.87|Zindabazar, Sylhet|সিলেট|Sylhet 3100
+22.70,90.37|Sadar Road, Barisal|বরিশাল|Barishal
+25.75,89.25|Jahaj Company More, Rangpur|রংপুর
+24.75,90.41|Charpara, Mymensingh|ময়মনসিংহ|Mymensingh Sadar
+23.46,91.18|Kandirpar, Comilla|কুমিল্লা|Cumilla
+23.62,90.50|Narayanganj|নারায়ণগঞ্জ|Fatullah, Narayanganj
+24.00,90.42|Gazipur|গাজীপুর|Tongi, Gazipur
+24.85,89.37|Satmatha, Bogra|বগুড়া|Bogura
+23.17,89.21|Jessore|যশোর|Jashore
+21.44,91.98|Kolatoli Road, Cox's Bazar|কক্সবাজার
+25.63,88.64|Dinajpur|দিনাজপুর
+23.85,90.26|Savar, Dhaka|সাভার, ঢাকা
+24.25,89.92|Tangail|টাঙ্গাইল
+24.00,89.24|Pabna|পাবনা
+23.61,89.84|Faridpur|ফরিদপুর
+23.90,89.12|Kushtia|কুষ্টিয়া
+22.87,91.10|Maijdee, Noakhali|নোয়াখালী
+23.01,91.40|Feni
+23.96,91.11|Brahmanbaria|ব্রাহ্মণবাড়িয়া
+24.45,89.70|Sirajganj
+23.23,90.66|Chandpur|চাঁদপুর
