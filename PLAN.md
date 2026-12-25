@@ -432,3 +432,22 @@ The demo draws the world by asking the package about every pixel, with no map da
 - **Reverse is `reverse/final2/5mb`.** My own check over 5,885 cities of 100,000 or more: 96.7% say their own name at the centre, 89.5% before. The headline of `bench/reverse.ts` is 99.7, 99.8 before.
 - **Weights fitted again** with the new router and packs. Tuning addresses, mean over 37 countries by address / by town: 97.3 / 94.2 without a country, 99.2 / 97.5 with it. Traps 41 of 51.
 - **Frozen at about 18:14** (`packs/dist/FROZEN`). Nothing in `packs/dist`, `packs/router/dist`, `packs/join/*.ts` or `reverse/final2` changes after this, so the sealed scores are of what ships.
+
+### Repairs after the sealed test (18:24 to 18:33)
+
+The sealed and held scores below are of the build frozen at 18:14. The attack on that build found four faults with simple causes, and they were worth more than an untouched freeze, so the package changed once more.
+
+- **A postcode beside its state** ("2042 NSW", "T2P 1J9 AB") gave the whole state in Australia and Canada. `packs/rules/english/words.ts` now reads it as the postcode.
+- **Brazilian postcodes:** the reader takes the nearest known code below, and gave up too early (`packs/engine/index.ts`). 182 of 400 were right before and 360 after, in the attacker's trial.
+- **"York" was Yorkshire,** 28 km away, because GeoNames gives the county that other name (`packs/rules/english/index.ts`).
+- **A search that is only a state's name** gave a town ("Rio Grande do Sul", "Sachsen", "Wyoming"). `regionFirst` in `packs/join/geocoder.ts` and `stateOf` in `marks.ts` fix it. "Tocantins" and "Hidalgo" still give towns.
+
+Nothing got worse. Tuning addresses are still 97.3 / 94.2 without a country and 99.2 / 97.5 with it, traps 41 of 51. The held half of `packs/test` is 96.8 without a country and 98.5 with it, as before (USA 90.8 to 91.3 without). Nonsense: 90 of 512 answered, 92 before. Node, workerd and Chromium give one checksum. The replaced packs are in `data/packs/before/frozen`.
+
+| Sealed or held, build of 18:14 | Country given | Not given |
+| --- | --- | --- |
+| Overture addresses, mean of 37 countries, by address | 98.0 | 96.2 |
+| The same, by town | 95.9 | 92.1 |
+| `packs/test`, 16,398 searches | 98.5 | 96.8 |
+
+Any later build needs fresh rows for an honest final number: these have now been seen.
