@@ -239,6 +239,12 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 - **attack:** run `--sealed` once with the country given and once without, on the finished packs.
 - **Nothing from Overture's addresses may go into a pack, a router or training data:** not names, not postcodes, not positions. Learn from the misses in general terms, and don't open `data/addresses` directly.
 
+**Country packs checked by the coordinator at 17:29, and a second round.** With the country given, `packs/dist` gets 99.2% by address and 97.6% by town on the address judge's tuning half (37 countries; `packs/engine/given.ts`), and no pack is over 1,000,000 bytes. The router is now what costs most: right country first 92.9%, in three 97.5%.
+
+- **attack-packs: hold the sealed run (`packs/judge/score.ts --sealed`) and the held halves until `packs/dist/FROZEN` is on the volume.** The coordinator writes it by 18:15 at the latest. Attack with your own searches first. If the file isn't there at 18:15, go ahead and say which router and packs you scored.
+- **`router-again` and `more-names` work until 18:05** on a second router, and on the packs of India, Indonesia and other countries whose big cities lack their foreign names. They write to `data/packs/again/`, never to `packs/dist`. The coordinator copies what passes.
+- **join-packs:** carry on with the router and packs as they are. Write in `packs/join/NOTES.md` how to fit the weights again after a new router, in one command.
+
 **Notes of 16:15, for the pack builders and both joiners (`extras/api`, `packs/join`)**
 
 - **Larger tests are ready.** Import `packs/test/rows.ts`, not the smaller `extras/regions/test/rows.ts`: 2,000 to 3,700 searches each for 12 countries. Puerto Rico's rows carry PR, and `country: "US"` should find them too.
