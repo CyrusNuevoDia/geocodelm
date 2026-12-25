@@ -40,6 +40,44 @@ All four came from reading the tuning half. None looks at a geocoder's answer.
 - A company address is marked doubtful when it also names a town of 15,000 or more in the same area. "Bodrum, Muğla" is right in Bodrum too.
 - Scores are given with and without the doubtful rows.
 
+- For tuning the router, a third of the tuning towns were kept from it as a check.
+
+## Results, 24 December
+
+Right answers in the scoring half. "Clear" leaves out the doubtful rows, and "by users" weighs each country by its internet users. "Only one right" counts all rows where the two builds differ.
+
+| | Before | After | After, clear | After, clear, by users | Only one right, before : after |
+| --- | --- | --- | --- | --- | --- |
+| Addresses, country named (5,420) | 90.0% | 93.3% | 95.3% | 90.7% | 1 : 182 |
+| Addresses, no country (5,420) | 87.5% | 90.0% | 91.9% | 89.4% | 10 : 141 |
+| Web searches (2,897) | 78.5% | 78.5% | 80.4% | 79.4% | 1 : 3 |
+
+| Web searches | Right |
+| --- | --- |
+| Countries | 92.2% (344 of 373) |
+| Towns | 89.2% (1,430 of 1,603) |
+| Regions | 71.8% (287 of 400) |
+| Sights, stations, addresses | 41.1% (214 of 521) |
+
+500 of the clear web searches, picked by hash, went to two public services too (`services.ts`):
+
+| | geocodelm | Photon | Nominatim |
+| --- | --- | --- | --- |
+| All (500) | 388 | 411 | 422 |
+| Towns (267) | 240 | 235 | 240 |
+| Sights, stations, addresses (99) | 42 | 76 | 66 |
+| Regions (71) | 49 | 52 | 57 |
+| Countries (63) | 57 | 48 | 59 |
+
+The gap to Nominatim is real (30 to 64 where only one is right, p 0.0006), the one to Photon might be chance (54 to 77, p 0.054).
+
+What to know before quoting them:
+
+- **China looks worse than it is** (75% with the country named). In the tuning half, most of its misses name the county in the address, "Feixi", while the register gives the prefecture's city, "Hefei". Both are correct, and the test only accepts the second.
+- **Sights are the largest gap.** A third of them get no answer. GeoNames has about 31% of the 1,907 landmarks in [GeoQueryCA](https://github.com/Geotagging-Research/GeoQueryCA) under the same name, so it can't close the gap alone.
+- **Both readers of the web searches are Claude models.** They worked apart and agree on 97% of the rows, but they could share a mistake.
+- Fewer than five searches in the scoring half come from each of 44 countries and territories, such as Kiribati, North Korea and Vatican City. Their own scores mean nothing.
+
 ## Running it
 
 `fetch.py` and `companies.py` download, `addresses.py` builds the typed addresses, `draw.py` and `searches.py` handle the Bing searches, and `score.ts` scores. `cloud/try/world.sh` does the last three steps for the typed addresses.
