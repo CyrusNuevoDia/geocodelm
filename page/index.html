@@ -241,7 +241,7 @@ for (const [id, right, of] of [['rivals-web', [413, 411, 422], 500], ['rivals', 
 $('regions').innerHTML = '<div class="key"><span>A file per country</span><span class="old">One 10 MB file</span></div>' + REGIONS.map(([name, now, old]) => `<div class="pair"><b>${name}</b><i style="width:${now}%">${now}%</i><i class="old" style="width:${old}%">${old}%</i></div>`).join('')
 $('facts').innerHTML = FACTS.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')
 
-const tries = ['東京都渋谷区神南1-2-3','10 Downing Street, London SW1A 2AA','北京市朝阳区建国路88号','Rua Augusta 100, Lisboa','NYC','Stonehenge','故宫','Av. Corrientes 1234, Buenos Aires','Wewak','asdfgh']
+const tries = ['東京都渋谷区神南1-2-3','10 Downing Street, London SW1A 2AA','北京市朝阳区建国路88号','Rua Augusta 100, Lisboa','NYC','Taj Mahal','故宫','Av. Corrientes 1234, Buenos Aires','Wewak','asdfgh']
 for (const t of tries) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dir = 'auto'; b.onclick = () => { $('text').value = t; find(t) }; $('tries').append(b) }
 
 const LAND = [[247,211,88],[241,160,178],[164,205,116],[244,168,98],[184,163,214],[250,232,160],[226,126,112]]
@@ -300,7 +300,9 @@ const full = h => [h.name, h.region !== h.name && h.region, country(h.country)].
 const time = ms => ms < 1 ? 'under 1\u00a0ms' : `${Math.round(ms)}\u00a0ms`
 
 // Says what a search had to download, by country.
-const fetched = files => { const names = files.map(f => /^[A-Z]{2}$/.test(f.name) ? country(f.name) : f.name === 'router' ? 'the router' : f.name === 'world-places.bin' ? 'the world file' : null).filter(Boolean), mb = files.reduce((n, f) => n + f.bytes, 0) / 1e6
+const FILES = { router: 'the router', index: 'the name index', rare: 'the rare names', 'world-places.bin': 'the world file' }
+const fileName = name => FILES[name] ?? (/^[A-Z]{2}$/.test(name) ? country(name) : /^[A-Z]{2}-sights$/.test(name) ? `${country(name.slice(0, 2))} sights` : null)
+const fetched = files => { const names = files.map(f => fileName(f.name)).filter(Boolean), mb = files.reduce((n, f) => n + f.bytes, 0) / 1e6
   return names.length ? `Downloaded ${new Intl.ListFormat('en').format(names)} (${mb.toFixed(1)}\u00a0MB), then answered in ` : 'Answered in ' }
 
 async function find(text, zoom = 60) {

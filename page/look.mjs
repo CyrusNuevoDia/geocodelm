@@ -15,6 +15,7 @@ await Promise.all([[1440, 900, "light"], [720, 900, "light"], [375, 780, "light"
   page.on("console", (m) => m.type() === "error" && console.log(name, "console:", m.text())); page.on("pageerror", (e) => console.log(name, "error:", e.message))
   await page.goto("http://localhost:8790/"); await page.waitForFunction(() => /nswered in|blocked/.test(document.querySelector("#card").innerText), null, { timeout: 40000 })
   await page.screenshot({ path: `${out}/${name}.png` }); console.log(name, "opens with", await card())
+  if (width === 1440 && colorScheme === "light") console.log("first search downloads:", await page.evaluate(async () => (await import("/geocodelm.js")).loaded.filter((f) => !f.name.startsWith("reverse-")).map((f) => `${f.name} ${Math.round(f.bytes / 1000)}`).join(", ")), "KB")
   console.log(name, "wider than the screen:", await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth))
   const buttons = page.locator("#tries button")
   const settled = (text) => page.waitForFunction((t) => { const c = document.querySelector("#card").innerText; return c.includes(t) && /nswered in|didn’t load/.test(c) }, text, { timeout: 30000 })
