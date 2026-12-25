@@ -1,25 +1,25 @@
 # Country packs
 
-`geocode()` finds the place a text names. Each country is one file, a "pack", of at most 1,000,000 bytes after brotli. A router of 980 KB picks the country when the caller doesn't say it. All scores are on tuning halves, 24 December 2026. The held halves and the sealed addresses haven't been asked. After the scores were taken, two small changes went in: a large city's own name now beats a foreign name of a country ("Salvador"), and Korean, Hong Kong, Macau and Taiwanese regions can take other names. The large cities and the addresses were scored again and stayed the same or better; the other scores are from the build before.
+`geocode()` finds the place a text names. Each country is one file, a "pack", of at most 1,000,000 bytes after brotli. A router of 995 KB picks the country when the caller doesn't say it. The scores are of 24 December 2026, on rows kept from the builders. They were taken just before the last repairs, see "The final build" in [`PLAN.md`](../PLAN.md).
 
-- **Country given:** 98.9% of addresses land within 25 km, mean over 37 countries, and 96.8% of the towns count (each town once). 32 of the 37 reach 98%. Serbia (93.0), Estonia (93.7), New Zealand (95.0), Greenland (95.3) and Brazil (96.7) don't. Most countries have no test: 188 of 250 packs have no score.
-- **Country not given:** 96.8% and 93.2%. The router costs most between neighbours that share town names: Serbia falls to 68.3, New Zealand to 87.3.
+- **Country given:** 98.0% of addresses land within 25 km, mean over 37 countries, and 95.9% if each town counts once. Iceland (87.5), Greenland (90.0), Estonia (92.0), Serbia (92.7) and Brazil (93.5, before its postcodes were repaired) are the weakest. Most countries have no test.
+- **Country not given:** 96.2% and 92.1%. The router costs most between neighbours that share town names: Serbia falls to 73.8, New Zealand to 85.8.
 - **Against the package for the whole world** (10 MB, `forward/both/10mb`), country not given: 97.2% against 54.7% on the regional searches. On `bench/score.ts dev`, which asks for cities by their names in many languages and with typos, the packs lose: 88.3, which is 6.5 points (5.8 to 7.3) below the 10 MB package.
 
 ## Use
 
 ```ts
-import { geocode, candidates } from "geocodelm"
+import { geocode, reverseGeocode } from "geocodelm"
 
 await geocode("Rua Augusta 100, Lisboa")                  // Place | null
 await geocode("San José", { near: { lat: 9.9, lng: -84 } })
 await geocode("75008", { country: "FR" })                 // an ISO code; the router isn't loaded
-await candidates("Springfield", { limit: 5 })             // Place[], the first is what geocode gives
+await reverseGeocode(35.6595, 139.7005)                    // Nearby | null, see the README
 
 type Place = { name: string; region: string | null; country: string; lat: number; lng: number; confidence: number }
 ```
 
-The first call loads what it needs and later calls reuse it. Calls at the same moment share a load, and a load that failed is tried again by the next call. Answers under a confidence of 0.2 are null, with a country given too. So are text over 300 characters and positions, phone numbers and dates typed as numbers alone (without a country). Wrong arguments reject with a TypeError.
+The first call loads what it needs and later calls reuse it. Calls at the same moment share a load, and a load that failed is tried again by the next call. Answers under a confidence of 0.2 are null, or under 0.05 with a country given. So are text over 300 characters and positions, phone numbers and dates typed as numbers alone (without a country). Wrong arguments reject with a TypeError.
 
 **When a pack can't be loaded**, the package for the whole world answers instead (`forward/final/2mb`, 1.9 MB). It knows towns, so expect the town and not the district or postcode. With a country given, its answer only counts when it lies in that country. If nothing can be loaded, the call rejects.
 
@@ -31,7 +31,7 @@ The first call loads what it needs and later calls reuse it. Calls at the same m
 2. The address where you serve `files/`: `"vars": { "GEOCODELM": "https://example.com/geocodelm/files" }`
 3. For a Worker that has assets already, copy `files/` among them and name the folder: `"vars": { "GEOCODELM": "/geocodelm/" }`, with the binding called `ASSETS`. **Not tested.**
 
-1 and 2 ran in `workerd` (1 through a disk service, not Cloudflare's own assets), with the same 230 answers as Node and Chromium. Nothing ran on Cloudflare itself. Opening a pack takes 15 to 480 ms of CPU, which is over the 10 ms of the free plan.
+1 and 2 ran in `workerd` (1 through a disk service, not Cloudflare's own assets), with the same 317 answers as Node and Chromium. Nothing ran on Cloudflare itself. Opening a pack takes 15 to 480 ms of CPU, which is over the 10 ms of the free plan.
 
 ## Costs
 
