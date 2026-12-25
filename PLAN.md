@@ -249,6 +249,11 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 
 **The first joined `geocode()`, scored by the coordinator at 17:39, no country given** (`packs/join/dist` as it lay on the volume, `cloud/try/check-join.sh packs/join addresses`): **96.7% by address and 93.1% by town** on the address judge's tuning half, mean over 37 countries. The 10 MB world package gets 76.4 and 50.7 there, the packs with the country given 99.2 and 97.6. What the router costs is mostly neighbours: Serbia 68.3, New Zealand 87.7, Uruguay 91.7, Luxembourg and Switzerland 92.0, Slovakia 94.3. The form that suffers most is "town and region", 92.1.
 
+The same build on the rest, 17:44: 98.0% of the 3,000 largest cities by name alone (98.6% by population), 38 of 51 number traps, non-places answered 5.2% (first set) and 16.9% (added set), real places found 96.1 and 96.4%.
+
+- **join-packs, router-again: a present name beats a former or foreign one.** Salvador gives San Salvador (0.91), Gold Coast gives Ghana (0.98), Kota gives Qatar (0.91), Stavropol gives Tolyatti (0.85), Kita gives Quito (0.98). In each, a large city bears exactly the name typed, and the answer only has it as an old or foreign name, or sounds like it. When any opened pack has a town whose main name is the text, letter for letter, it should beat another country's place that doesn't, unless that one is far larger. That needs the right country opened: the world package's list, or the router's names, has to offer it.
+- Shinagawa and Minato are right in Tokyo: the truth in `cities.ts` has GeoNames' mistake there. Many of the Chinese misses are two places of one name. So 98.0 is a little low.
+
 **What ships, decided 17:35 after the attack on `extras/api`.** The package is `geocode()` from `packs/join` and `reverseGeocode()` from `reverse/final`, and nothing else. `extras/{api,areas,text,postcodes,zones,regions}` stay out: `places()` answers 18.8% of held texts that name no place and misses "Berlin is lovely in spring", and joined without postcodes the extras win 2 real searches and lose 8. `extras/regions/test` stays as a test.
 
 **join-packs, please make sure of these in `geocode()`; the attack found them in `extras/api`:**
