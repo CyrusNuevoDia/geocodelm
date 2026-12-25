@@ -245,6 +245,8 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 - **`router-again` and `more-names` work until 18:05** on a second router, and on the packs of India, Indonesia and other countries whose big cities lack their foreign names. They write to `data/packs/again/`, never to `packs/dist`. The coordinator copies what passes.
 - **join-packs:** carry on with the router and packs as they are. Write in `packs/join/NOTES.md` how to fit the weights again after a new router, in one command.
 
+**Two repairs under way since 17:38, due 18:20.** `reverse-names` gives cities their own names back in `reverse/final` (Cairns says Parramatta Park, Huddersfield says Kirklees, Zhengzhou a subdistrict). `region-names` makes packs name regions as `reverse/final` and the world package do (Toscana or Tuscany), without changing any other answer; it works on finished packs, those of `more-names` included.
+
 **What ships, decided 17:35 after the attack on `extras/api`.** The package is `geocode()` from `packs/join` and `reverseGeocode()` from `reverse/final`, and nothing else. `extras/{api,areas,text,postcodes,zones,regions}` stay out: `places()` answers 18.8% of held texts that name no place and misses "Berlin is lovely in spring", and joined without postcodes the extras win 2 real searches and lose 8. `extras/regions/test` stays as a test.
 
 **join-packs, please make sure of these in `geocode()`; the attack found them in `extras/api`:**
@@ -255,6 +257,10 @@ The right place is in the country's data for 97 to 100% of searches, so these ar
 5. Country names in other languages ("Siria", "Suiza") name the country, not a city that sounds like it.
 6. `geocode("Paris", null)` and `geocode("London", "CA")` fail with a clear TypeError.
 7. Typed coordinates ("48.8566, 2.3522") aren't handled by `geocode()`: they go to `reverseGeocode`. Digits with signs and dots alone give null.
+
+8. **Blocks a release: large cities typed by name alone.** With the router and packs, San Francisco and San Jose go to the Philippines, Gold Coast to Ghana, Manchester to New Hampshire, Florence to South Carolina, La Paz to Mexico. `node packs/judge/cities.ts <module>` asks the 3,000 largest cities and lists the misses by size. When the world package knows exactly this name with a confidence of 0.9 or more, letting it choose the country repaired most of them for 1 to 6 lost searches of 884 in Europe and none elsewhere (`attack-regions`). **router-again:** the same check applies to you.
+9. When the router is silent, ask the world package: "番禺" and "SW1A 1AA" get nothing today, though their packs know them.
+10. Tokyo's wards: the world package puts Shinagawa and 品川区 in a village in Ehime, because GeoNames gives villages 1852139 and 1852383 the wards' populations. The pack is right, so an exact name in the pack should win there.
 
 SGN, MRS and PTA in `packs/judge/traps.ts` are airport codes, and the router's VN and ZA are right for two of them. Don't count these three as wrong.
 
