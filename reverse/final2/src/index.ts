@@ -29,7 +29,8 @@ declare const NAMES: boolean // the 5 and 10 MB packages keep their names in a f
 declare const CITY_RIGHT: number // how often a city was right on my tuning points, and how often a region was
 declare const REGION_RIGHT: number
 const CIRCLE_GUESS = 0.5 // not measured: the benchmark has no answers for cities without an area
-const BATCH = 65536
+const BATCH = 16384
+const CELLS = 180 * 360
 const HEAD = 56 // bytes, as in file.h
 const MIDDLE = 9 // as in towns.h
 const NEARBY_KM = 30
@@ -59,18 +60,27 @@ export async function create(files: Files) {
   const wasm = instance.exports as unknown as Exports
   wasm.__wasm_call_ctors()
   const put = (at: number, bytes: Uint8Array) => (new Uint8Array(wasm.memory.buffer, at).set(bytes), at)
-  const [file, plain] = ["map.bin", "names.bin"].map((name) => new Uint8Array((files[name] as ArrayBuffer) ?? 0))
+  const file = new Uint8Array(files["map.bin"] as ArrayBuffer)
+  const plain = new Uint8Array((files["names.bin"] as ArrayBuffer) ?? 0)
   const names = plain.length && put(wasm.reserve(plain.length), plain)
   put(wasm.table(7), file.subarray(0, HEAD))
   put(wasm.room(file.length), file)
-  const towns = wasm.open(names)
-  const inAreas = towns - wasm.count(4) // the rest are cities known only by a circle
-  const batch = wasm.reserve(BATCH * 28)
+  return reader(wasm, wasm.open(names))
+}
+
+function reader(wasm: Exports, towns: number) {
+  const labels = wasm.count(0), loose = wasm.count(4)
+  const inAreas = towns - loose // the rest are cities known only by a circle
+  // towns.h allocates Middle[net.label_count] immediately before Town[] (table 0).
+  // After open, locate never reads those three doubles per label again. Work backwards
+  // from the aligned table so any padding is at the start of our scratch space.
+  const available = (labels - loose) * 24
+  const needed = BATCH * 28 + (towns * 2 + CELLS + 1) * 4
+  const batch = needed <= available ? wasm.table(0) - available : wasm.reserve(needed)
 
   // Memory no longer grows from here on, so views stay valid.
   const { buffer } = wasm.memory
   const view = (which: number, length: number) => new Int32Array(buffer, wasm.table(which), length)
-  const labels = wasm.count(0)
   const facts = view(0, labels * 4) // name, population, x, y
   const kinds = view(1, labels * 2) // region, kind
   const letters = new Uint8Array(buffer, wasm.table(2))
@@ -78,7 +88,7 @@ export async function create(files: Files) {
   const countryCodes = view(4, wasm.count(2))
   const countryOf = view(5, wasm.count(1))
   const townOf = view(6, labels)
-  const labelOf = new Int32Array(towns)
+  const labelOf = new Int32Array(buffer, batch + BATCH * 28, towns)
   for (let l = 0; l < labels; l++) if (townOf[l] >= 0) labelOf[townOf[l]] = l
 
   const decoder = new TextDecoder()
@@ -95,26 +105,28 @@ export async function create(files: Files) {
     const town = read((id): Town => {
       const label = labelOf[id]
       const inside = kinds[label * 2]
-      const [name, steps, x, y] = facts.subarray(label * 4, label * 4 + 4)
+      const at = label * 4
+      const name = facts[at], steps = facts[at + 1], x = facts[at + 2], y = facts[at + 3]
       return { name: text(name), region: region(inside), country: country(countryOf[inside]), lat: y / 2000 - 90, lng: x / 2000 - 180, population: rounded(steps) }
     })
     return { town, region, country }
   }
   const scalar = readers(false)
 
-  // Each one-degree cell heads a linked list of town IDs. Build only on the first rural lookup.
+  // Group town IDs by square degree only when the first rural point needs them.
   function buildGrid() {
-    const head = new Int32Array(180 * 360).fill(-1)
-    const next = new Int32Array(towns)
-    for (let id = 0; id < towns; id++) {
+    const offsets = new Int32Array(buffer, labelOf.byteOffset + labelOf.byteLength, CELLS + 1).fill(0)
+    const ids = new Int32Array(buffer, offsets.byteOffset + offsets.byteLength, towns)
+    function cell(id: number) {
       const at = labelOf[id] * 4
       const row = Math.max(0, Math.min(179, Math.floor(facts[at + 3] / 2000)))
       const col = (Math.floor(facts[at + 2] / 2000) + 360) % 360
-      const cell = row * 360 + col
-      next[id] = head[cell]
-      head[cell] = id
+      return row * 360 + col
     }
-    return { head, next }
+    for (let id = 0; id < towns; id++) offsets[cell(id)]++
+    for (let i = 1; i <= CELLS; i++) offsets[i] += offsets[i - 1]
+    for (let id = towns - 1; id >= 0; id--) ids[--offsets[cell(id)]] = id
+    return { offsets, ids }
   }
   let grid: ReturnType<typeof buildGrid> | undefined
 
@@ -122,7 +134,7 @@ export async function create(files: Files) {
   function nearest(lat: number, lng: number, inCountry: number) {
     const x = (lng + 180) * 2000
     const y = (lat + 90) * 2000
-    const { head, next } = (grid ??= buildGrid())
+    const { offsets, ids } = (grid ??= buildGrid())
     const scale = Math.cos((lat * Math.PI) / 180)
     const shrink = scale ** 2
     const radius = (NEARBY_KM * 2000) / 111.2
@@ -138,7 +150,8 @@ export async function create(files: Files) {
     for (let row = bottom; row <= top; row++) {
       for (let col = left; col <= right; col++) {
         const cell = row * 360 + ((col + 360) % 360)
-        for (let i = head[cell]; i >= 0; i = next[i]) {
+        for (let j = offsets[cell]; j < offsets[cell + 1]; j++) {
+          const i = ids[j]
           const label = labelOf[i]
           if (countryOf[kinds[label * 2]] !== inCountry) continue
           const dx = Math.abs(facts[label * 4 + 2] - x)
@@ -171,14 +184,18 @@ export async function create(files: Files) {
     }
   }
 
+  function load(allLats: Float64Array, allLngs: Float64Array, from: number, count: number) {
+    lats.set(allLats.subarray(from, from + count))
+    lngs.set(allLngs.subarray(from, from + count))
+    locate(count)
+  }
+
   /** The ids of many points at once, -1 for none. */
   function label(allLats: Float64Array, allLngs: Float64Array) {
     const out = found.map(() => new Int32Array(allLats.length))
     for (let from = 0; from < allLats.length; from += BATCH) {
       const count = Math.min(BATCH, allLats.length - from)
-      lats.set(allLats.subarray(from, from + count))
-      lngs.set(allLngs.subarray(from, from + count))
-      locate(count)
+      load(allLats, allLngs, from, count)
       for (const [i, ids] of out.entries()) ids.set(found[i].subarray(0, count), from)
     }
     const [town, region, country] = out
@@ -204,9 +221,14 @@ export async function create(files: Files) {
     },
     reverseBatch(lats: Float64Array, lngs: Float64Array): (Hit | null)[] {
       if (lats.length !== lngs.length) throw new TypeError("Expected equal numbers of latitudes and longitudes")
-      const { town, region, country } = label(lats, lngs)
-      const batchReaders = readers(true)
-      return Array.from(lats, (lat, i) => hit(lat, lngs[i], town[i], region[i], country[i], batchReaders))
+      const results = new Array<Hit | null>(lats.length)
+      for (let from = 0; from < lats.length; from += BATCH) {
+        const count = Math.min(BATCH, lats.length - from)
+        const batchReaders = readers(true)
+        load(lats, lngs, from, count)
+        for (let i = 0; i < count; i++) results[from + i] = hit(lats[from + i], lngs[from + i], found[0][i], found[1][i], found[2][i], batchReaders)
+      }
+      return results
     },
   }
 

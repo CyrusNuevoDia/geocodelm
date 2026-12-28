@@ -2,6 +2,7 @@
 import { fold, folder, RUNS_ON } from "./fold.ts"
 import { alphabet, HASH, mix, restore, STREAMS, unpatch, type Header, type Stream } from "./format.ts"
 import { groupBy, openPack as openAsian, prefixRange, suggestions } from "../rules/asia/open.ts"
+import { release } from "../rules/asia/read.ts"
 import { RANK, SURE } from "./weights.ts"
 
 export type MatchEvidence = {
@@ -56,6 +57,8 @@ export type Pack = {
   country: string
   find(text: string, limit?: number): Found[]
   suggest(prefix: string, limit?: number, options?: SuggestOptions): SuggestHit[]
+  /** Permanently release owned buffers after the last reader has finished. Never call on a shared or cached pack. */
+  dispose?(): void
   /** The region of the town nearest to a point. */
   regionAt(lat: number, lng: number): string | null
 }
@@ -90,66 +93,69 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
   const header: Header = JSON.parse(utf8.decode(all.subarray(4, 4 + headLength)))
   const streams = {} as Record<Stream, Uint8Array>
   let at = 4 + headLength
-  STREAMS.forEach((name, i) => (streams[name] = all.subarray(at, (at += header.sizes[i] ?? 0))))
+  // A callback here would capture the input in the same context as find and suggest.
+  for (let i = 0; i < STREAMS.length; i++) streams[STREAMS[i]] = all.subarray(at, (at += header.sizes[i] ?? 0))
   const { areas, towns, codes, digits, step, reading } = header
   const { encode, decode } = alphabet(header.alphabet)
   const places = areas + towns
   const rules = folder(reading)
 
-  const numbers = (from: Uint8Array, count: number) => {
-    const out = new Int16Array(count)
-    for (let i = 0, p = 0; i < count; i++) {
+  const unpack = (from: Uint8Array, out: Int16Array) => {
+    for (let i = 0, p = 0; i < out.length; i++) {
       let z = from[p++]
       if (z === 255) z = from[p++] | (from[p++] << 8)
       out[i] = z & 1 ? -(z + 1) / 2 : z / 2
     }
-    return out
   }
 
   // Where everything is, in steps from the middle of the country.
-  const parent = new Int32Array(areas)
+  const parent = areas <= 32768 ? new Int16Array(areas) : new Int32Array(areas)
   const [lats, lngs] = [new Int16Array(places), new Int16Array(places)]
   {
-    const [dy, dx] = [numbers(streams.areaLat, areas), numbers(streams.areaLng, areas)]
+    unpack(streams.areaLat, lats.subarray(0, areas))
+    unpack(streams.areaLng, lngs.subarray(0, areas))
     const path = [0]
     for (let i = 0; i < areas; i++) {
       const depth = streams.depth[i]
       path[depth] = i
       parent[i] = depth ? path[depth - 1] : -1
-      lats[i] = dy[i] + (depth ? lats[parent[i]] : 0)
-      lngs[i] = dx[i] + (depth ? lngs[parent[i]] : 0)
+      if (!depth) continue
+      lats[i] += lats[parent[i]]
+      lngs[i] += lngs[parent[i]]
     }
   }
   // Copies, so that the file itself can be let go.
   const [low, high, top, areaWeights, weights, oddGap, oddText, codeTown] = [streams.areaLow, streams.areaHigh, streams.areaTop, streams.areaWeight, streams.weight, streams.oddGap, streams.oddText, streams.codeTown].map((s) => s.slice())
   const areaOf = (place: number) => (place < areas ? parent[place] : low[place - areas] | (high[place - areas] << 8) | ((top[place - areas] ?? 0) << 16))
   {
-    const [dy, dx] = [numbers(streams.lat, towns), numbers(streams.lng, towns)]
+    unpack(streams.lat, lats.subarray(areas))
+    unpack(streams.lng, lngs.subarray(areas))
     for (let t = 0; t < towns; t++) {
       const area = areaOf(areas + t)
-      lats[areas + t] = lats[area] + dy[t]
-      lngs[areas + t] = lngs[area] + dx[t]
+      lats[areas + t] += lats[area]
+      lngs[areas + t] += lngs[area]
     }
   }
   const [codeLats, codeLngs] = [new Int16Array(codes), new Int16Array(codes)]
   {
-    const [dy, dx] = [numbers(streams.codeLat, codes), numbers(streams.codeLng, codes)]
+    unpack(streams.codeLat, codeLats)
+    unpack(streams.codeLng, codeLngs)
     for (let i = 0, y = 0, x = 0; i < codes; i++) {
-      codeLats[i] = y += dy[i]
-      codeLngs[i] = x += dx[i]
+      codeLats[i] = y += codeLats[i]
+      codeLngs[i] = x += codeLngs[i]
     }
   }
   const weightOf = (place: number) => (place < areas ? areaWeights[place] : weights[place - areas])
 
   // Every name once per place, but a name that many towns share as their main one is stored once, for a run of places.
-  const { chars, heads, starts, owners, next, marks, lengths, townKeys, altKeys, codeKeys, keys } = readNames(streams, areas, towns, digits ? 0 : codes)
+  const { chars, heads, starts, owners, next, lengths, townKeys, altKeys, codeKeys, keys } = readNames(streams, areas, towns, digits ? 0 : codes)
   const buckets = heads.length
   /** How many places have this key: the towns up to the next key's. */
   const sharers = (key: number) => (key < townKeys || key >= altKeys ? 1 : (key + 1 < altKeys ? owners[key + 1] : places) - owners[key])
 
-  let sorted: Float64Array | undefined // postcodes, when they're numbers
+  let sorted: Uint32Array | Float64Array | undefined // postcodes, when they're numbers
   if (digits) {
-    sorted = new Float64Array(codes)
+    sorted = digits <= 9 ? new Uint32Array(codes) : new Float64Array(codes)
     for (let i = 0, p = 0, value = 0; i < codes; i++) {
       for (let scale = 1; ; scale *= 128) {
         const byte = streams.code[p++]
@@ -173,23 +179,37 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
   // Names as they're written, put together only when one is shown.
   const keyText = (key: number) => decode(chars.subarray(starts[key], starts[key + 1]))
   const postcode = (id: number) => sorted ? String(sorted[id]).padStart(digits, "0") : keyText(codeKeys + id).toUpperCase()
-  const table = (text: string) => new Map(text ? text.split("\n").map((l) => l.split("\t") as [string, string]) : [])
-  let spelling: { forms: Map<string, string>; joins: Map<string, string>; odd: Map<number, string> } | undefined
-  const written = (place: number) => {
-    if (!spelling) {
-      const odd = new Map<number, string>()
-      const texts = oddText.length ? utf8.decode(oddText).split("\n") : []
-      for (let i = 0, p = 0, number = 0; i < texts.length; i++) {
-        for (let shift = 0; ; shift += 7) {
-          const byte = oddGap[p++]
-          number += (byte & 127) << shift
-          if (byte < 128) break
-        }
-        odd.set(number, texts[i])
-      }
-      spelling = { forms: table(header.forms), joins: table(header.joins), odd }
+  function table(text: string) {
+    const out = new Map<string, string>()
+    for (let start = 0; start < text.length; ) {
+      const tab = text.indexOf("\t", start), end = text.indexOf("\n", tab)
+      out.set(text.slice(start, tab), text.slice(tab + 1, end < 0 ? text.length : end))
+      if (end < 0) break
+      start = end + 1
     }
-    const { forms, joins, odd } = spelling
+    return out
+  }
+  function spellings() {
+    // Store patch offsets instead of decoding tens of thousands of strings on the first hit.
+    const ids = new Uint32Array(oddGap.length), offsets = new Uint32Array(oddGap.length + 1)
+    let count = 0, place = 0, offset = 0
+    for (let p = 0; p < oddGap.length; ) {
+      for (let shift = 0; ; shift += 7) {
+        const byte = oddGap[p++]
+        place += (byte & 127) << shift
+        if (byte < 128) break
+      }
+      ids[count] = place
+      offsets[count++] = offset
+      while (offset < oddText.length && oddText[offset] !== 10) offset++
+      offset++
+    }
+    offsets[count] = offset
+    return { forms: table(header.forms), joins: table(header.joins), ids, offsets, count }
+  }
+  let spelling: ReturnType<typeof spellings> | undefined
+  const written = (place: number) => {
+    const { forms, joins, ids, offsets, count } = spelling ??= spellings()
     let key = place
     if (place >= areas) {
       let [low, high] = [townKeys, altKeys]
@@ -201,7 +221,13 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       key = low - 1
     }
     const plain = restore(keyText(key), forms, joins)
-    return odd.has(place) ? unpatch(plain, odd.get(place)!) : plain
+    let lo = 0, hi = count
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (ids[mid] < place) lo = mid + 1
+      else hi = mid
+    }
+    return lo < count && ids[lo] === place ? unpatch(plain, utf8.decode(oddText.subarray(offsets[lo], offsets[lo + 1] - 1))) : plain
   }
 
   // Postcodes store a rank among nearby towns. The grid is only worth building for completion,
@@ -328,6 +354,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     return { matches, add }
   }
 
+  let marks: Uint32Array | undefined
   /** Names a letter or two off, for the parts of the search that nothing explains yet. */
   function misspelt({ units, flat }: Split, labels: Labels, known: number, add: (key: number, mask: number, edits: number, guessed: number, clash: number) => void) {
     const runs: { i: number; j: number; mask: number; length: number }[] = []
@@ -338,6 +365,15 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
         const length = units[j].end - units[i].start
         if (length >= 5 && length < 60 && mask & ~known & ~labels.dull) runs.push({ i, j, mask, length })
       }
+    if (!runs.length) return
+    if (!marks) {
+      marks = new Uint32Array(codeKeys)
+      for (let k = 0; k < codeKeys; k++) {
+        let mask = 0
+        for (let p = starts[k]; p < starts[k + 1]; p++) if (chars[p] !== 32) mask |= 1 << (chars[p] & 31)
+        marks[k] = mask
+      }
+    }
     runs.sort((a, b) => a.j - a.i - (b.j - b.i) || b.length - a.length)
     for (const { i, mask, length } of runs.slice(0, 10)) {
       let mark = 0
@@ -602,6 +638,11 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
   return {
     country: header.country,
     suggest,
+    dispose() {
+      release(parent, lats, lngs, low, high, top, areaWeights, weights, oddGap, oddText, codeTown,
+        codeLats, codeLngs, sorted, chars, heads, starts, owners, next, lengths, marks, spelling?.ids, spelling?.offsets,
+        grid?.starts, grid?.order, otherKeys?.starts, otherKeys?.order)
+    },
     regionAt(lat, lng) {
       const [y, x] = [(lat - header.lat) * 100, (((lng - header.lng + 540) % 360) - 180) / step]
       let [best, least] = [0, Infinity]
@@ -672,13 +713,15 @@ function readNames(streams: Record<Stream, Uint8Array>, areas: number, towns: nu
   }
   const chars = new Uint8Array(letters)
   let buckets = 1024
-  while (buckets < most) buckets *= 2
+  while (buckets * 4 < most) buckets *= 2
   const last = buckets - 1
-  const heads = new Int32Array(buckets).fill(-1)
+  const Link = most <= 32768 ? Int16Array : Int32Array
+  const heads = new Link(buckets).fill(-1)
   const starts = new Uint32Array(most + 1)
-  const [owners, next, marks, lengths] = [new Uint32Array(most), new Int32Array(most), new Uint32Array(most), new Uint8Array(most)]
+  const owners = Math.max(areas + towns, codes) <= 65536 ? new Uint16Array(most) : new Uint32Array(most)
+  const next = new Link(most), lengths = new Uint8Array(most)
   // Hash, letters and length of the present town up to each of its bytes: the next one shares most of them.
-  const [hashes, seen, counts] = [new Int32Array(1024), new Uint32Array(1024), new Uint8Array(1024)]
+  const hashes = new Int32Array(1024), counts = new Uint8Array(1024)
   hashes[0] = HASH
   const ends = [0, 0, 0]
   let key = 0
@@ -723,12 +766,10 @@ function readNames(streams: Record<Stream, Uint8Array>, areas: number, towns: nu
         from = starts[key - 1]
       }
       let hash = HASH
-      let mark = 0
       let count = 0
       if (section === 1) {
         for (let i = 0; i < shared; i++) chars[end++] = chars[from + i]
         hash = hashes[shared]
-        mark = seen[shared]
         count = counts[shared]
       } else
         for (let i = 0; i < shared; i++) {
@@ -736,7 +777,6 @@ function readNames(streams: Record<Stream, Uint8Array>, areas: number, towns: nu
           chars[end++] = c
           if (c === 32) continue
           hash = Math.imul(hash ^ c, 0x01000193)
-          mark |= 1 << (c & 31)
           count++
         }
       n = shared
@@ -745,12 +785,10 @@ function readNames(streams: Record<Stream, Uint8Array>, areas: number, towns: nu
           chars[end++] = c
           if (c !== 32) {
             hash = Math.imul(hash ^ c, 0x01000193)
-            mark |= 1 << (c & 31)
             count++
           }
           n++
           hashes[n] = hash
-          seen[n] = mark
           counts[n] = count
         }
       else
@@ -758,13 +796,11 @@ function readNames(streams: Record<Stream, Uint8Array>, areas: number, towns: nu
           chars[end++] = c
           if (c === 32) continue
           hash = Math.imul(hash ^ c, 0x01000193)
-          mark |= 1 << (c & 31)
           count++
         }
       const bucket = (hash ^ (hash >>> 15)) & last
       next[key] = heads[bucket]
       heads[bucket] = key
-      marks[key] = mark
       lengths[key] = count
       owners[key] = owner
       starts[++key] = end
@@ -772,7 +808,7 @@ function readNames(streams: Record<Stream, Uint8Array>, areas: number, towns: nu
     ends[section] = key
   }
   const [townKeys, altKeys, codeKeys] = ends
-  return { chars, heads, starts, owners, next, marks, lengths, townKeys, altKeys, codeKeys, keys: key }
+  return { chars, heads, starts, owners, next, lengths, townKeys, altKeys, codeKeys, keys: key }
 }
 
 type Unit = { text: string; start: number; end: number; part: number; digit: boolean; runsOn: boolean }

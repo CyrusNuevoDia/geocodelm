@@ -54,6 +54,34 @@ function synthetic() {
   return result
 }
 
+// Generate person and product names that contain a real place, plus code-like inputs.
+function* distractors(cities: string[]) {
+  const rand = random("join:distractors")
+  const pick = (list: string[]) => list[Math.floor(rand() * list.length)]
+  const nouns = EVERYDAY.filter(w => /^[a-z]{4,}$/.test(w))
+  for (let i = 0; i < 200; i++) {
+    yield pick(cities) + " " + pick(LAST)
+    yield pick(cities) + " " + pick(nouns)
+  }
+  for (let i = 0; i < 80; i++) {
+    const letters = Array.from({ length: 2 + i % 3 }, () => String.fromCharCode(97 + Math.floor(rand() * 26))).join("")
+    yield "<" + letters + ">"
+    yield "=" + letters.toUpperCase() + "(A1,B2)"
+  }
+}
+
+function* formats() {
+  const draw = random("join:units")
+  const units = ["MB", "GB", "TB", "MHz", "kW", "kg", "cm", "mg", "ml", "lb"]
+  for (let i = 0; i < 150; i++) {
+    const number = i % 2 ? 2 ** (i % 14) : 1 + Math.floor(draw() * 999)
+    const noun = EVERYDAY[Math.floor(draw() * EVERYDAY.length)]
+    const initial = Array.from({ length: 2 + i % 3 }, () => String.fromCharCode(65 + Math.floor(draw() * 26))).join("")
+    yield number + " " + units[i % units.length] + (i % 3 ? "" : " " + initial)
+    yield initial + " " + noun
+  }
+}
+
 // Only split membership and a digest of the input enter the exclusion pass. Never
 // inspect an answer or use a label from the other half, even via a different corpus.
 function split() {
@@ -137,17 +165,38 @@ async function collect() {
     const [code, , , , name] = line.split("\t")
     if (code !== "AN" && code !== "CS") add("countries", name, code)
   }
+  const cities: string[] = []
+  const encoding: { query: string; lat: number; lng: number }[] = []
   for (const line of read("data/geonames/cities500.txt").trimEnd().split("\n")) {
     const c = line.split("\t")
-    if (+c[14] >= 250_000 && c[7] !== "PPLX") add("towns", c[1], { lat: +c[4], lng: +c[5] })
+    if (+c[14] < 250_000 || c[7] === "PPLX") continue
+    add("towns", c[1], { lat: +c[4], lng: +c[5] })
+    if (/^[A-Z][a-z]+$/.test(c[1])) cities.push(c[1])
+    if (/^[\p{Script=Latin} ]+$/u.test(c[1]) && /[^\x00-\x7f]/.test(c[1])) {
+      encoding.push({ query: Buffer.from(c[1]).toString("latin1"), lat: +c[4], lng: +c[5] })
+    }
   }
+
+  positives("lookup sights", lookups.filter(r => r.kind === "sight"), 3)
+  for (const text of distractors(cities)) add("distractors", text)
+  // A UTF-8 name read as Latin-1 can look like two unrelated tokens.
+  for (const row of encoding) add("encoding", row.query, row)
+  for (const text of formats()) add("formats", text)
+
   const overlap = new Set(samples.map(r => r.key)).intersection(excluded).size
-  console.log(`Cross-corpus held overlap: ${overlap}, skipped ${skipped} candidates`)
+  console.log(`Cross-corpus held overlap (blanks, regional, outside): ${overlap}, skipped ${skipped} candidates`)
   if (overlap) throw Error("Split isolation failed")
   return samples
 }
 
-const hidden = 4, l2 = 0.0001
+const hidden = 4, l2 = 0.001, epochs = 40
+// Weight the scarce ambiguous cases more than straightforward gazetteer matches.
+const costs: Record<string, number> = {
+  blanks: 32, "blanks real": 24, synthetic: 3, "synthetic given": 6,
+  distractors: 4, formats: 3, encoding: 3, regional: 3,
+  addresses: 4, "addresses given": 4, "area names": 4, "town names": 4,
+  sights: 8, "lookup sights": 8, outside: 8,
+}
 const cutoff = (a: GateAnswer) => (a.isGivenCountry ? 0.05 : 0.2)
 const samples = await collect()
 
@@ -157,10 +206,7 @@ function fit(samples: Sample[]) {
   // correctly located positives, giving the small lookalike sets extra weight.
   const train = samples.flatMap(({ answer, positive, right, text, group }) => {
     if (!answer || answer.confidence < cutoff(answer) || (positive && !right)) return []
-    // Translations, sights and addresses can look like partial name matches.
-    const indirect = group === "sights" || group === "outside" || group.endsWith(" names") || group.startsWith("addresses")
-    const weight = group.startsWith("blanks") ? (positive ? 15 : 12) : !positive ? 3 : indirect ? 4 : 1
-    return [{ x: abstentionFeatures(text, answer), y: +positive, weight }]
+    return [{ x: abstentionFeatures(text, answer), y: +positive, weight: costs[group] ?? 1 }]
   })
   // Each unit stores input weights (including bias) followed by its output weight.
   // Use seeded shuffles and Adam on weighted binary cross-entropy.
@@ -169,7 +215,8 @@ function fit(samples: Sample[]) {
   const w = Float64Array.from({ length: hidden * (width + 1) }, () => 0.5 * (rand() - 0.5))
   const m = new Float64Array(w.length), v = m.slice(), g = m.slice(), h = new Float64Array(hidden)
   let step = 0
-  for (let epoch = 0; epoch < 50; epoch++) {
+  for (let epoch = 0; epoch < epochs; epoch++) {
+    const learningRate = 0.022 * (1 + Math.cos(Math.PI * epoch / epochs)) / 2
     for (let i = train.length - 1; i; i--) {
       const j = Math.floor(rand() * (i + 1)), prev = train[i]
       train[i] = train[j]
@@ -195,7 +242,7 @@ function fit(samples: Sample[]) {
         }
       }
       step++
-      const rate = (0.022 * Math.sqrt(1 - 0.999 ** step)) / (1 - 0.9 ** step)
+      const rate = (learningRate * Math.sqrt(1 - 0.999 ** step)) / (1 - 0.9 ** step)
       for (let j = 0; j < w.length; j++) {
         // Gradient of mean weighted log likelihood minus L2, excluding input biases.
         g[j] /= Math.min(128, train.length - at)
@@ -231,7 +278,10 @@ for (const [group, of] of Map.groupBy(samples, (row) => row.group)) {
   console.log(group, measure, "before", count(before.length), "fit", count(after.length), "5-fold CV", count(cv.length))
   if (group === "admin1" || group === "regions") {
     console.log(group, "answered", count(of.filter(r => accepted(r, weights)).length), "5-fold CV", count(of.filter(r => accepted(r, folds[r.fold])).length))
-    console.log(group, "correct answers retained", `${after.length}/${before.length}`, "5-fold CV", `${cv.length}/${before.length}`)
+  }
+  if (of[0].positive) {
+    const retained = (n: number) => `${n}/${before.length} (${(100 * n / before.length).toFixed(2)}%)`
+    console.log(group, "correct answers retained", retained(after.length), "5-fold CV", retained(cv.length))
   }
 }
 if (process.argv.includes("write")) {

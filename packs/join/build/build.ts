@@ -40,8 +40,8 @@ function preflight() {
   const packs = existsSync(info) ? readFileSync(info, "utf8").split("\n").filter((l) => l && !l.startsWith("#"))
     .map((l) => l.split("\t")[0]).filter((c) => c !== "AN" && c !== "CS").sort() : []
   const inputs = [
-    info, "data/geonames/cities500.txt", "data/geonames/admin1CodesASCII.txt",
-    ...["build/cities.ts", "files.ts", "types.d.ts", "geocoder.ts", "reverse.ts", "marks.ts", "choose.ts", "sights.ts", "weights.ts", "sight-weights.ts"].map((f) => join(here, f)),
+    info, "data/geonames/cities500.txt", "data/geonames/admin1CodesASCII.txt", "data/geonames-all/allCountries.zip",
+    ...["build/cities.ts", "files.ts", "types.d.ts", "geocoder.ts", "suggest-engine.ts", "reverse.ts", "marks.ts", "choose.ts", "sights.ts", "weights.ts", "sight-weights.ts"].map((f) => join(here, f)),
     join(world, "index.js"), join(reverse, "index.js"), ...wasm.map(wasmPath), ...sources.values(),
     ...packs.map((code) => `packs/dist/${code}.bin`), ...trimmed.map(packPath),
     ...packs.filter(hasSights).map((code) => join(sights, code + ".bin")),
@@ -131,10 +131,10 @@ const locate = (path) => urls[path]()
 const keep = (work) => work
 const defaultBudget = import.meta.url.startsWith("file:") && globalThis.process?.versions?.node ? 1.6e9 : 250e6
 `
-  const worker = `
+  const workerAssets = (imports: string[]) => `
 import { env, waitUntil } from "cloudflare:workers"
-${wasm.map((f, i) => `import wasm${i} from "geocodelm/files/wasm/${f}"`).join("\n")}
-const modules = { ${wasm.map((f, i) => `"${f}": wasm${i}`).join(", ")} }
+${imports.map((f, i) => `import wasm${i} from "geocodelm/files/wasm/${f}"`).join("\n")}
+const modules = { ${imports.map((f, i) => `"${f}": wasm${i}`).join(", ")} }
 function locate(path) {
   const from = env.GEOCODELM
   return new URL(path, typeof from === "string" ? new URL(from.replace(/\\/?$/, "/"), "https://geocodelm/") : "https://geocodelm/")
@@ -148,6 +148,45 @@ function hostFetch(url) {
 // Keep a shared transfer alive if the request that started it ends first.
 const keep = (work) => (waitUntil(work.catch(() => {})), work)
 `
+  bundle("world-worker.js", `
+${workerAssets(worldWasm)}
+import { create } from "geocodelm/world.js"
+let model
+async function loadWorld() {
+  const inputs = { ...modules }
+  for (const file of ${JSON.stringify(worldData)}) {
+    const response = await hostFetch(locate("world-" + file + ".bin"))
+    if (!response.ok) throw new Error(file + " answered " + response.status)
+    inputs[file] = await response.arrayBuffer()
+  }
+  const world = await create(inputs)
+  // memory.bin still supplies live views to the model.
+  inputs["places.bin"].transfer?.(0)
+  inputs["weights.bin"].transfer?.(0)
+  return world
+}
+export default {
+  async fetch(request) {
+    if (request.method !== "POST") return new Response(null, { status: 405 })
+    const args = await request.json().catch(() => null)
+    if (!Array.isArray(args) || args[0] !== "forward" || typeof args[1] !== "string")
+      return new Response(null, { status: 400 })
+    model ??= keep(loadWorld().catch(error => {
+      model = undefined
+      throw error
+    }))
+    return Response.json((await model).forward(args[1]))
+  }
+}
+`)
+  const worker = `
+${workerAssets(wasm)}
+async function worldLookup(text) {
+  const response = await env.WORLD.fetch("http://world/", { method: "POST", body: JSON.stringify(["forward", text]) })
+  if (!response.ok) throw new Error("WORLD answered " + response.status)
+  return response.json()
+}
+`
   for (const isWorker of [false, true]) {
     bundle(isWorker ? "worker.js" : "index.js", `
 import { connect } from "${here}/geocoder.ts"
@@ -157,6 +196,7 @@ const countries = ${JSON.stringify(packs)}
 const apart = ${JSON.stringify(apart)}
 const sizes = ${JSON.stringify(Object.fromEntries(names.map((n) => [n, files[n].raw])))}
 function instance(config) {
+  ${isWorker ? 'if (env.WORLD) config = { transport: "http", ...config }' : ""}
   const reader = assetReader(config, "${buildId}", sizes, locate${isWorker ? ", hostFetch" : ""})
   const read = (name) => keep(reader.read(name))
   async function engine(module, prefix, data, wasm) {
@@ -172,9 +212,10 @@ function instance(config) {
     ${["router", "cities", "words", "index", "rare", "suggest"].map((n) => `${n}: () => read("${n}"),`).join("\n    ")}
     pack: (code) => countries.includes(code) ? read(code) : undefined,
     apart: (code) => apart.includes(code) ? read(code + "-sights") : undefined,
+    ${isWorker ? "worldLookup: env.WORLD ? worldLookup : undefined," : ""}
     world: () => keep(engine(import("geocodelm/world.js"), "world", ${JSON.stringify(worldData)}, ${JSON.stringify(worldWasm)})),
     reverse: () => keep(engine(import("geocodelm/reverse.js"), "reverse", ${JSON.stringify(mapData)}, ${JSON.stringify(mapWasm)})),
-  }, ${isWorker ? "Math.min(20e6, config.cacheBytes ?? 20e6)" : "config.cacheBytes ?? defaultBudget"}, config)
+  }, ${isWorker ? "env.WORLD ? 0 : Math.min(20e6, config.cacheBytes ?? 20e6)" : "config.cacheBytes ?? defaultBudget"}, config)
 }
 export function createGeocoder(config = {}) {
   const { open, ...sdk } = instance(config)
@@ -198,6 +239,7 @@ function metadata() {
     types: "./index.d.ts", sideEffects: false,
     exports: {
       ".": { workerd: { types: "./worker.d.ts", default: "./worker.js" }, types: "./index.d.ts", default: "./index.js" },
+      "./world-worker": "./world-worker.js",
       "./files/*": "./files/*", "./manifest.json": "./manifest.json",
     },
   }
@@ -220,8 +262,10 @@ async function verify() {
     const bytes = readFileSync(join(stage, "files/wasm", file))
     if (!bytes.equals(readFileSync(wasmPath(file))) || !WebAssembly.validate(bytes)) throw new Error(`Failed to verify ${file}`)
   }
-  if (manifest.files.suggest.br > 350_000) throw new Error(`suggest.bin exceeds 350 KB (${manifest.files.suggest.br} bytes)`)
+  if (manifest.files.suggest.br > 620_000) throw new Error(`suggest.bin exceeds 620 KB (${manifest.files.suggest.br} bytes)`)
   const pkg = JSON.parse(readFileSync(join(stage, "package.json"), "utf8"))
+  if (pkg.exports["./world-worker"] !== "./world-worker.js" || !statSync(join(stage, "world-worker.js")).size)
+    throw new Error("Missing WORLD worker")
   if (pkg.bin?.geocodelm !== "./cli.js" || !(statSync(join(stage, "cli.js")).mode & 0o111)) throw new Error("Missing CLI")
   for (const name of ["geojson", "maplibre", "leaflet"]) {
     const entry = pkg.exports["./" + name]

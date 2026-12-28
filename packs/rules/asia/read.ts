@@ -10,7 +10,7 @@ export type { Found } from "../../engine/index.ts"
 export type Store = {
   country: string
   level: Uint8Array
-  parent: Int32Array
+  parent: Int16Array | Int32Array
   lat: Float32Array
   lng: Float32Array
   /** How much a place matters, about log10 of its people. */
@@ -32,7 +32,7 @@ const DIGIT = /\p{N}/u, LATIN = /[a-z]/, KANA = /[\u3041-\u3096ー]/, HAN = /\p{
 const LONGEST_LOCAL = 14, LONGEST_LATIN = 30
 /** A character says more than a letter. */
 const heft = (c: string) => (HAN.test(c) || HANGUL.test(c) ? 2.5 : KANA.test(c) ? 2 : 1)
-export const letters = (s: string) => plain(s).replace(/[^a-z]/g, "")
+export const letters = (s: string) => (/^[\x00-\x7f]*$/.test(s) ? s.toLowerCase() : plain(s)).replace(/[^a-z]/g, "")
 const RADIANS = Math.PI / 180
 
 /** How much each sign counts. Set by try/tune.ts on tuning searches. */
@@ -42,6 +42,40 @@ export const SIGNS = {
   /** Letters of a name count in full up to `full`, and then by this share. */
   full: 5, rest: 0.5,
   typed: 1.2, otherKind: 0.7, street: 0.25, loose: 0.6, near: 0.25, beside: 0.8, lead: 0.15, trail: 0.2, road: 3, against: 0.8, other: 2.2, first: 2, short: 3, post: 4, settlement: 0.5, after: 0.15, before: 0.4, chain: 0.5,
+}
+
+// Only for owned storage. The input and stores supplied by the tuning tools belong to the caller.
+export function release(...views: (ArrayBufferView | undefined)[]) {
+  for (const view of views) if (view?.byteLength && view.buffer instanceof ArrayBuffer) view.buffer.transfer?.(0)
+}
+
+// Count keys and UTF-16 units per bucket first, then write directly to their final
+// positions. Keep insertion order within each bucket for ties in both search modes.
+type AddKey = (key: string, id: number, bucket: number) => void
+export function keyIndex(buckets: number, visit: (add: AddKey) => void) {
+  const starts = new Uint32Array(buckets + 1), positions = new Uint32Array(buckets + 1)
+  let wide = false
+  visit((key, _, bucket) => {
+    starts[bucket + 1]++
+    positions[bucket + 1] += key.length
+    if (!wide && /[^\x00-\xff]/.test(key)) wide = true
+  })
+  for (let i = 1; i <= buckets; i++) {
+    starts[i] += starts[i - 1]
+    positions[i] += positions[i - 1]
+  }
+  const count = starts[buckets], length = positions[buckets]
+  const ids = new Uint32Array(count), offsets = new Uint32Array(count + 1)
+  const text = wide ? new Uint16Array(length) : new Uint8Array(length)
+  const cursor = starts.slice()
+  visit((key, id, bucket) => {
+    const i = cursor[bucket]++
+    ids[i] = id
+    offsets[i] = positions[bucket]
+    for (let j = 0; j < key.length; j++) text[positions[bucket]++] = key.charCodeAt(j)
+  })
+  offsets[count] = length
+  return { ids, starts, offsets, text }
 }
 
 export function openStore(store: Store, signs = SIGNS) {
@@ -55,7 +89,12 @@ export function openStore(store: Store, signs = SIGNS) {
     for (const c of plain(text)) out += variants.get(c) ?? c
     return out.replace(/(?<=\p{Script=Han})[ゖけが](?=\p{Script=Han})/gu, "け")
   }
-  const say = (name: string) => (country === "KR" ? hangul([...name]).join("") : [...name].map((c) => sounds.get(c) ?? "").join(""))
+  function say(name: string) {
+    if (country === "KR") return hangul([...name]).join("")
+    let spoken = ""
+    for (const c of name) spoken += sounds.get(c) ?? ""
+    return spoken
+  }
 
   /** Calls back with every key a place is found under. `short` is a name of one character said in Latin letters: it needs its kind. */
   function eachKey(id: number, tell: (key: string, latin: boolean, other: boolean, short: boolean) => void) {
@@ -79,27 +118,38 @@ export function openStore(store: Store, signs = SIGNS) {
     for (const name of store.latins(id)) { tell(spell(letters(name)), true, other, false); other = true }
   }
 
-  // A hash table in three flat arrays, because half a million small lists would take a Worker's memory.
-  const SLOTS = 1 << Math.max(10, Math.ceil(Math.log2(level.length * 2)))
+  // One word per slot. A fingerprint rejects most misses, eachKey checks the full spelling.
+  // Insert in place order so probing also visits homonyms in their original order.
+  const idMask = 2 ** Math.ceil(Math.log2(level.length + 1)) - 1
   const hash = (key: string, latin: boolean) => { let h = latin ? 0x811c9dc5 : 0x1234567; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193); h ^= h >>> 15; return Math.imul(h, 0x2c1b3c6d) >>> 0 }
-  let hashes = new Uint32Array(level.length * 3 + 64), places = new Uint32Array(level.length * 3 + 64), size = 0
-  for (let id = 0; id < level.length; id++) eachKey(id, (key, latin) => {
-    if (key.length < 2) return
-    if (size === hashes.length) { const [a, b] = [new Uint32Array(size * 2), new Uint32Array(size * 2)]; a.set(hashes); b.set(places); hashes = a; places = b }
-    hashes[size] = hash(key, latin); places[size++] = id
-  })
-  const starts = new Uint32Array(SLOTS + 1), slots = new Uint32Array(size), checks = new Uint32Array(size)
-  for (let i = 0; i < size; i++) starts[(hashes[i] & (SLOTS - 1)) + 1]++
-  for (let i = 0; i < SLOTS; i++) starts[i + 1] += starts[i]
-  { const at = starts.slice(); for (let i = 0; i < size; i++) { const to = at[hashes[i] & (SLOTS - 1)]++; slots[to] = places[i]; checks[to] = hashes[i] } }
+  function index(capacity: number): Uint32Array {
+    const slots = new Uint32Array(capacity)
+    let size = 0, id = 0
+    function insert(key: string, latin: boolean) {
+      if (key.length < 2 || size >= capacity) return
+      const h = hash(key, latin)
+      let at = h % capacity
+      while (slots[at]) if (++at === capacity) at = 0
+      slots[at] = (h & ~idMask) | (id + 1)
+      size++
+    }
+    for (; id < level.length; id++) {
+      eachKey(id, insert)
+      if (size > capacity * 0.85) return index(capacity * 2)
+    }
+    return slots
+  }
+  // A completion-only pack never needs the exact lookup table.
+  let table: Uint32Array | undefined
   type Hit = { ids: number[]; short: boolean }
   /** Places by name. Each is twice its number, plus one where it's not the place's first name. */
   function look(key: string, latin: boolean): Hit | undefined {
-    const h = hash(key, latin), slot = h & (SLOTS - 1)
+    const slots = table ??= index(Math.max(256, level.length * (country === "TW" ? 4 : 3)))
+    const h = hash(key, latin)
     let out: Hit | undefined
-    for (let i = starts[slot]; i < starts[slot + 1]; i++) {
-      if (checks[i] !== h) continue
-      const id = slots[i]
+    for (let i = h % slots.length; slots[i]; i = i + 1 === slots.length ? 0 : i + 1) {
+      if ((slots[i] ^ h) & ~idMask) continue
+      const id = (slots[i] & idMask) - 1
       if (out && out.ids.at(-1)! >> 1 === id) continue
       let found = false, first = false, short = true
       eachKey(id, (k, l, other, s) => { if (k === key && l === latin) { if (!found) first = !other; found = true; if (!s) short = false } })
@@ -238,28 +288,30 @@ export function openStore(store: Store, signs = SIGNS) {
   }
 
   /** Names worth guessing at: those of areas and of towns of some size. Made for the first search that needs them. */
-  type Guess = { key: string; ids: number[]; mask: number; latin: boolean }
-  let guesses: Guess[] | undefined
+  function indexGuesses() {
+    const index = keyIndex(2, add => {
+      for (let id = 1; id < level.length; id++) if (level[id] < 4 || weight[id] > 4) {
+        eachKey(id, (key, latin, other) => { if (latin && key.length > 3) add(key, id * 2 + +other, 1) })
+        // Characters are compared with the kind: 横峰县 for 峰县.
+        store.local(id).forEach((name, i) => add(name, id * 2 + +(i > 0), 0))
+      }
+    })
+    const { ids, text, offsets } = index
+    const masks = new Uint32Array(ids.length)
+    for (let i = 0; i < ids.length; i++) {
+      let mask = 0
+      for (let j = offsets[i]; j < offsets[i + 1]; j++) mask |= 1 << (text[j] % 31)
+      masks[i] = mask
+    }
+    return { ...index, masks }
+  }
+  let guesses: ReturnType<typeof indexGuesses> | undefined
   const maskOf = (key: string) => { let m = 0; for (let i = 0; i < key.length; i++) m |= 1 << (key.charCodeAt(i) % 31); return m }
   const bits = (n: number) => { let c = 0; while (n) { n &= n - 1; c++ } return c }
 
   /** Misspelt names: runs of words nothing was found for, against the names of areas and larger towns. */
   function guess(text: Text, used: Match[]): Match[] {
     const { chars, breaks, said } = text
-    if (!guesses) {
-      const by = new Map<string, Guess>()
-      const put = (key: string, id: number, other: boolean, latin: boolean) => {
-        const g = by.get(key + latin)
-        if (!g) by.set(key + latin, { key, ids: [id * 2 + +other], mask: maskOf(key), latin })
-        else if (g.ids.at(-1)! >> 1 !== id) g.ids.push(id * 2 + +other)
-      }
-      for (let id = 1; id < level.length; id++) if (level[id] < 4 || weight[id] > 4) {
-        eachKey(id, (key, latin, other) => { if (latin && key.length > 3) put(key, id, other, true) })
-        // Characters are compared with the kind: 横峰县 for 峰县.
-        store.local(id).forEach((name, i) => put(name, id, i > 0, false))
-      }
-      guesses = [...by.values()]
-    }
     // Areas the search names. Inside one of them a poor match is good enough.
     const named = new Set(used.filter((m) => m.letters > 3).flatMap((m) => m.ids.filter((id) => level[id] === 1 || level[id] === 2)))
     const inside = (id: number) => { for (let up = parent[id]; up > 0; up = parent[up]) if (named.has(up)) return true; return false }
@@ -276,12 +328,25 @@ export function openStore(store: Store, signs = SIGNS) {
         if (latin && ++words > 3 && !KANA.test(chars[j])) break
         if (name.length < (latin ? 4 : 2) || !free(i, j + 1) || (latin && (latinKinds.has(name) || NOISE.has(name) || LATIN_STREET.has(name))) || inRoad(text, i, j + 1) || isStreet(text, j + 1, latin)) continue
         const key = latin ? spell(name) : name, mask = maskOf(key)
-        for (const g of guesses) {
-          if (g.latin !== latin) continue
-          const most = latin ? (g.key.length > 7 ? 2 : 1) : 1
-          if (Math.abs(g.key.length - key.length) > most || bits(g.mask ^ mask) > most * 2) continue
-          const off = distance(g.key, key, most)
-          if (!off || off > most) continue
+        const index = guesses ??= indexGuesses()
+        const { starts, offsets, masks } = index
+        // Only group spellings that survived both the mask and edit distance tests.
+        const hits = new Map<string, { key: string; ids: number[]; off: number }>()
+        for (let k = starts[+latin]; k < starts[+latin + 1]; k++) {
+          const length = offsets[k + 1] - offsets[k]
+          const most = latin && length > 7 ? 2 : 1
+          if (Math.abs(length - key.length) > most || bits(masks[k] ^ mask) > most * 2) continue
+          const word = String.fromCharCode(...index.text.subarray(offsets[k], offsets[k + 1]))
+          const id = index.ids[k], hit = hits.get(word)
+          if (hit) {
+            if (hit.ids.at(-1)! >> 1 !== id >> 1) hit.ids.push(id)
+            continue
+          }
+          const off = distance(word, key, most)
+          if (off && off <= most) hits.set(word, { key: word, ids: [id], off })
+        }
+        for (const g of hits.values()) {
+          const { off } = g
           if (latin) { record(text, out, g.ids, i, j + 1, off === 1 ? 1 : 2, 1 - 0.2 * off - (g.key.length < 6 ? 0.1 : 0)); continue }
           // 朱寨镇 and 水寨镇 differ in one character and are two places, so small places need three that agree.
           const wide = split(g.key, country).stem.length > 3
@@ -397,7 +462,11 @@ export function openStore(store: Store, signs = SIGNS) {
     const more = guess(t, kept)
     return more.length ? weigh(t, [...all, ...more]) : first
   }
-  return { readings, cut, matches, store, groupOf, say, km, fold }
+  function dispose() {
+    release(table)
+    if (guesses) release(...Object.values(guesses))
+  }
+  return { readings, cut, matches, store, groupOf, say, km, fold, dispose }
 }
 
 /** Letters to add, drop, change or swap to get from one to the other. Gives up above `most`. */

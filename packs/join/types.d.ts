@@ -59,6 +59,8 @@ export type BatchOptions = Options & {
   concurrency?: number
 }
 export type PreloadOptions = Pick<Options, "country" | "countries" | "signal"> & {
+  /** Guess a country from the time zone or locale when no country is specified. */
+  auto?: boolean
   router?: boolean
   suggest?: boolean
   reverse?: boolean

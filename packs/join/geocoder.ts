@@ -6,7 +6,11 @@ import { calibrate, type GateAnswer, choose, countriesFor, kilometres, nearness,
 import { MAGIC, parted } from "../sights/format.ts"
 import { openIndex, openSights, openWords, type Index, type Reader, type Sights, type Span } from "../sights/index.ts"
 import { observe, weigh, type Watch, type Seen } from "./sights.ts"
-import { marked, openCities, plain, matchesFilters, openSuggestions, suggestionScore, type SuggestEntry } from "./marks.ts"
+import { marked, openCities, plain, matchesFilters, suggestionScore } from "./marks.ts"
+import {
+  applyContextFilter, dedupeSuggestions, guessCountryFromEnvironment, openSuggestIndex, parseSuggestQuery,
+  querySuggestIndex, type SuggestCandidate, type SuggestIndex,
+} from "./suggest-engine.ts"
 import { ALONE, BOTH } from "./weights.ts"
 import { connectReverse } from "./reverse.ts"
 import type { CandidateOptions, Geocoder, GeocoderConfig, Options, Place, Suggestion, SuggestOptions } from "./types.d.ts"
@@ -14,11 +18,12 @@ export type { Options, Place } from "./types.d.ts"
 
 type ReverseMap = Awaited<ReturnType<Parameters<typeof connectReverse>[0]>>
 type WorldPackage = { forward(text: string): World }
-export type Files = {
+type WorldLookup = (text: string) => Promise<World>
+export type Files = ({ world: () => Promise<WorldPackage>; worldLookup?: WorldLookup } |
+  { world?: undefined; worldLookup: WorldLookup }) & {
   router: () => Promise<ArrayBuffer>
   /** undefined for a country that has no pack. */
   pack: (country: string) => Promise<ArrayBuffer> | undefined
-  world: () => Promise<WorldPackage>
   /** The countries of large cities, from build/cities.ts. */
   cities: () => Promise<ArrayBuffer>
   /** From packs/sights: how names of sights are read, and which countries have them. */
@@ -38,9 +43,8 @@ export type Files = {
 type Answer = GateAnswer
 type Country = Pack & { sights?: Sights }
 type Routes = { router: Router; cities: ReturnType<typeof openCities>; index: Index }
-type Suggestions = ReturnType<typeof openSuggestions>
-type Part = Country | WorldPackage | Routes | Reader | Index | Sights | ReverseMap | Suggestions
-type Search<T> = Generator<string, T, Part | null>
+type Part = Country | WorldPackage | Routes | Reader | Index | Sights | ReverseMap | SuggestIndex
+type Search<T> = Generator<string | { world: string }, T, Part | World>
 /** Below this the packs aren't sure enough, and the world package is asked too. */
 export const UNSURE = 0.9
 /** An answer less likely than this is none. */
@@ -199,7 +203,7 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
     const primary = options.country
     const missing = primary && found.has(primary) ? found.get(primary) === null : given.every(r => found.get(r.country) === null)
     if (useWorld && missing) {
-      const hit = ((yield "world") as WorldPackage).forward(`${text}, ${displayName(given[0].country)}`)
+      const hit = (yield { world: `${text}, ${displayName(given[0].country)}` }) as World
       best = hit && given.some(r => r.country === hit.country) ? [hit] : []
     }
     return finish()
@@ -214,7 +218,7 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
     if (sure()) return finish()
   }
   if (useWorld) {
-    const hit = ((yield "world") as WorldPackage).forward(text)
+    const hit = (yield { world: text }) as World
     if (hit && (!countries || countries.includes(hit.country))) world = hit
     open = plan(world)
     best = yield* answer(open, open.map((r) => r.country), true)
@@ -356,7 +360,10 @@ function query(text: string) {
 
 type Decoded = { part: Part | null; bytes: number }
 async function decode(files: Files, name: string, words?: Reader): Promise<Decoded> {
-  if (name === "world") return { part: await files.world(), bytes: HELD_WORLD }
+  if (name === "world") {
+    if (!files.world) throw new Error("A resident world model is required for synchronous scoring")
+    return { part: await files.world(), bytes: HELD_WORLD }
+  }
   if (name === "reverse") return { part: await files.reverse(), bytes: 60e6 }
   if (name === "router") {
     const [router, cities, index] = await Promise.all([files.router(), files.cities(), files.index()])
@@ -366,7 +373,7 @@ async function decode(files: Files, name: string, words?: Reader): Promise<Decod
     return { part, bytes }
   }
   if (name === "suggest") {
-    const part = openSuggestions(await files.suggest())
+    const part = openSuggestIndex(await files.suggest())
     return { part, bytes: part.bytes }
   }
   if (name === "words" || name === "rare") {
@@ -396,8 +403,7 @@ async function decode(files: Files, name: string, words?: Reader): Promise<Decod
   const asian = new DataView(pack).getUint32(0) === 0x41534941
   const held = pack.byteLength * (asian ? HELD_ASIA : HELD) + 8 * (sights?.length ?? 0)
   const part: Country = withRegions(pack, openPack(pack))
-  // Asian postcodes are read from the original stream. Other readers copy the streams they keep.
-  if (!asian) pack.transfer?.(0)
+  pack.transfer?.(0)
   // Repeated keystrokes and rescoring tend to resolve the same few landmarks.
   const locate = part.regionAt
   const regions = new Map<number, string | null>()
@@ -422,7 +428,10 @@ async function scorer(files: Files, countries: string[], config: GeocoderConfig)
   function inspect(text: string, options: CandidateOptions = {}) {
     const work = search(query(text), clean(options), true, files.watch)
     let step = work.next()
-    while (!step.done) step = work.next(parts.get(step.value) ?? null)
+    while (!step.done) {
+      const request = step.value
+      step = work.next(typeof request === "string" ? parts.get(request) ?? null : (parts.get("world") as WorldPackage).forward(request.world))
+    }
     return step.value
   }
   return {
@@ -446,9 +455,12 @@ function wait<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   })
 }
 
+type Load = (name: string) => Promise<Part | null>
+
 function cache(files: Files, room: number) {
   const held = new Map<string, Decoded>()
-  const pending = new Map<string, Promise<Part | null>>()
+  type Loan = { work: Promise<Part | null>; borrows: number; disposable?: Country }
+  const pending = new Map<string, Loan>()
   let total = 0
   // A Worker may revisit a country before V8 has collected its evicted buffers.
   // Reuse that allocation on explicit loads only. A weak reference never counts as a warm pack.
@@ -477,19 +489,39 @@ function cache(files: Files, room: number) {
     if (name === "world") return HELD_WORLD
     if (name === "router") return 10e6
     if (name === "words" || name === "rare") return 2e6
-    if (name === "suggest") return 6e6
+    if (name === "suggest") return 10e6
     if (name.endsWith("-sights")) return (sizes?.[name] ?? 0) * 10
     if (name.endsWith("-nearby")) return (sizes?.[name.slice(0, 2)] ?? 2e6) * 3
     return (sizes?.[name] ?? 2e6) * (/^(CN|JP|KR|HK|MO|TW)$/.test(name) ? HELD_ASIA : 8)
   }
-  // A request can revisit a pack after another load evicted it, even with no shared cache.
-  async function load(name: string, mine?: Map<string, Part | null>): Promise<Part | null> {
-    if (mine?.has(name)) return mine.get(name)!
-    const part = await shared(name, mine)
-    mine?.set(name, part)
-    return part
+  // Count borrowers before awaiting a shared decode. An aborted caller can release
+  // its loan before the pack exists, in which case the decoder does the cleanup.
+  async function withParts<T>(use: (load: Load) => Promise<T>): Promise<T> {
+    const mine = new Map<string, Loan>()
+    function load(name: string): Promise<Part | null> {
+      const known = mine.get(name)
+      if (known) return known.work
+      const loan = shared(name, load)
+      // The generator extracts the rare countries immediately. Don't keep the
+      // full index alongside subsequent country decodes in a zero-budget worker.
+      if (!room && name === "rare") return loan.work
+      loan.borrows++
+      mine.set(name, loan)
+      return loan.work
+    }
+    try {
+      return await use(load)
+    } finally {
+      for (const loan of mine.values()) {
+        if (--loan.borrows === 0) loan.disposable?.dispose?.()
+      }
+    }
   }
   function retain(name: string, entry: Decoded) {
+    // Sight readers share the same dictionary. Reuse it until GC without
+    // keeping a strong reference or making any country pack reusable.
+    if (!room && files.worldLookup && name === "words" && entry.part)
+      evicted.set(name, { ref: new WeakRef(entry.part), bytes: entry.bytes })
     if (!room || entry.bytes > room) return
     // Sight readers close over the words dictionary. If it couldn't fit, don't
     // keep an unaccounted copy alive through a smaller pack.
@@ -500,37 +532,48 @@ function cache(files: Files, room: number) {
     held.set(name, entry)
     total += entry.bytes
   }
-  function shared(name: string, mine?: Map<string, Part | null>): Promise<Part | null> {
+  function ready(part: Part | null): Loan {
+    return { work: Promise.resolve(part), borrows: 0 }
+  }
+  function shared(name: string, load: Load): Loan {
     const known = peek(name)
-    if (known !== undefined) return Promise.resolve(known)
+    if (known !== undefined) return ready(known)
     const old = evicted.get(name)
     if (old) {
       evicted.delete(name)
       const part = old.ref.deref()
       if (part) {
         retain(name, { part, bytes: old.bytes })
-        return Promise.resolve(part)
+        return ready(part)
       }
     }
-    if (name.endsWith("-sights") && files.sizes && !files.sizes[name]) return Promise.resolve(null)
+    if (name.endsWith("-sights") && files.sizes && !files.sizes[name]) return ready(null)
     const current = pending.get(name)
     if (current) return current
     const country = /^[A-Z]{2}(-(sights|nearby))?$/.test(name)
-    const keys = country ? load("words", mine) : undefined
+    const keys = country ? load("words") : undefined
     async function run() {
-      const words = await keys as Reader | undefined
-      reserve(estimate(name))
-      const entry = await decode(files, name, words)
-      if (pending.get(name) === work) retain(name, entry)
-      return entry.part
+      try {
+        const words = await keys as Reader | undefined
+        reserve(estimate(name))
+        const entry = await decode(files, name, words)
+        if (pending.get(name) === loan) retain(name, entry)
+        // Only a fresh pack that never entered the LRU can be disposed. Evicted
+        // packs can still be promoted through a WeakRef or used by a warm caller.
+        if (country && name.length === 2 && entry.part && held.get(name) !== entry)
+          loan.disposable = entry.part as Country
+        return entry.part
+      } finally {
+        if (pending.get(name) === loan) pending.delete(name)
+        if (!loan.borrows) loan.disposable?.dispose?.()
+      }
     }
     // Queue the fetch too, so no decompressed buffers pile up behind the decoder.
-    const work = (room <= 60e6 ? queue.then(run) : run()).finally(() => {
-      if (pending.get(name) === work) pending.delete(name)
-    })
+    const work = room <= 60e6 ? queue.then(run) : run()
     if (room <= 60e6) queue = work.then(() => {}, () => {})
-    pending.set(name, work)
-    return work
+    const loan: Loan = { work, borrows: 0 }
+    pending.set(name, loan)
+    return loan
   }
   function loadedSights() {
     // Loading the map can evict forward packs. Take only the sight readers the caller was
@@ -543,21 +586,10 @@ function cache(files: Files, room: number) {
     }
     return readers
   }
-  return { load, peek, loadedSights, clear() { held.clear(); pending.clear(); evicted.clear(); total = 0 } }
+  return { withParts, peek, loadedSights, clear() { held.clear(); pending.clear(); evicted.clear(); total = 0 } }
 }
 
-type Ranked = SuggestEntry & { locate?: () => string | null; matchedBy: Suggestion["matchedBy"]; postcode?: string }
-// Punctuation can split a name in one source only (Xi’an and Xian).
-const suggestionName = (name: string) => plain(name).replaceAll(" ", "")
-
-function sameSuggestion(a: Suggestion, b: Ranked) {
-  if (a.country !== b.country) return false
-  if (a.kind === "postcode" && b.kind === "postcode") return a.postcode === b.postcode
-  if (a.kind === "country" && b.kind === "country") return true
-  const locality = (a.kind === "town" || a.kind === "area") && (b.kind === "town" || b.kind === "area")
-  if (a.kind !== b.kind && !locality) return false
-  return kilometres(a, b) <= (locality ? 15 : 2) && suggestionName(a.name) === suggestionName(b.name)
-}
+type Ranked = SuggestCandidate & { matchedBy: Suggestion["matchedBy"] }
 
 function suggestIn(prefix: string, options: SuggestOptions, pack: Country, sights: Sights | undefined, span: Span | undefined, hits: Ranked[]) {
   const { near, kinds, limit = 5 } = options
@@ -589,23 +621,28 @@ function suggestIn(prefix: string, options: SuggestOptions, pack: Country, sight
 export function connect(files: Files, room = 250e6, config: GeocoderConfig = {}) {
   checkConfidence(config.minConfidence)
   if (!Number.isFinite(room) || room < 0) throw new TypeError("cacheBytes must be nonnegative")
-  const { load, peek, loadedSights, clear } = cache(files, room)
-  async function lookup(text: string, options: CandidateOptions) {
-    const mine = new Map<string, Part | null>()
+  const { withParts, peek, loadedSights, clear } = cache(files, room)
+  async function lookup(load: Load, text: string, options: CandidateOptions) {
     const work = search(text, options, !config.fallback || config.fallback === "world", files.watch)
     let step = work.next()
     while (!step.done) {
       const name = step.value
+      if (typeof name !== "string") {
+        const hit = files.worldLookup
+          ? await wait(files.worldLookup(name.world), options.signal)
+          : (await wait(load("world"), options.signal) as WorldPackage).forward(name.world)
+        step = work.next(hit)
+        continue
+      }
       let part
       try {
-        part = await wait(load(name, mine), options.signal)
+        part = await wait(load(name), options.signal)
       } catch (error) {
         options.signal?.throwIfAborted()
         // A missing country still allows the world model to answer. Failed downloads never
         // enter the cache, so the next request retries the country.
         if (!/^[A-Z]{2}(-sights)?$/.test(name) || config.fallback === "none") throw error
         part = null
-        mine.set(name, part)
       }
       step = work.next(part)
     }
@@ -618,8 +655,8 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
   // connectReverse normally keeps its map forever. Share it via the same evictable cache as forward assets.
   function reverse(mode?: string) {
     const loaded = mode === "loaded" ? loadedSights() : undefined
-    return connectReverse(async () => await load("reverse") as ReverseMap, {
-      async landmarks(country, lat, lng, { radiusMeters, limit }) {
+    return connectReverse(() => withParts(async load => await load("reverse") as ReverseMap), {
+      landmarks: (country, lat, lng, { radiusMeters, limit }) => withParts(async load => {
         let sights = loaded?.get(country)
         if (!loaded) {
           const pack = peek(country) as Country | null | undefined
@@ -630,17 +667,17 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
           }
         }
         return sights?.nearby(lat, lng, { radiusMeters, limit }).map(({ name, lat, lng, kind, distanceKm }) => ({ name, lat, lng, kind, distanceKm }))
-      },
+      }),
     })
   }
 
   const sdk: Geocoder = {
     async geocode(text, options = {}) {
-      return (await lookup(query(text), clean(options)))[0] ?? null
+      return (await withParts(load => lookup(load, query(text), clean(options))))[0] ?? null
     },
     async candidates(text, options = {}) {
       const opts = clean(options)
-      return lookup(query(text), { ...opts, limit: opts.limit ?? 5 })
+      return withParts(load => lookup(load, query(text), { ...opts, limit: opts.limit ?? 5 }))
     },
     async geocodeBatch(queries, options = {}) {
       const { concurrency = 8, ...defaults } = clean(options)
@@ -660,23 +697,26 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       await Promise.all(Array.from({ length: Math.min(room <= 60e6 ? 1 : concurrency, queries.length) }, run))
       return result
     },
-    async suggest(input, options = {}) {
-      const prefix = query(input).trim()
+    suggest: (input, options = {}) => withParts(async load => {
+      const raw = query(input)
       const opts = clean(options)
-      if (!prefix || prefix.length > LONGEST) return []
-      const { country, countries, limit = 5, signal, loadPacks } = opts
-      const mine = new Map<string, Part | null>()
-      const global = await wait(load("suggest", mine), signal) as Suggestions
-      const key = plain(prefix)
-      const boundary = /\s$/u.test(input)
-      // Retrieve enough candidates to rerank short prefixes and word boundaries.
-      const search = boundary || key.length <= 4 ? { ...opts, limit: 20 } : opts
-      const hits: Ranked[] = global.search(prefix, search).map((hit) => ({ ...hit, matchedBy: "global" }))
+      if (raw.length > LONGEST) return []
+      const parsed = parseSuggestQuery(raw)
+      const prefix = parsed.placePrefix
+      if (!prefix) return []
+      const { country, countries, limit = 5, signal, loadPacks, kinds, bbox, near } = opts
+      if (country && countries && !countries.includes(country)) return []
+      const global = await wait(load("suggest"), signal) as SuggestIndex
+      const hits: Ranked[] = querySuggestIndex(global, parsed, {
+        limit: Math.max(20, 2 * limit),
+        countries: country ? new Set([country]) : countries && new Set(countries),
+        kinds: kinds && new Set(kinds), bbox, near,
+      }).map(hit => ({ ...hit, matchedBy: "global" }))
       let codes = country ? [country] : countries && countries.length <= 3 ? countries : undefined
       if (!codes && loadPacks) {
         const top = new Set(hits.map((h) => h.country))
         if (!top.size) {
-          const { router } = await wait(load("router", mine), signal) as Routes
+          const { router } = await wait(load("router"), signal) as Routes
           for (const r of router.inspect(prefix, 252, opts).routes) {
             if (!countries || countries.includes(r.country)) top.add(r.country)
             if (top.size === 3) break
@@ -687,18 +727,21 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       let span: Span | null | undefined
       for (const code of codes ?? files.countries) {
         if (countries && !countries.includes(code)) continue
-        const pack = (codes ? await wait(load(code, mine), signal) : peek(code)) as Country | null | undefined
+        const pack = (codes ? await wait(load(code), signal) : peek(code)) as Country | null | undefined
         if (!pack) continue
         const apart = code + "-sights"
-        const sights = pack.sights ?? (codes ? await wait(load(apart, mine), signal) : peek(apart)) as Sights | undefined
+        const sights = pack.sights ?? (codes ? await wait(load(apart), signal) : peek(apart)) as Sights | undefined
         if (span === undefined) {
-          const words = (codes ? await wait(load("words", mine), signal) : peek("words")) as Reader | undefined
+          const words = (codes ? await wait(load("words"), signal) : peek("words")) as Reader | undefined
           // Multi-word misses build a fuzzy index, so only try them in requested packs.
           span = words?.spans(prefix).find((s) => s.covered === 1 && !s.short && !s.common && (codes || s.words === 1)) ?? null
         }
         suggestIn(prefix, opts, pack, sights, span ?? undefined, hits)
       }
+      const { hasTrailingSpace: boundary } = parsed
+      const key = plain(prefix)
       if (boundary || key.length <= 4) for (const hit of hits) {
+        if (hit.matchedBy === "global") continue
         const name = plain(hit.name)
         if (boundary && name.startsWith(key + " ")) hit.score += 2
         if (key.length <= 4 && !opts.near && hit.kind !== "postcode") {
@@ -707,21 +750,21 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
           if (hit.matchedBy === "pack" && /\bairport\b/.test(name)) hit.score -= 3
         }
       }
-      const kept: Suggestion[] = []
-      for (const hit of hits.sort((a, b) => b.score - a.score)) {
-        if (kept.some((k) => sameSuggestion(k, hit))) continue
-        // Resolving a sight's region scans the towns in its pack. Only winners need it.
+      const kept = dedupeSuggestions(applyContextFilter(hits, parsed.contextPrefix), limit)
+      return kept.map(hit => {
         if (hit.locate) hit.region = hit.locate()
-        kept.push({ ...describe(hit, opts), score: hit.score, matchedBy: hit.matchedBy })
-        if (kept.length === limit) break
-      }
-      return kept
-    },
+        return { ...describe(hit, opts), score: hit.score, matchedBy: hit.matchedBy }
+      })
+    }),
     reverseGeocode: (...args) => reverse(args[2]?.landmarks).reverseGeocode(...args),
     reverseGeocodeBatch: (...args) => reverse(args[1]?.landmarks).reverseGeocodeBatch(...args),
     async preload(options = {}) {
       const { country, countries, signal, router, suggest, reverse } = clean(options)
       const names = new Set([...(country ? [country] : []), ...(countries ?? [])])
+      if (options.auto && !names.size) {
+        const guessed = guessCountryFromEnvironment()
+        if (guessed && files.countries.includes(guessed)) names.add(guessed)
+      }
       for (const code of [...names]) names.add(code + "-sights")
       if (router || (!names.size && !suggest && !reverse)) {
         names.add("router")
@@ -729,7 +772,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       }
       if (suggest) names.add("suggest")
       if (reverse) names.add("reverse")
-      for (const name of names) await wait(load(name), signal)
+      for (const name of names) await withParts(load => wait(load(name), signal))
     },
     async clearCache() {
       clear()

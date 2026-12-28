@@ -97,31 +97,53 @@ export type GateAnswer = NonNullable<World> & {
   isGivenCountry?: boolean
 }
 
+// A sight search can be located by its surrounding town even when no sight wins.
+// Treat geographic nouns as evidence for that interpretation, never as a bypass.
+const geographic = /\b(?:airport|station|railway|terminal|port|harbou?r|pier|bridge|park|garden|square|market|street|road|avenue|plaza|beach|island|lake|mountain|river|valley|falls|national|museum|gallery|university|college|stadium|arena|hall|tower|castle|fort|palace|temple|cathedral|church|mosque|monastery|hotel|hospital|zoo|aquarium|monument|memorial|theat(?:er|re)|centre|center|county|district|province|region|city|town|village)\b/
+
 export function abstentionFeatures(text: string, answer: GateAnswer) {
   const { nothing = 0, passes = 1, covered = 0, evidence, name, kind, size = 0 } = answer
-  const alphaLen = (text.match(/\p{L}/gu) ?? []).length
+  const letters = (text.match(/\p{L}/gu) ?? []).length
   const digits = (text.match(/\p{Nd}/gu) ?? []).length
-  const query = plain(text)
-  const wordCount = query.split(" ").length
-  const match = plain(name)
-  const starts = query.startsWith(match + " ")
-  const ends = query.endsWith(" " + match)
-  const codeOnly = !!evidence?.codeOnly || (kind === "postcode" && !covered && alphaLen > 0)
+  const query = plain(text), match = plain(name)
+  const same = query === match, starts = query.startsWith(match + " "), ends = query.endsWith(" " + match)
+  const sight = kind === "sight", area = kind === "area", full = covered >= 0.999
+  const codeOnly = !!evidence?.codeOnly || (kind === "postcode" && !covered && letters > 0)
+  const marked = answer.hasCountryMark || answer.hasStateMark || answer.hasCityMark
+  const comma = /[,،、，]/.test(text), capital = /\p{Lu}/u.test(text)
+  const nonLatin = /[^\p{Script=Latin}\P{L}]/u.test(text)
+  // Folding punctuation into spaces would turn a single hyphenated name into a pair.
+  const words = text.trim().split(/\s+/).length
+  const single = words === 1, pair = words === 2 && !comma && !digits
+  const unmarked = !comma && !marked && !digits
+  const partial = unmarked && !same && !sight && !single
+  const label = /^[a-z]+\d* \d+$/.test(query)
+  const router = Math.log(Math.max(1e-8, nothing) / Math.max(1e-8, 1 - nothing)) / 10
   return [
-    1, nothing, passes, logit(answer.confidence) / 7, covered, +!!evidence?.exact, (evidence?.edits ?? 0) / 2,
-    +!!evidence?.guessedCode, +!!evidence?.farCode, +codeOnly, +(kind === "postcode"), +(kind === "sight"),
+    1, router, passes, logit(answer.confidence) / 7, covered, +!!evidence?.exact, (evidence?.edits ?? 0) / 2,
+    +!!evidence?.guessedCode, +!!evidence?.farCode, +codeOnly, +(kind === "postcode"), +sight,
     +!!answer.hasCountryMark, +!!answer.hasStateMark, +!!answer.hasCityMark, +!!answer.worldAgrees,
-    Math.min(1, wordCount / 6), digits / Math.max(1, digits + alphaLen), Math.min(1, alphaLen / 20),
-    Math.min(1, text.length / 30), size / 8, +!!answer.isGivenCountry,
-    // A correct substring can still describe a person or product. A region, postcode or address separator changes that evidence.
-    +(query === match), +starts, +ends, +(wordCount === 1), +(wordCount === 2),
-    +(wordCount > 3), +!!digits, +!!alphaLen, +/[,،、，]/.test(text), +/\p{Lu}/u.test(text),
-    +/^[A-Z]{2,}$/.test(text), +/[^\p{L}\p{M}\p{N}\s',.‘’\-]/u.test(text),
-    +(kind === "area"), +!!answer.region, +!!evidence, +!!evidence?.postcode,
-    +/^\d{6}$/.test(query), +/^\d{5}(?: \d{4})?$/.test(query), +/\p{Script=Han}/u.test(text),
-    +/^[\p{L}\p{M}]+ [A-Z]{2,3}$/u.test(text), +(query.includes(" ") && !match.includes(" ")),
-    +(wordCount === 2 && !digits && !/[,،、，]/.test(text) && starts),
-    +(query === match && text.trim() === name), match.length / Math.max(query.length, match.length, 1),
+    digits / Math.max(1, digits + letters), Math.min(1, letters / 20), size / 8, +!!answer.isGivenCountry,
+    +same, +starts, +ends, +!!digits, +!!letters, +comma, +capital, +/^[A-Z]{2,}$/.test(text),
+    +area, +!!answer.region, +!!evidence, +!!evidence?.postcode,
+    +/^\d{6}$/.test(query), +/^\d{5}(?: \d{4})?$/.test(query),
+    +(same && text.trim() === name), match.length / Math.max(query.length, match.length, 1),
+    +nonLatin, +single, +pair, +(words >= 3), +(pair && !same && unmarked), +(pair && !same && (starts || ends)),
+    +(pair && !same && /^\p{Lu}\p{Ll}+ \p{Ll}/u.test(text)), +(size > 0 && same),
+    // For sights, size is log10 annual views. Keep popularity separate from town population.
+    +(sight && full), sight ? size / 6 : 0, +(area && full),
+    +(!evidence && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)),
+    +/^\p{Ll}+$/u.test(text), +(query.slice(0, 2) === match.slice(0, 2)), +/^\s*(?:=|<[^>]+>\s*$)/.test(text),
+    +(partial && pair), +(partial && !nonLatin && !capital), +(single && !!answer.worldAgrees),
+    +(single && size >= 4), +(single && query.includes(" ")), +geographic.test(query),
+    +(pair && !same && !sight && /^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u.test(text)),
+    +(partial && pair && text.includes(name)), +(partial && words > 2 && !full), +(partial && !full && !text.includes(name)),
+    +(!single && sight && match.length < query.length / 2), +(single && !size),
+    // Distinguish postal evidence from dates, product labels and measurements.
+    +/^\p{L}+ \d{4,6}$/u.test(query), +/^\d{2}(?:0[1-9]|1[012])(?:0[1-9]|[12]\d|3[01])$/.test(query),
+    +/\(\d+\)/.test(text), +(label && !marked && !starts), +/^\d+ [a-z]{1,3}( |$)/.test(query),
+    +(area && /^\d+$/.test(query)), +/^\d+\s*(?:[kmgpt]i?b|[kmg]hz|[ckm]m|kg|oz|lb|mg|ml|kw|mph|gbps)\b/i.test(text),
+    +/^[a-z]{1,4}\d+\s+[a-z]{2,}$/i.test(text), +/^[A-Z]{2,}\s+\p{L}+$/u.test(text), +(label && !evidence?.exact),
   ]
 }
 

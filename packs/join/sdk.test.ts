@@ -17,7 +17,7 @@ const maine = { lat: 43.66, lng: -70.25 }
 const acrossPacific = [170, -50, -170, 0] as const
 const asset = (name: string) => readFile(resolve(dist, name))
 const manifest = JSON.parse((await asset("manifest.json")).toString())
-assert.ok(manifest.files.suggest.br <= 350_000)
+assert.ok(manifest.files.suggest.br <= 620_000)
 
 // Simulate a CDN that has already decoded Content-Encoding. Use the real bytes for every engine.
 function cdn(beforeRead?: (name: string) => Promise<Response | void>) {
@@ -134,6 +134,16 @@ async function autocomplete() {
     assert.equal(new Set(results.map(h => h.id)).size, results.length, prefix)
     assert.ok(results.length <= 5 && results.every(h => h.matchedBy === "global" && Number.isFinite(h.score)))
   }
+  for (const [prefix, name, country, region] of [
+    ["Springfield, IL", "Springfield", "US", "Illinois"], ["Paris, TX", "Paris", "US", "Texas"],
+    ["Cambridge, UK", "Cambridge", "GB", "England"], ["San Frans", "San Francisco", "US"],
+    ["Tokoy", "Tokyo", "JP"], ["Eifel", "Eiffel Tower", "FR"], ["Liberty", "Statue of Liberty", "US"],
+    ["Fuji", "Mount Fuji", "JP"], ["富士山", "Mount Fuji", "JP"], ["Qui ", "Qui Nhon", "VN"],
+  ]) {
+    const [first] = await sdk.suggest(prefix)
+    assert.deepEqual([first?.name, first?.country], [name, country], prefix)
+    if (region) assert.equal(first.region, region, prefix)
+  }
   const pacific = await sdk.suggest("Auck", { countries: ["NZ", "AU", "FJ", "US"], bbox: acrossPacific, kinds: ["town"] })
   assert.equal(pacific[0]?.name, "Auckland")
   assert.ok(pacific.every(h => h.kind === "town" && (h.lng >= 170 || h.lng <= -170)))
@@ -157,6 +167,10 @@ async function autocomplete() {
   const scoped = await sdk.suggest("Port", { countries: ["US", "CA"], bbox: [-71, 43, -70, 44], kinds: ["town"], limit: 1, near: maine })
   assert.equal(scoped[0]?.region, "Maine")
   assert.ok(scoped[0].distanceKm! < 2)
+  const texas = await sdk.suggest("Paris, TX", { country: "US" })
+  assert.equal(texas[0]?.name, "Paris")
+  assert.ok(texas.every(hit => hit.region === "Texas"))
+  assert.deepEqual(await sdk.suggest("Paris, TX", { country: "FR" }), [])
   const before = paths.length
   assert.ok((await sdk.suggest("941")).some(h => h.kind === "postcode" && h.country === "US"))
   assert.equal(paths.length, before)
@@ -178,6 +192,48 @@ async function autocomplete() {
   const p95 = times.sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1]
   console.log(`suggest.bin ${manifest.files.suggest.br} bytes brotli, warm p95 over ${times.length} global and scoped calls ${p95.toFixed(3)} ms`)
   assert.ok(p95 < 10)
+}
+
+async function autoPreload() {
+  const previous = process.env.TZ
+  try {
+    process.env.TZ = "America/New_York"
+    const { config, paths } = cdn()
+    const sdk = createGeocoder(config)
+    await sdk.preload({ auto: true, country: "JP" })
+    assert.deepEqual(paths, ["words.bin", "JP.bin"])
+    await sdk.preload({ auto: true })
+    assert.deepEqual(paths.slice(2), ["US.bin", "US-sights.bin"])
+    assert.ok((await sdk.suggest("941", { kinds: ["postcode"] })).some(hit => hit.country === "US"))
+  } finally {
+    if (previous === undefined) delete process.env.TZ
+    else process.env.TZ = previous
+  }
+}
+
+async function concurrentBorrowers(cacheBytes: number) {
+  const started = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  const { config, paths } = cdn(async path => {
+    if (path !== "FR.bin") return
+    started.resolve()
+    await release.promise
+  })
+  const sdk = createGeocoder({ ...config, cacheBytes })
+  // FR's lazy region lookup runs after DE loads, by which time both other borrowers have left.
+  const results = sdk.suggest("Tour Eiffel", { countries: ["FR", "DE"], kinds: ["sight"] })
+  await started.promise
+  const preloaded = sdk.preload({ country: "FR" })
+  const controller = new AbortController()
+  const cancelled = sdk.preload({ country: "FR", signal: controller.signal })
+  controller.abort()
+  await assert.rejects(cancelled, { name: "AbortError" })
+  release.resolve()
+  await preloaded
+  const [tower] = await results
+  assert.deepEqual([tower.name, tower.region, tower.matchedBy], ["Eiffel Tower", "Île-de-France", "sight"])
+  assert.equal(paths.filter(path => path === "FR.bin").length, 1)
+  assert.equal((await sdk.geocode("Lyon", { country: "FR" }))?.name, "Lyon")
+  assert.equal(paths.filter(path => path === "FR.bin").length, 2)
 }
 
 async function lifecycle() {
@@ -314,6 +370,9 @@ async function persistence() {
 }
 
 await autocomplete()
+await autoPreload()
+await concurrentBorrowers(0)
+await concurrentBorrowers(2e6)
 await lifecycle()
 await degraded()
 await persistence()
