@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs"
-import { isHeld, placeOf, rows as regional, type Row } from "../../extras/regions/test/rows.ts"
+import { isHeld, placeOf, rows as regional, type Row } from "./regional/rows.ts"
 
 export { isHeld, placeOf, type Row }
 

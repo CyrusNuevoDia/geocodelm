@@ -3,7 +3,7 @@
 // Checks the rows made here by a route that their makers didn't use: the nearest town in cities500 has to be in the row's own country.
 // Prints totals for both halves, and lists odd rows of the tuning half only.
 import { distanceKm, loadPlaces } from "../../bench/places.ts"
-import { rows as earlier } from "../../extras/regions/test/rows.ts"
+import { rows as earlier } from "./regional/rows.ts"
 import { isHeld, placeOf, rows } from "./rows.ts"
 
 const own = rows.slice(earlier.length)

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto"
 import { createReadStream, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { distanceKm } from "../../bench/places.ts"
-import { isHeld, rows as earlier, type Row } from "../../extras/regions/test/rows.ts"
+import { isHeld, rows as earlier, type Row } from "./regional/rows.ts"
 
 const data = new URL("../../data/", import.meta.url).pathname
 const KM = 25

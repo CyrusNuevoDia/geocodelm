@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { distanceKm } from "../../bench/places.ts"
 import { bootstrap, meanOfGroups, percent, wilson } from "../../bench/stats.ts"
-import { isHeld, placeOf, rows } from "../../extras/regions/test/rows.ts"
+import { isHeld, placeOf, rows } from "../test/regional/rows.ts"
 import { openPack, type Found, type Pack } from "./index.ts"
 
 const option = (name: string) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1)

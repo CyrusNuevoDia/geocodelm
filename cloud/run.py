@@ -15,12 +15,13 @@ from pathlib import Path
 
 import modal
 
-REPO = "/Volumes/Code/CyrusNuevoDia/geocodelm"
+LOCAL_REPO = Path(__file__).resolve().parent.parent
+CONTAINER_REPO = Path("/workspace/geocodelm")
 PLACE = "geocodelm"  # the Modal environment and the volume
 LIMIT = 470.0  # dollars. The owner's budget is 500, and the rest is for storage, image builds and rounding.
 CPU, MEMORY = 0.0473, 0.008  # dollars an hour, per core and per GiB, from `modal billing rates` on 2026-12-24
 GPU = {"": 0, "T4": 0.54, "L4": 0.74, "A10G": 0.99, "L40S": 1.99, "A100": 2.19, "A100-80GB": 2.69, "RTX-PRO-6000": 3.39, "H100": 4.29, "B200": 7.49}
-LEDGER = Path(REPO, "data/cloud/ledger.json")
+LEDGER = LOCAL_REPO / "data/cloud/ledger.json"
 
 job = {"gpu": "", "cpu": "4", "memory": "16", "minutes": "10", "note": ""} | json.loads(os.environ.get("CLOUD_JOB", "{}"))
 
@@ -38,7 +39,7 @@ image = (
     .uv_pip_install("torch", "numpy", "pyarrow", "tokenizers", "safetensors", "brotli")
     .run_commands("npm install -g bun playwright", "playwright install --with-deps chromium")
     .env({"NODE_PATH": "/usr/local/lib/node_modules"})
-    .add_local_dir(REPO, "/code", ignore=["data", ".git", "**/work", "**/dist", "**/node_modules", "**/.venv", "**/__pycache__", "**/*.dylib", "**/*.pt"])
+    .add_local_dir(str(LOCAL_REPO), "/code", ignore=["data", ".git", "**/work", "**/dist", "**/node_modules", "**/.venv", "**/__pycache__", "**/*.dylib", "**/*.pt"])
 )
 app = modal.App("geocodelm", image=image)
 volume = modal.Volume.from_name(PLACE, environment_name=PLACE, create_if_missing=True, version=2)
@@ -49,7 +50,7 @@ volume = modal.Volume.from_name(PLACE, environment_name=PLACE, create_if_missing
     timeout=int(float(job["minutes"]) * 60), volumes={"/vol": volume}, max_containers=1, retries=0,
 )
 def work(command):
-    repo, kept = Path(REPO), Path("/vol/tree")
+    repo, kept = CONTAINER_REPO, Path("/vol/tree")
     shutil.copytree("/code", repo)
     Path("/vol/data").mkdir(exist_ok=True)
     (repo / "data").symlink_to("/vol/data")

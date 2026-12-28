@@ -1,4 +1,4 @@
-// node reverse/final/test/check.ts [package folder to plant strips in, or reverse/table/1mb]
+// node reverse/final/test/check.ts [package folder to plant strips in, or reverse/final2/1mb]
 //
 // Tests the test: made-up packages have to score what they deserve, and planted strips have to be found.
 import { spawnSync } from "node:child_process"
@@ -68,7 +68,7 @@ const PLANTED = [
   { level: "town", south: 47.4, north: 47.45, west: 2.0, east: 2.4, as: [48.85, 2.35] },
   { level: "country", south: 5.0, north: 6.0, west: 22.1, east: 22.2, as: [55, -110] },
 ]
-const base = process.argv[2] ?? "reverse/table/1mb"
+const base = process.argv[2] ?? "reverse/final2/1mb"
 const planted = make("planted", `import { open as real } from ${JSON.stringify(pathToFileURL(resolve(realpathSync(resolve(root, base, "dist")), "index.js")).href)}
 const planted = ${JSON.stringify(PLANTED)}
 const at = (lat, lng) => planted.find((p) => lat >= p.south && lat < p.north && lng >= p.west && lng < p.east)?.as ?? [lat, lng]

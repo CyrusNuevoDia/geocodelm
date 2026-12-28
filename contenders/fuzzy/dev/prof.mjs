@@ -1,2 +1,0 @@
-import {readFileSync,readdirSync} from "node:fs"
-const d=process.argv[2];const f=readdirSync(d).filter(x=>x.endsWith("cpuprofile")).sort().at(-1);const p=JSON.parse(readFileSync(d+"/"+f));const self={};const dt=p.timeDeltas;const by=new Map(p.nodes.map(n=>[n.id,n]));p.samples.forEach((s,i)=>{const n=by.get(s);const k=n.callFrame.functionName+" "+n.callFrame.url.split("/").pop()+":"+n.callFrame.lineNumber;self[k]=(self[k]??0)+dt[i]/1000});console.log(Object.entries(self).sort((a,b)=>b[1]-a[1]).slice(0,22).map(([k,v])=>v.toFixed(0).padStart(6)+" "+k).join("\n"))

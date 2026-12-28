@@ -2,7 +2,7 @@
 // Each pack in a process of its own: opening it cold, then searches, then what stays in memory.
 import { spawnSync } from "node:child_process"
 import { readdirSync, readFileSync, statSync } from "node:fs"
-import { isHeld, rows } from "../../extras/regions/test/rows.ts"
+import { isHeld, rows } from "../test/regional/rows.ts"
 
 const [folder, ...asked] = process.argv.slice(2)
 if (!process.env.ONE_PACK) console.log((await import("node:os")).cpus()[0].model)

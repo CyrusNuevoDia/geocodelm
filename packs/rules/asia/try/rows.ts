@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 import { cases, isHeld as isHeldOutside, moreCases } from "../../../../bench/cases.ts"
 import { random, typo } from "../../../../bench/noise.ts"
-import { isHeld, rows } from "../../../../extras/regions/test/rows.ts"
+import { isHeld, rows } from "../../../test/regional/rows.ts"
 import { rows as moreRows } from "../../../test/rows.ts"
 
 export type Row = { country: string; test: string; kind: string; query: string; lat: number; lng: number; km: number; source?: string }

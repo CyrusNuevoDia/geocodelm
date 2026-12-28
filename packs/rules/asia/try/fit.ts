@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs"
 import { isHeld as isHeldOutside } from "../../../../bench/cases.ts"
 import { distanceKm } from "../../../../bench/places.ts"
-import { isHeld, rows as regional } from "../../../../extras/regions/test/rows.ts"
+import { isHeld, rows as regional } from "../../../test/regional/rows.ts"
 import { confidence, features, openPack } from "../open.ts"
 import { largeRows, tuningRows } from "./rows.ts"
 

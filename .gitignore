@@ -10,5 +10,4 @@ work/
 *.pt
 *.o
 *.dump.json
-contenders/fuzzy/dev/samples.jsonl
 **/lab/r-*.json

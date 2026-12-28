@@ -10,7 +10,7 @@ import { searches } from "./searches.ts"
 import { fold, random, typo } from "../../../bench/noise.ts"
 import { distanceKm } from "../../../bench/places.ts"
 import { bootstrap, meanOfGroups, percent, wilson } from "../../../bench/stats.ts"
-import { placeOf } from "../../../extras/regions/test/rows.ts"
+import { placeOf } from "../../test/regional/rows.ts"
 
 const ROOT = new URL("../../../", import.meta.url)
 const args = process.argv.slice(2)

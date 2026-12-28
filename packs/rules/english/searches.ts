@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { cases, isHeld as isHeldCase, moreCases } from "../../../bench/cases.ts"
 import { distanceKm, loadPlaces } from "../../../bench/places.ts"
-import { isHeld as isHeldRow, rows as regional } from "../../../extras/regions/test/rows.ts"
+import { isHeld as isHeldRow, rows as regional } from "../../test/regional/rows.ts"
 
 export type Search = { country: string; set: string; kind: string; source: string; query: string; lat: number; lng: number; km: number }
 

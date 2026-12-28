@@ -7,7 +7,7 @@ import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
-import { isHeld, rows } from "../../extras/regions/test/rows.ts"
+import { isHeld, rows } from "../test/regional/rows.ts"
 
 const RUNS = 5
 const [folder, ...countries] = process.argv.slice(2)

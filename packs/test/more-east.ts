@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fold } from "../../bench/noise.ts"
 import { distanceKm } from "../../bench/places.ts"
-import { isHeld, placeOf, rows as earlier, type Row } from "../../extras/regions/test/rows.ts"
+import { isHeld, placeOf, rows as earlier, type Row } from "./regional/rows.ts"
 
 type Outline = { id: string; level: string; country: string; name: string; lat: number; lng: number; km2: number; province: string | null; around: [string, string][] }
 type Post = { code: string; place: string; state: string; abbr: string; second: string; third: string; lat: number; lng: number; accuracy: number }

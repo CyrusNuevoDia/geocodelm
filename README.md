@@ -126,12 +126,12 @@ Both work in `workerd`, the open-source runtime behind Workers. Nothing has run 
 
 | Folder | What it holds |
 | --- | --- |
-| [`packs/`](packs/NOTES.md) | `geocode()`: the country files, the router and how they're joined |
-| `reverse/final2/` | The map behind `reverseGeocode()`, in four sizes |
-| `forward/final/` | One file for the whole world, in four sizes. The 2 MB one is the second opinion |
+| [`packs/`](packs/NOTES.md) | `geocode()`: the country files, router, sights, and how they're joined |
+| `reverse/final2/` | The map behind `reverseGeocode()`, in four sizes (built from `reverse/final/` and `reverse/labels/`) |
+| `forward/final/` | One file for the whole world, in four sizes. The 2 MB one is the fallback (built from `forward/{both,encoder,table,places,lab}`) |
 | [`bench/`](bench/README.md) | The tests |
 | `page/` | The page that explains and demonstrates it |
-| `contenders/`, `forward/`, `reverse/`, `extras/` | Earlier versions and experiments |
+| `cloud/` | Modal job runner (`cloud/run`, `cloud/get`) |
 | [`PLAN.md`](PLAN.md) | The log of decisions and results |
 
 Everything heavy runs on [Modal](https://modal.com) through `cloud/run`. To build the package from the finished files:

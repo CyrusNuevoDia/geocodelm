@@ -9,7 +9,7 @@ import { createInterface } from "node:readline"
 import { cases, isHeld as isHeldOutside, moreCases } from "../../bench/cases.ts"
 import { fold } from "../../bench/noise.ts"
 import { distanceKm, loadPlaces } from "../../bench/places.ts"
-import { isHeld, type Row } from "../../extras/regions/test/rows.ts"
+import { isHeld, type Row } from "./regional/rows.ts"
 
 const DATA = new URL("../../data/", import.meta.url).pathname
 const NEAR = 25
