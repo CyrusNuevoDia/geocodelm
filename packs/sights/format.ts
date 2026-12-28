@@ -38,7 +38,9 @@ export function parted(file: ArrayBuffer): { pack: ArrayBuffer; sights?: Uint8Ar
   const view = new DataView(file)
   if (file.byteLength < 8 || view.getUint32(0) !== MAGIC) return { pack: file }
   const end = 8 + view.getUint32(4)
-  return { pack: file.slice(8, end), sights: new Uint8Array(file.slice(end)) }
+  if (end > file.byteLength) throw new Error("a wrapped pack ends too early")
+  // Each half can outlive the other in the cache. Copy each directly into its own buffer.
+  return { pack: file.slice(8, end), sights: new Uint8Array(file, end).slice() }
 }
 
 /** The 28 bits of a name that a country's file keeps: three bytes in one stream and half a byte in another. */

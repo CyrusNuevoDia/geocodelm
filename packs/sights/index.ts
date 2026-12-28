@@ -69,22 +69,71 @@ function parts(bytes: Uint8Array, count: number) {
   return { head, take: ((at) => (length: number) => bytes.subarray(at, (at += length)))(4 * count) }
 }
 
-export type Sights = { find(spans: Span[], limit?: number): Sight[] }
+type Landmark = Pick<Sight, "name" | "lat" | "lng" | "views" | "kind">
+export type SightSuggest = Landmark & { score: number }
+export type SightSuggestOptions = { near?: { lat: number; lng: number }; kinds?: readonly Kind[] }
+export type NearbySight = Landmark & { distanceKm: number }
+export type NearbyOptions = { radiusMeters?: number; limit?: number; kinds?: readonly Kind[] }
+export type Sights = {
+  find(spans: Span[], limit?: number): Sight[]
+  suggest(prefix: string, limit?: number, options?: SightSuggestOptions): SightSuggest[]
+  nearby(lat: number, lng: number, options?: NearbyOptions): NearbySight[]
+}
+
 export function openSights(bytes: Uint8Array, keyOf: (name: string) => string): Sights {
+  let source: Uint8Array | undefined = bytes
+  let data: Country
+  function country() {
+    if (source) {
+      data = decode(source)
+      source = undefined
+    }
+    return data
+  }
+  let find: Sights["find"] | undefined
+  let suggest: Sights["suggest"] | undefined
+  let nearby: Sights["nearby"] | undefined
+  return {
+    find: (spans, limit) => (find ??= buildFind(country(), keyOf))(spans, limit),
+    suggest: (prefix, limit, options) => (suggest ??= buildSuggest(country()))(prefix, limit, options),
+    nearby: (lat, lng, options) => (nearby ??= buildNearby(country()))(lat, lng, options),
+  }
+}
+
+type Country = ReturnType<typeof decode>
+function decode(bytes: Uint8Array) {
   const { head: [count, ...sizes], take } = parts(bytes, 9)
-  const [text, lat, lng, views, kinds, counts, prints, halves] = sizes.map(take)
+  const [text, lat, lng, views, types, counts, prints] = sizes.map(take)
   const names = new TextDecoder().decode(text).split("\n")
+  const y = reader(lat), x = reader(lng)
+  const lats = new Uint32Array(count), lngs = new Uint32Array(count)
+  for (let s = 0; s < count; s++) {
+    lats[s] = y()
+    lngs[s] = x()
+  }
+  // Buffer.slice() can be a view in Node. Keep only the streams still needed.
+  const popular = Uint8Array.from(views), kinds = Uint8Array.from(types)
+  const aliases = Uint8Array.from(bytes.subarray(counts.byteOffset - bytes.byteOffset))
+  const printSize = prints.length
+  const latitude = (s: number) => lats[s] * STEP - 90
+  const longitude = (s: number) => lngs[s] * STEP - 180
+  const record = (s: number): Landmark => ({
+    name: names[s], lat: latitude(s), lng: longitude(s), views: popular[s] / 8, kind: KINDS[kinds[s]],
+  })
+  return { count, names, popular, kinds, latitude, longitude, record, aliases, printSize }
+}
+
+function buildFind(country: Country, keyOf: (name: string) => string): Sights["find"] {
+  const { count, names, popular, record, aliases, printSize } = country
+  const counts = aliases.subarray(0, count), prints = aliases.subarray(count, count + printSize), halves = aliases.subarray(count + printSize)
   // Prints and whose they are, in order: PRINT_BITS of the name's, then the sight's number, then whether it's another name of it.
   const all = new Float64Array(count + prints.length / 3)
-  const [lats, lngs] = [new Float64Array(count), new Float64Array(count)], [y, x] = [reader(lat), reader(lng)]
-  const popular = views.slice()
   for (let s = 0, p = 0, n = 0; s < count; s++) {
-    lats[s] = y() * STEP - 90
-    lngs[s] = x() * STEP - 180
     all[n++] = printOf(keyOf(names[s])) * 2 ** 20 + 2 * s
     for (let i = 0; i < counts[s]; i++, p++) all[n++] = ((prints[3 * p] | (prints[3 * p + 1] << 8) | (prints[3 * p + 2] << 16)) + ((halves[p >> 1] >> (p & 1 ? 4 : 0)) & 15) * 2 ** 24) * 2 ** 20 + 2 * s + 1
   }
   all.sort()
+  country.aliases = new Uint8Array(0)
   function named(key: string, others: boolean) {
     const from = printOf(key) * 2 ** 20
     let [low, high] = [0, all.length]
@@ -115,24 +164,117 @@ export function openSights(bytes: Uint8Array, keyOf: (name: string) => string): 
     const out: Sight[] = []
     for (const s of shared.keys()) {
       const own = keyOf(names[s]).split(" "), both = own.reduce((a, w) => a + (said.includes(w) ? weigh(w) : 0), 0), alike = both / (all + own.reduce((a, w) => a + weigh(w), 0) - both)
-      if (alike >= LEAST_ALIKE) out.push({ name: names[s], lat: lats[s], lng: lngs[s], views: popular[s] / 8, kind: KINDS[kinds[s]], covered: (span.covered * both) / all, rest: span.rest, words: span.words, short: false, common: false, alike, lead: 0 })
+      if (alike >= LEAST_ALIKE) out.push({ ...record(s), covered: (span.covered * both) / all, rest: span.rest, words: span.words, short: false, common: false, alike, lead: 0 })
     }
     out.sort((a, b) => b.alike - a.alike || b.views - a.views)
     // The lead here is over the next best in likeness, in the same measure.
     out.forEach((s, i) => (s.lead = i ? 8 * (s.alike - out[0].alike) : out[1] ? 8 * (s.alike - out[1].alike) : 20))
     return out.slice(0, most)
   }
-  return {
-    find(spans, limit = 6) {
-      const out: Sight[] = []
-      for (const { key, covered, rest, words, short, common } of spans) {
-        const same = [...new Set(named(key, covered >= LEAST_OTHER))].sort((a, b) => popular[b] - popular[a])
-        same.slice(0, 40).forEach((s, i) => out.push({ name: names[s], lat: lats[s], lng: lngs[s], views: popular[s] / 8, kind: KINDS[kinds[s]], covered, rest, words, short, common, alike: 1, lead: i ? (popular[s] - popular[same[0]]) / 8 : same.length > 1 ? (popular[s] - popular[same[1]]) / 8 : 20 }))
-        if (out.length >= limit && covered < 0.5) break
+  return function find(spans, limit = 6) {
+    const out: Sight[] = []
+    for (const { key, covered, rest, words, short, common } of spans) {
+      const same = [...new Set(named(key, covered >= LEAST_OTHER))].sort((a, b) => popular[b] - popular[a])
+      same.slice(0, 40).forEach((s, i) => out.push({ ...record(s), covered, rest, words, short, common, alike: 1, lead: i ? (popular[s] - popular[same[0]]) / 8 : same.length > 1 ? (popular[s] - popular[same[1]]) / 8 : 20 }))
+      if (out.length >= limit && covered < 0.5) break
+    }
+    if (!out.some((s) => s.covered > 0.8)) for (const span of spans.filter((s) => s.words > 1 && s.covered >= 0.5).slice(0, 4)) for (const s of similar(span, 2)) if (!out.some((o) => o.lat === s.lat && o.lng === s.lng)) out.push(s)
+    return out
+  }
+}
+
+const RAD = Math.PI / 180, EARTH_KM = 6371
+function distanceKm(lat: number, lng: number, y: number, x: number) {
+  const a = Math.sin((y - lat) * RAD / 2) ** 2 + Math.cos(lat * RAD) * Math.cos(y * RAD) * Math.sin((x - lng) * RAD / 2) ** 2
+  return 2 * EARTH_KM * Math.asin(Math.sqrt(Math.min(1, a)))
+}
+
+const normalized = (name: string) => fold(name).replaceAll(",", " ")
+function buildSuggest({ count, names, record, kinds }: Country): Sights["suggest"] {
+  // Keep one folded string per sight. A word boundary is its offset times count plus the record ID.
+  const folded = names.map(normalized)
+  const entries: number[] = []
+  for (let id = 0; id < count; id++) {
+    entries.push(id)
+    for (let i = 0; i < folded[id].length; i++) {
+      if (folded[id][i] === " ") entries.push((i + 1) * count + id)
+    }
+  }
+  const suffix = (entry: number) => folded[entry % count].slice(Math.floor(entry / count))
+  entries.sort((a, b) => {
+    const left = suffix(a), right = suffix(b)
+    return left < right ? -1 : left > right ? 1 : 0
+  })
+  function lowerBound(key: string) {
+    let lo = 0, hi = entries.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (suffix(entries[mid]) < key) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+  return (prefix, limit = 6, { near, kinds: allowed } = {}) => {
+    const key = normalized(prefix)
+    if (!key || limit <= 0) return []
+    const matches = new Map<number, SightSuggest>()
+    const end = lowerBound(key + "\uffff")
+    for (let i = lowerBound(key); i < end; i++) {
+      const entry = entries[i], id = entry % count
+      if (allowed && !allowed.includes(KINDS[kinds[id]])) continue
+      const sight = record(id)
+      const boost = near ? 6 / (1 + distanceKm(near.lat, near.lng, sight.lat, sight.lng) / 10) : 0
+      const score = sight.views + (entry < count ? 3 : 0) + 2 * key.length / suffix(entry).length + boost
+      if ((matches.get(id)?.score ?? -Infinity) < score) matches.set(id, { ...sight, score })
+    }
+    return [...matches.values()].sort((a, b) => b.score - a.score).slice(0, limit)
+  }
+}
+
+const DEFAULT_KINDS: readonly Kind[] = ["sight", "stop", "nature"]
+const CELLS_PER_DEGREE = 20, COLUMNS = 360 * CELLS_PER_DEGREE
+const cell = (degrees: number) => Math.floor(degrees * CELLS_PER_DEGREE)
+const wrap = (column: number) => ((column % COLUMNS) + COLUMNS) % COLUMNS
+
+function buildNearby({ count, latitude, longitude, kinds, popular, record }: Country): Sights["nearby"] {
+  // A linked list per occupied cell costs one integer per sight, even in sparse regions.
+  const heads = new Map<number, number>(), next = new Int32Array(count)
+  for (let id = 0; id < count; id++) {
+    const key = cell(latitude(id) + 90) * COLUMNS + wrap(cell(longitude(id) + 180))
+    next[id] = heads.get(key) ?? -1
+    heads.set(key, id)
+  }
+  return (lat, lng, { radiusMeters = 2000, limit = 3, kinds: allowed = DEFAULT_KINDS } = {}) => {
+    if (!(Math.abs(lat) <= 90) || !Number.isFinite(lng) || !(radiusMeters >= 0) || limit <= 0) return []
+    lng %= 360
+    const radius = radiusMeters / 1000, angle = radius / EARTH_KM
+    const dy = angle / RAD
+    // A spherical cap touching either pole spans every longitude.
+    const dx = Math.abs(lat) + dy >= 90 ? 180 : Math.asin(Math.sin(angle) / Math.cos(lat * RAD)) / RAD
+    const south = cell(Math.max(0, lat + 90 - dy)), north = cell(Math.min(180, lat + 90 + dy))
+    const west = cell(lng + 180 - dx), width = Math.min(COLUMNS, cell(lng + 180 + dx) - west + 1)
+    const matches: { id: number; distance: number; score: number }[] = []
+    function visit(head: number) {
+      for (let id = head; id !== -1; id = next[id]) {
+        if (!allowed.includes(KINDS[kinds[id]])) continue
+        const distance = distanceKm(lat, lng, latitude(id), longitude(id))
+        if (distance > radius) continue
+        // Each doubling of distance beyond 250 m costs about two doublings of views.
+        const score = popular[id] / 8 - 2 * Math.log2(1 + distance / 0.25)
+        matches.push({ id, distance, score })
       }
-      if (!out.some((s) => s.covered > 0.8)) for (const span of spans.filter((s) => s.words > 1 && s.covered >= 0.5).slice(0, 4)) for (const s of similar(span, 2)) if (!out.some((o) => o.lat === s.lat && o.lng === s.lng)) out.push(s)
-      return out
-    },
+    }
+    if ((north - south + 1) * width > heads.size) {
+      for (const [key, head] of heads) {
+        const row = Math.floor(key / COLUMNS)
+        if (row >= south && row <= north && wrap(key % COLUMNS - west) < width) visit(head)
+      }
+    } else {
+      for (let row = south; row <= north; row++)
+        for (let i = 0; i < width; i++) visit(heads.get(row * COLUMNS + wrap(west + i)) ?? -1)
+    }
+    matches.sort((a, b) => b.score - a.score || a.distance - b.distance)
+    return matches.slice(0, limit).map(({ id, distance }) => ({ ...record(id), distanceKm: Math.round(distance * 1000) / 1000 }))
   }
 }
 

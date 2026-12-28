@@ -29,7 +29,7 @@ export function keyMaker({ words, endings }: Words, steps: Steps = ALL) {
   function read(word: string) {
     const known = seen.get(word)
     if (known) return known
-    if (seen.size > 200_000) seen.clear()
+    if (seen.size >= 16_384) seen.clear()
     const out = parts(word).map(loose)
     seen.set(word, out)
     return out

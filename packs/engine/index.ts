@@ -1,8 +1,41 @@
 // Reads one country's pack: openPack(bytes).find("Shibuya, Tokyo"). No dependencies, and the same in Node, browsers and Workers.
 import { fold, folder, RUNS_ON } from "./fold.ts"
 import { alphabet, HASH, mix, restore, STREAMS, unpatch, type Header, type Stream } from "./format.ts"
-import { openPack as openAsian } from "../rules/asia/open.ts"
+import { groupBy, openPack as openAsian, prefixRange, suggestions } from "../rules/asia/open.ts"
 import { RANK, SURE } from "./weights.ts"
+
+export type MatchEvidence = {
+  /** An exact normalized name or stored postcode, without guessing. */
+  exact: boolean
+  /** Spelling edit distance, including transpositions. */
+  edits: 0 | 1 | 2
+  /** The pack substituted a nearby stored postcode. */
+  guessedCode?: boolean
+  /** The postcode was far from this town or area. */
+  farCode?: boolean
+  /** Only the postcode matched, leaving words unexplained. */
+  codeOnly?: boolean
+  /** The matched postcode for a postcode result. */
+  postcode?: string
+}
+
+export type SuggestOptions = {
+  near?: { lat: number; lng: number }
+  kinds?: readonly ("town" | "area" | "postcode")[]
+}
+
+export type SuggestHit = {
+  name: string
+  region: string | null
+  country: string
+  lat: number
+  lng: number
+  kind: "town" | "area" | "postcode"
+  size?: number
+  postcode?: string
+  /** Comparable relevance score (higher is better). */
+  score: number
+}
 
 export type Found = {
   name: string
@@ -17,10 +50,12 @@ export type Found = {
   covered: number
   /** About log10 of its people. */
   size?: number
+  evidence?: MatchEvidence
 }
 export type Pack = {
   country: string
   find(text: string, limit?: number): Found[]
+  suggest(prefix: string, limit?: number, options?: SuggestOptions): SuggestHit[]
   /** The region of the town nearest to a point. */
   regionAt(lat: number, lng: number): string | null
 }
@@ -136,6 +171,8 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
   }
 
   // Names as they're written, put together only when one is shown.
+  const keyText = (key: number) => decode(chars.subarray(starts[key], starts[key + 1]))
+  const postcode = (id: number) => sorted ? String(sorted[id]).padStart(digits, "0") : keyText(codeKeys + id).toUpperCase()
   const table = (text: string) => new Map(text ? text.split("\n").map((l) => l.split("\t") as [string, string]) : [])
   let spelling: { forms: Map<string, string>; joins: Map<string, string>; odd: Map<number, string> } | undefined
   const written = (place: number) => {
@@ -163,22 +200,39 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       }
       key = low - 1
     }
-    const plain = restore(decode(chars.subarray(starts[key], starts[key + 1])), forms, joins)
+    const plain = restore(keyText(key), forms, joins)
     return odd.has(place) ? unpatch(plain, odd.get(place)!) : plain
   }
 
-  /** The town a postcode is named after, or else the nearest. */
-  const townOf = (code: number) => {
+  // Postcodes store a rank among nearby towns. The grid is only worth building for completion,
+  // where several postcodes need names at once. Hash collisions just add distant candidates.
+  const cell = (y: number, x: number) => Math.floor(y / REACH) * 128 + Math.floor(x / REACH)
+  let grid: ReturnType<typeof groupBy> | undefined
+  function townOf(code: number, suggest = false) {
     const nearest: { place: number; far: number }[] = []
     const count = (codeTown[code] ?? 0) + 1
-    for (let place = areas; place < places; place++) {
+    const consider = (place: number) => {
       const far = (lats[place] - codeLats[code]) ** 2 + (lngs[place] - codeLngs[code]) ** 2
-      if (nearest.length === count && far >= nearest[count - 1].far) continue
       let to = nearest.length
-      while (to && nearest[to - 1].far > far) to--
+      // Equal distances are ordered by town ID, even when we visit cells out of order.
+      while (to && (nearest[to - 1].far > far || (nearest[to - 1].far === far && nearest[to - 1].place > place))) to--
+      if (to === count) return
       nearest.splice(to, 0, { place, far })
       if (nearest.length > count) nearest.pop()
     }
+    if (suggest && towns > 2000) {
+      grid ??= groupBy(towns, 16384, (i) => cell(lats[areas + i], lngs[areas + i]) & 16383)
+      const at = cell(codeLats[code], codeLngs[code])
+      for (let dy = -128; dy <= 128; dy += 128)
+        for (let dx = -1; dx <= 1; dx++) {
+          const bucket = (at + dy + dx) & 16383
+          for (let i = grid.starts[bucket]; i < grid.starts[bucket + 1]; i++) consider(areas + grid.order[i])
+        }
+      // Outside the nine cells a town must be at least REACH steps away.
+      if (nearest.length === count && nearest[count - 1].far < REACH ** 2) return nearest[count - 1].place
+      nearest.length = 0
+    }
+    for (let place = areas; place < places; place++) consider(place)
     return nearest.at(-1)?.place ?? 0
   }
 
@@ -456,8 +510,97 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     return region
   }
 
+  function describe(place: number) {
+    const region = regionOf(place)
+    return {
+      name: written(place),
+      region: region > 0 && region !== place ? written(region) : null,
+      country: header.country,
+      size: +(weightOf(place) / 3).toFixed(2),
+    }
+  }
+
+  // Bucket areas and aliases by the first byte and, in larger packs, five bits of
+  // the second. Prefix equality can be checked directly against the packed bytes.
+  const otherKey = (i: number) => i < areas ? i : altKeys + i - areas
+  let otherKeys: ReturnType<typeof groupBy> | undefined
+
+  // Cache only large ranges. An ordinary keystroke can then merge their best towns with the aliases and areas.
+  let popular: Map<string, { id: number; score: number }[]> | undefined
+  function suggest(prefix: string, limit = 5, options: SuggestOptions = {}): SuggestHit[] {
+    const query = rules.name(prefix).replace(/,/g, " ").trim()
+    if (!query || !(limit > 0)) return []
+    const { kinds, near } = options
+    const wantTowns = !kinds || kinds.includes("town"), wantAreas = !kinds || kinds.includes("area")
+    const best = suggestions(limit, near)
+    const lat = (id: number) => header.lat + (id >= places ? codeLats[id - places] : lats[id]) * 0.01
+    const lng = (id: number) => ((header.lng + (id >= places ? codeLngs[id - places] : lngs[id]) * step + 540) % 360) - 180
+    const bytes = encode(query), length = bytes.length
+    const names = (key: number, into: typeof best) => {
+      const ratio = length / (starts[key + 1] - starts[key])
+      const bonus = 2 * ratio + (ratio === 1 ? 1 : 0) - (key >= altKeys ? 0.75 : 0) - (owners[key] < areas ? 0.4 : 0)
+      const end = owners[key] + sharers(key)
+      for (let id = owners[key]; id < end; id++) {
+        into.add(id, weightOf(id) / 3 + bonus, lat(id), lng(id))
+      }
+    }
+    if (wantTowns) {
+      const [lo, hi] = prefixRange(query, townKeys, altKeys, keyText)
+      if (hi - lo > 2000 && !near && limit <= 20) {
+        popular ??= new Map()
+        let top = popular.get(query)
+        if (!top) {
+          const bucket = suggestions(20)
+          for (let k = lo; k < hi; k++) names(k, bucket)
+          top = bucket.top
+          popular.set(query, top)
+        }
+        for (const { id, score } of top) best.add(id, score, lat(id), lng(id))
+      } else for (let k = lo; k < hi; k++) names(k, best)
+    }
+    if (wantTowns || wantAreas) {
+      const count = areas + codeKeys - altKeys
+      const width = count > 8192 ? 32 : 1
+      const { starts: offsets, order } = otherKeys ??= groupBy(count, 256 * width, (i) => {
+        const start = starts[otherKey(i)]
+        return chars[start] * width + (chars[start + 1] & (width - 1))
+      })
+      const first = bytes[0] * width + (bytes[1] & (width - 1))
+      const last = offsets[first + (length === 1 ? width : 1)]
+      outer: for (let i = offsets[first]; i < last; i++) {
+        const key = otherKey(order[i]), start = starts[key]
+        if (starts[key + 1] - start < length || !(owners[key] < areas ? wantAreas : wantTowns)) continue
+        for (let j = 1; j < length; j++) if (chars[start + j] !== bytes[j]) continue outer
+        names(key, best)
+      }
+    }
+    const code = query.replaceAll(" ", "")
+    if ((!kinds || kinds.includes("postcode")) && code.length >= 2) {
+      if (sorted && code.length <= digits && /^\d+$/.test(code)) {
+        const scale = 10 ** (digits - code.length)
+        const lo = codeBelow(+code * scale - 1) + 1, hi = codeBelow((+code + 1) * scale - 1) + 1
+        for (let i = lo; i < hi; i++) {
+          const id = places + i
+          best.add(id, 5 + code.length / digits + (code.length === digits ? 2 : 0), lat(id), lng(id))
+        }
+      } else if (!sorted) {
+        const [lo, hi] = prefixRange(code, codeKeys, keys, keyText)
+        for (let k = lo; k < hi; k++) {
+          const id = places + owners[k]
+          best.add(id, 5 + code.length / lengths[k] + (code.length === lengths[k] ? 2 : 0), lat(id), lng(id))
+        }
+      }
+    }
+    return best.top.map(({ id, score }) => ({
+      ...describe(id >= places ? townOf(id - places, true) : id), lat: +lat(id).toFixed(4), lng: +lng(id).toFixed(4), score,
+      kind: id >= places ? "postcode" : id < areas ? "area" : "town",
+      ...(id >= places && { postcode: postcode(id - places) }),
+    }))
+  }
+
   return {
     country: header.country,
+    suggest,
     regionAt(lat, lng) {
       const [y, x] = [(lat - header.lat) * 100, (((lng - header.lng + 540) % 360) - 180) / step]
       let [best, least] = [0, Infinity]
@@ -477,20 +620,24 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
         // A town and the area named after it are one answer.
         if (shown.some((s) => Math.abs(s.lat - c.lat) < 0.15 && Math.abs(s.lng - c.lng) < 0.2)) continue
         shown.push(c)
-        let place = c.place
-        if (place >= places) place = townOf(place - places)
-        const region = regionOf(place)
+        const code = c.place >= places
+        const edits = c.features[10] ? 2 : c.features[9] ? 1 : 0
+        const guessed = !!c.features[11]
+        const evidence: MatchEvidence = { exact: !edits && !guessed, edits }
+        if (code) {
+          evidence.postcode = postcode(c.place - places)
+          if (guessed) evidence.guessedCode = true
+          if (!c.sure[0] && c.sure[3]) evidence.codeOnly = true
+        } else if (c.features[24]) evidence.farCode = true
         const logit = c.sure.reduce((sum, v, i) => sum + v * SURE.weights[i], SURE.bias)
         found.push({
-          name: written(place),
-          region: region > 0 && region !== place ? written(region) : null,
-          country: header.country,
+          ...describe(code ? townOf(c.place - places) : c.place),
           lat: +c.lat.toFixed(4),
           lng: +c.lng.toFixed(4),
-          kind: c.place >= places ? "postcode" : c.place < areas ? "area" : "town",
+          kind: code ? "postcode" : c.place < areas ? "area" : "town",
           confidence: +(1 / (1 + Math.exp(-logit))).toFixed(4),
           covered: +c.sure[0].toFixed(3),
-          size: +(weightOf(place) / 3).toFixed(2),
+          evidence,
         })
       }
       return found

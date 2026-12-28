@@ -1,9 +1,20 @@
 import { features, namesIn, openKnown, words, type Word } from "./text.ts"
 
 export type Route = { country: string; probability: number }
+export type RouteInspection = {
+  /** Continuous probability in [0, 1] that the input names no place (softmax class 0). */
+  nothing: number
+  /** Ranked candidate countries (probabilities normalized over 1 - nothing), always populated when input has words. */
+  routes: Route[]
+  /** Default bar and barGiven thresholds stored in router.bin header. */
+  bar: number
+  barGiven: number
+}
 /** What a caller may know besides the text: the country itself, or a point near the place. */
 export type Given = { country?: string; near?: { lat: number; lng: number } }
 export type Router = {
+  /** The no-place probability and ranked countries before applying either threshold. */
+  inspect(text: string, limit?: number, given?: Given): RouteInspection
   /** The countries a search may be about, best first. Empty for what isn't a place. */
   route(text: string, limit?: number, given?: Given): Route[]
   /** The network's own score for each country, for the builder. Place 0 is "no place". */
@@ -13,6 +24,15 @@ export type Router = {
 }
 /** `where` the name stands: 0 it's the whole search, 1 at its end, 2 elsewhere. */
 export type Raise = { country: number; boost: number; where: number }
+
+export const ROUTER_BARS = [0.02, 0.1, 0.2, 0.5, 0.8] as const
+/** Fraction of the five thresholds passed. Compares the decimal bars directly, without a Float32 header round trip. */
+export function passesFromNothing(nothing: number, hasWords = true): number {
+  if (!hasWords) return 0
+  let passed = 0
+  for (const bar of ROUTER_BARS) if (nothing <= bar) passed++
+  return passed / ROUTER_BARS.length
+}
 
 const SURE = Math.log(49) // a stored name alone gives its countries 98% together
 const MOST = 14 // no name raises a country by more than this
@@ -94,19 +114,28 @@ export function openRouter(bytes: ArrayBuffer): Router {
     return 111 * Math.hypot(y, Math.min(across(lng), across(lng + 360), across(lng - 360)) * Math.cos((lat * Math.PI) / 180))
   }
 
+  function inspect(text: string, limit = 3, given: Given = {}): RouteInspection {
+    const list = words(text)
+    if (!list.length) return { nothing: 1, routes: [], bar, barGiven }
+    const scores = read(text, list)
+    for (const { country, boost, where } of raises(list)) scores[country + 1] += boost * [whole, end, inside][where]
+    if (given.near) for (let c = 0; c < countries; c++) scores[c + 1] += nearWeight * Math.exp(-kmFrom(given.near, c) / nearKm)
+    const [nothing, ...chances] = softmax(scores, temperature)
+    const place = Math.max(1e-12, 1 - nothing)
+    const routes = given.country
+      ? [{ country: given.country.toUpperCase(), probability: 1 }]
+      : codes.map((country, c) => ({ country, probability: chances[c] / place })).sort((a, b) => b.probability - a.probability).slice(0, limit)
+    return { nothing, routes, bar, barGiven }
+  }
+
   return {
     read,
     raises: (text) => raises(words(text)),
+    inspect,
     route(text, limit = 3, given = {}) {
-      const list = words(text)
-      if (!list.length) return []
-      const scores = read(text, list)
-      for (const { country, boost, where } of raises(list)) scores[country + 1] += boost * [whole, end, inside][where]
-      if (given.near) for (let c = 0; c < countries; c++) scores[c + 1] += nearWeight * Math.exp(-kmFrom(given.near, c) / nearKm)
-      const [nothing, ...chances] = softmax(scores, temperature)
-      if (nothing > (given.country ? barGiven : bar)) return []
-      if (given.country) return [{ country: given.country.toUpperCase(), probability: 1 }]
-      return codes.map((country, c) => ({ country, probability: chances[c] / (1 - nothing) })).sort((a, b) => b.probability - a.probability).slice(0, limit)
+      const { nothing, routes } = inspect(text, limit, given)
+      if (!routes.length || nothing > (given.country ? barGiven : bar)) return []
+      return routes
     },
   }
 }

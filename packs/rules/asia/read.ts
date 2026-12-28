@@ -2,8 +2,9 @@
 // every name found in it is a possible answer, and the areas around that answer count when the search names them too.
 import { GROUPS, KINDS, LATIN_KINDS, LATIN_STREET, LOCAL_NOISE, NOISE, PEOPLE_AT, SAID, STREET, split, type Group } from "./kinds.ts"
 import { hangul, plain, romaji, spellings, wade } from "./sound.ts"
+import type { MatchEvidence } from "../../engine/index.ts"
 
-export type Found = { name: string; region: string | null; country: string; lat: number; lng: number; kind: "town" | "area" | "postcode"; confidence: number; covered: number; size?: number }
+export type { Found } from "../../engine/index.ts"
 
 /** Everything a pack holds, one entry a place. Parents come before their children. */
 export type Store = {
@@ -23,9 +24,9 @@ export type Store = {
   post(code: string): number
 }
 
-type Match = { ids: number[]; others: number[]; start: number; end: number; letters: number; typed: 0 | 1 | 2; group: Group; street: boolean; short: boolean; quality: number; loose: boolean }
+type Match = { ids: number[]; others: number[]; start: number; end: number; letters: number; typed: 0 | 1 | 2; group: Group; street: boolean; short: boolean; quality: number; loose: boolean; edits?: MatchEvidence["edits"] }
 /** An answer with what speaks for it. `score` ranks answers to one search. The rest is for the confidence. */
-export type Reading = { id: number; score: number; covered: number; before: number; after: number; levels: number; typed: number; quality: number; post: boolean; margin: number; rivals: number; letters: number; street: boolean; left: number }
+export type Reading = { id: number; score: number; covered: number; before: number; after: number; levels: number; typed: number; quality: number; post: boolean; margin: number; rivals: number; letters: number; street: boolean; left: number; edits?: MatchEvidence["edits"]; postcode?: string; farCode?: boolean }
 
 const DIGIT = /\p{N}/u, LATIN = /[a-z]/, KANA = /[\u3041-\u3096ー]/, HAN = /\p{Script=Han}/u, HANGUL = /[\uac00-\ud7a3]/
 const LONGEST_LOCAL = 14, LONGEST_LATIN = 30
@@ -281,23 +282,23 @@ export function openStore(store: Store, signs = SIGNS) {
           if (Math.abs(g.key.length - key.length) > most || bits(g.mask ^ mask) > most * 2) continue
           const off = distance(g.key, key, most)
           if (!off || off > most) continue
-          if (latin) { record(text, out, g.ids, i, j + 1, true, 1 - 0.2 * off - (g.key.length < 6 ? 0.1 : 0)); continue }
+          if (latin) { record(text, out, g.ids, i, j + 1, off === 1 ? 1 : 2, 1 - 0.2 * off - (g.key.length < 6 ? 0.1 : 0)); continue }
           // 朱寨镇 and 水寨镇 differ in one character and are two places, so small places need three that agree.
           const wide = split(g.key, country).stem.length > 3
           const close = g.ids.filter((n) => inside(n >> 1) && (wide || level[n >> 1] < 4)), ids = close.length ? close : g.key.length > 3 || (g.key.length > 2 && key.length > 2) ? g.ids : []
-          if (ids.length) out.push({ ids: ids.map((n) => n >> 1), others: ids.filter((n) => n & 1).map((n) => n >> 1), start: i, end: j + 1, letters: key.length * 2.3, typed: 2, group: "", street: false, short: false, quality: close.length ? 0.6 : 0.5, loose: false })
+          if (ids.length) out.push({ ids: ids.map((n) => n >> 1), others: ids.filter((n) => n & 1).map((n) => n >> 1), start: i, end: j + 1, letters: key.length * 2.3, typed: 2, group: "", street: false, short: false, quality: close.length ? 0.6 : 0.5, loose: false, edits: 1 })
         }
       }
     }
     return out
   }
-  function record({ chars, breaks }: Text, out: Match[], ids: number[], start: number, stop: number, latin: boolean, quality: number) {
-    const text = { chars, breaks, said: chars, roads: [] }
+  function record({ chars, breaks }: Text, out: Match[], ids: number[], start: number, stop: number, edits: 1 | 2, quality: number) {
+    const text = { chars, breaks, said: chars, roads: [], posts: [] }
     for (const [group, some] of Map.groupBy(ids, (n) => groupOf(n >> 1))) {
-      const kind = kindAt(text, stop, latin, group)
+      const kind = kindAt(text, stop, true, group)
       let size = 0
       for (let i = start; i < kind.end; i++) size += heft(chars[i]) * (i < stop ? 1 : 0.7)
-      out.push({ ids: some.map((n) => n >> 1), others: some.filter((n) => n & 1).map((n) => n >> 1), start, end: kind.end, letters: size, typed: kind.typed, group, street: false, short: false, quality, loose: false })
+      out.push({ ids: some.map((n) => n >> 1), others: some.filter((n) => n & 1).map((n) => n >> 1), start, end: kind.end, letters: size, typed: kind.typed, group, street: false, short: false, quality, loose: false, edits })
     }
   }
 
@@ -313,7 +314,7 @@ export function openStore(store: Store, signs = SIGNS) {
     const { chars, breaks, posts } = text
     const total = chars.length
     /** Letters that say something about the place: not numbers, and not words such as "road" or "room". */
-    const worth = chars.map((c) => (DIGIT.test(c) ? 0 : heft(c)))
+    const worth: number[] = chars.map((c) => (DIGIT.test(c) ? 0 : heft(c)))
     for (let i = 0; i < total; i++) if (breaks[i] && LATIN.test(chars[i])) {
       let j = i, word = ""
       do word += chars[j++]; while (j < total && !breaks[j])
@@ -353,7 +354,8 @@ export function openStore(store: Store, signs = SIGNS) {
       if (cityFirst && !m.typed && m.group !== "city" && (level[id] === 1 || m.group === "county")) score -= signs.first
       if (m.street) score -= signs.road
       if (m.short && levels < 2) score -= signs.short
-      const post = posts.some((p) => p === id || km(p, id) < 40)
+      const nearby = posts.find((p) => p.id === id || km(p.id, id) < 40)
+      const post = !!nearby
       if (post) score += signs.post
       const covered = new Uint8Array(total)
       for (const u of used) covered.fill(1, u.start, u.end)
@@ -362,9 +364,12 @@ export function openStore(store: Store, signs = SIGNS) {
       for (let i = 0; i < total; i++) { if (covered[i]) sum += worth[i]; else if (i < first) before += worth[i]; else if (i >= last) after += worth[i] }
       score += weight[id] * (latinText ? signs.sizeLatin : signs.size) - (level[id] === 5 ? signs.settlement : 0) - (latinText ? after * signs.after + before * signs.lead : before * signs.before + after * signs.trail)
       const reading: Reading = { id, score, covered: Math.min(1, sum / content), before: before / content, after: after / content, levels, typed: m.typed, quality: Math.min(...used.map((u) => u.quality)), post, margin: 0, rivals: 0, letters: m.letters, street: m.street, left: content - sum }
+      if (m.edits) reading.edits = m.edits
+      if (post && reading.covered < 0.2) reading.postcode = nearby.code
+      if (posts.length && km(posts.at(-1)!.id, id) > 25) reading.farCode = true
       if (!(best.get(id)?.score! >= score)) best.set(id, reading)
     }
-    if (!best.size || Math.max(...[...best.values()].map((r) => r.covered)) < 0.3) for (const id of posts) if (!best.has(id)) best.set(id, { id, score: 4 + weight[id] * 0.35, covered: content > 1 ? 0 : 1, before: 0, after: 0, levels: 1, typed: 0, quality: 1, post: true, margin: 0, rivals: 0, letters: 5, street: false, left: content > 1 ? content : 0 })
+    if (!best.size || Math.max(...[...best.values()].map((r) => r.covered)) < 0.3) for (const { id, code } of posts) if (!best.has(id)) best.set(id, { id, score: 4 + weight[id] * 0.35, covered: content > 1 ? 0 : 1, before: 0, after: 0, levels: 1, typed: 0, quality: 1, post: true, postcode: code, margin: 0, rivals: 0, letters: 5, street: false, left: content > 1 ? content : 0 })
     const order = [...best.values()].sort((a, b) => b.score - a.score)
     const [top] = order
     if (top) {
@@ -377,7 +382,11 @@ export function openStore(store: Store, signs = SIGNS) {
 
   /** Only whole numbers: 090-1234 inside a phone number is no postcode. */
   function postcodes(text: string) {
-    return [...text.matchAll(country === "JP" ? /(?<![\d+][-‐‑–−ー]?)\d{3}[-‐‑–−ー]?\d{4}(?![-‐‑–−ー]?\d)/g : /(?<![\d+][-‐‑–−]?)\d{5,6}(?![-‐‑–−]?\d)/g)].map(([code]) => store.post(code.replace(/\D/g, ""))).filter((id) => id >= 0)
+    const pattern = country === "JP" ? /(?<![\d+][-‐‑–−ー]?)\d{3}[-‐‑–−ー]?\d{4}(?![-‐‑–−ー]?\d)/g : /(?<![\d+][-‐‑–−]?)\d{5,6}(?![-‐‑–−]?\d)/g
+    return [...text.matchAll(pattern)].map(([raw]) => {
+      const code = raw.replace(/\D/g, "")
+      return { id: store.post(code), code }
+    }).filter((p) => p.id >= 0)
   }
 
   function readings(text: string) {
@@ -388,7 +397,7 @@ export function openStore(store: Store, signs = SIGNS) {
     const more = guess(t, kept)
     return more.length ? weigh(t, [...all, ...more]) : first
   }
-  return { readings, cut, matches, store, groupOf, say, km }
+  return { readings, cut, matches, store, groupOf, say, km, fold }
 }
 
 /** Letters to add, drop, change or swap to get from one to the other. Gives up above `most`. */

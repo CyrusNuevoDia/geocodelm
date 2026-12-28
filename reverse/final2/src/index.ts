@@ -11,6 +11,19 @@ type Exports = {
 }
 type Town = { name: string; region: string; country: string; lat: number; lng: number; population: number }
 
+export type Hit = Omit<Town, "population"> & { city: string | null; match: "inside" | "near" | "region"; confidence: number }
+
+function cached<T>(decode: (id: number) => T) {
+  const values = new Map<number, T>()
+  return (id: number) => {
+    const value = values.get(id)
+    if (value !== undefined) return value
+    const result = decode(id)
+    values.set(id, result)
+    return result
+  }
+}
+
 // Set by build/package.sh.
 declare const NAMES: boolean // the 5 and 10 MB packages keep their names in a file of their own
 declare const CITY_RIGHT: number // how often a city was right on my tuning points, and how often a region was
@@ -20,7 +33,7 @@ const BATCH = 65536
 const HEAD = 56 // bytes, as in file.h
 const MIDDLE = 9 // as in towns.h
 const NEARBY_KM = 30
-const countryNames = new Intl.DisplayNames(["en"], { type: "region" }) // the Vatican has no regions to name
+const countryNames = Intl.DisplayNames && new Intl.DisplayNames(["en"], { type: "region" }) // the Vatican has no regions to name
 
 /** Names are stored in lower case. A 1 marks a letter whose case isn't the usual one for its place in the word. */
 const capitals = (name: string) =>
@@ -75,35 +88,107 @@ export async function create(files: Files) {
   const found = [16, 20, 24].map((offset) => new Int32Array(buffer, batch + BATCH * offset, BATCH))
 
   const locate = (count: number) => wasm.locate(batch, batch + BATCH * 8, count, batch + BATCH * 16, batch + BATCH * 20, batch + BATCH * 24)
-  const region = (id: number) => (id < 0 ? "" : text(regionNames[id]))
-  const country = (id: number) => (id < 0 ? "" : text(countryCodes[id]))
-
-  function town(id: number): Town {
-    const label = labelOf[id]
-    const inside = kinds[label * 2]
-    const [name, steps, x, y] = facts.subarray(label * 4, label * 4 + 4)
-    return { name: text(name), region: region(inside), country: country(countryOf[inside]), lat: y / 2000 - 90, lng: x / 2000 - 180, population: rounded(steps) }
+  function readers(batch: boolean) {
+    const read = batch ? cached : <T>(decode: (id: number) => T) => decode
+    const region = read((id) => (id < 0 ? "" : text(regionNames[id])))
+    const country = read((id) => (id < 0 ? "" : text(countryCodes[id])))
+    const town = read((id): Town => {
+      const label = labelOf[id]
+      const inside = kinds[label * 2]
+      const [name, steps, x, y] = facts.subarray(label * 4, label * 4 + 4)
+      return { name: text(name), region: region(inside), country: country(countryOf[inside]), lat: y / 2000 - 90, lng: x / 2000 - 180, population: rounded(steps) }
+    })
+    return { town, region, country }
   }
+  const scalar = readers(false)
+
+  // Each one-degree cell heads a linked list of town IDs. Build only on the first rural lookup.
+  function buildGrid() {
+    const head = new Int32Array(180 * 360).fill(-1)
+    const next = new Int32Array(towns)
+    for (let id = 0; id < towns; id++) {
+      const at = labelOf[id] * 4
+      const row = Math.max(0, Math.min(179, Math.floor(facts[at + 3] / 2000)))
+      const col = (Math.floor(facts[at + 2] / 2000) + 360) % 360
+      const cell = row * 360 + col
+      next[id] = head[cell]
+      head[cell] = id
+    }
+    return { head, next }
+  }
+  let grid: ReturnType<typeof buildGrid> | undefined
 
   /** The town of this country whose centre is closest, if there's one within reach. */
   function nearest(lat: number, lng: number, inCountry: number) {
     const x = (lng + 180) * 2000
     const y = (lat + 90) * 2000
-    const shrink = Math.cos((lat * Math.PI) / 180) ** 2
-    let best = (NEARBY_KM * 2000) / 111.2
-    best *= best
+    const { head, next } = (grid ??= buildGrid())
+    const scale = Math.cos((lat * Math.PI) / 180)
+    const shrink = scale ** 2
+    const radius = (NEARBY_KM * 2000) / 111.2
+    // Cover the entire search ellipse in one pass, visiting each polar column at most once.
+    const width = Math.min(360000, radius / scale)
+    if (!(x >= 0 && x <= 720000)) return -1
+    const left = Math.floor((x - width) / 2000)
+    const right = Math.min(left + 359, Math.floor((x + width) / 2000))
+    const bottom = Math.max(0, Math.floor((y - radius) / 2000))
+    const top = Math.min(179, Math.floor((y + radius) / 2000))
+    let best = radius ** 2
     let id = -1
-    for (let i = 0; i < towns; i++) {
-      const at = labelOf[i] * 4
-      const far = (facts[at + 2] - x) ** 2 * shrink + (facts[at + 3] - y) ** 2
-      if (far < best && countryOf[kinds[labelOf[i] * 2]] === inCountry) [best, id] = [far, i]
+    for (let row = bottom; row <= top; row++) {
+      for (let col = left; col <= right; col++) {
+        const cell = row * 360 + ((col + 360) % 360)
+        for (let i = head[cell]; i >= 0; i = next[i]) {
+          const label = labelOf[i]
+          if (countryOf[kinds[label * 2]] !== inCountry) continue
+          const dx = Math.abs(facts[label * 4 + 2] - x)
+          const far = Math.min(dx, 720000 - dx) ** 2 * shrink + (facts[label * 4 + 3] - y) ** 2
+          // The original scan broke ties in ascending town ID order.
+          if (far < best || (far === best && i < id)) {
+            best = far
+            id = i
+          }
+        }
+      }
     }
-    return id < 0 ? null : town(id)
+    return id
+  }
+
+  function hit(lat: number, lng: number, townId: number, regionId: number, countryId: number, { town, region, country }: typeof scalar): Hit | null {
+    if (countryId < 0) return null
+    const placeId = townId < 0 ? nearest(lat, lng, countryId) : townId
+    const place = placeId < 0 ? null : town(placeId)
+    const city = townId < 0 ? null : place
+    const where = { region: region(regionId), country: country(countryId) }
+    return {
+      lat: place?.lat ?? lat,
+      lng: place?.lng ?? lng,
+      name: place?.name ?? (where.region || countryNames?.of(where.country) || where.country),
+      city: city && city.name,
+      ...where,
+      match: city ? "inside" : place ? "near" : "region",
+      confidence: !city ? REGION_RIGHT : townId < inAreas || ((kinds[labelOf[townId] * 2 + 1] >> 8) & 255) === MIDDLE ? CITY_RIGHT : CIRCLE_GUESS,
+    }
+  }
+
+  /** The ids of many points at once, -1 for none. */
+  function label(allLats: Float64Array, allLngs: Float64Array) {
+    const out = found.map(() => new Int32Array(allLats.length))
+    for (let from = 0; from < allLats.length; from += BATCH) {
+      const count = Math.min(BATCH, allLats.length - from)
+      lats.set(allLats.subarray(from, from + count))
+      lngs.set(allLngs.subarray(from, from + count))
+      locate(count)
+      for (const [i, ids] of out.entries()) ids.set(found[i].subarray(0, count), from)
+    }
+    const [town, region, country] = out
+    return { town, region, country }
   }
 
   return {
     towns,
-    town,
+    town: scalar.town,
+    label,
     /**
      * Null at sea. `match` says what `name` is: "inside" is the town, municipality or district whose area holds the point,
      * "near" the closest town of the same country, and "region" the region or country, where no town is within 30 km.
@@ -115,32 +200,13 @@ export async function create(files: Files) {
       lngs[0] = lng
       locate(1)
       const [[townId], [regionId], [countryId]] = found
-      if (countryId < 0) return null
-      const city = townId < 0 ? null : town(townId)
-      const place = city ?? nearest(lat, lng, countryId)
-      const where = { region: region(regionId), country: country(countryId) }
-      return {
-        lat: place?.lat ?? lat,
-        lng: place?.lng ?? lng,
-        name: place?.name ?? (where.region || countryNames.of(where.country) || where.country),
-        city: city && city.name,
-        ...where,
-        match: city ? "inside" : place ? "near" : "region",
-        confidence: !city ? REGION_RIGHT : townId < inAreas || ((kinds[labelOf[townId] * 2 + 1] >> 8) & 255) === MIDDLE ? CITY_RIGHT : CIRCLE_GUESS,
-      }
+      return hit(lat, lng, townId, regionId, countryId, scalar)
     },
-    /** The ids of many points at once, -1 for none. */
-    label(allLats: Float64Array, allLngs: Float64Array) {
-      const out = found.map(() => new Int32Array(allLats.length))
-      for (let from = 0; from < allLats.length; from += BATCH) {
-        const count = Math.min(BATCH, allLats.length - from)
-        lats.set(allLats.subarray(from, from + count))
-        lngs.set(allLngs.subarray(from, from + count))
-        locate(count)
-        for (const [i, ids] of out.entries()) ids.set(found[i].subarray(0, count), from)
-      }
-      const [town, region, country] = out
-      return { town, region, country }
+    reverseBatch(lats: Float64Array, lngs: Float64Array): (Hit | null)[] {
+      if (lats.length !== lngs.length) throw new TypeError("Expected equal numbers of latitudes and longitudes")
+      const { town, region, country } = label(lats, lngs)
+      const batchReaders = readers(true)
+      return Array.from(lats, (lat, i) => hit(lat, lngs[i], town[i], region[i], country[i], batchReaders))
     },
   }
 
