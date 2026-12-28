@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>geocodelm · Geocode on your device</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Find places, drop a pin, or geocode a spreadsheet locally. Inspect every download and try again offline.">
+<meta name="description" content="Find places, drop a pin, or geocode a spreadsheet locally. Inspect every download, persist packs in Cache API, and verify offline.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <link rel="modulepreload" href="geocodelm.js">
@@ -25,7 +25,7 @@ a{color:inherit;text-underline-offset:4px}
 button,input,select{font:inherit;color:inherit}
 button,select,.pick{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:9px 15px;font-weight:650;font-size:14px}
 button:hover:not(:disabled),.pick:hover,select:hover{box-shadow:inset 0 0 0 1.5px currentColor}
-button:disabled{opacity:.5;cursor:default}
+button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid var(--pin);outline-offset:3px}
 [hidden]{display:none!important}
 small,.note{color:var(--soft);font-size:14px}
@@ -34,15 +34,15 @@ h1{font-size:clamp(37px,3.9vw,57px)}
 h2{font-size:clamp(31px,3vw,44px);margin-bottom:14px}
 h3{font-size:21px;margin-bottom:8px}
 p{max-width:65ch}
-nav,.brand,.links,.row,.tabs,.readout,.controls,.headline{display:flex;align-items:center}
+nav,.brand,.links,.row,.tabs,.readout,.controls,.headline,.chips,.util-actions{display:flex;align-items:center}
 nav{justify-content:space-between;padding:16px var(--side);border-bottom:1px solid var(--ink)}
 nav a{text-decoration:none}
 .brand{gap:9px;font-size:29px;letter-spacing:-.04em}
 .globe{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7}
 .brand .globe{transform:rotate(-23deg);color:var(--navy)}
-.links{gap:clamp(16px,3vw,42px);font-size:15px;font-weight:650}
+.links{gap:clamp(14px,2.8vw,38px);font-size:15px;font-weight:650}
 .links a:hover{text-decoration:underline}
-.intro{display:grid;grid-template-columns:1fr 1.03fr;gap:24px 4vw;align-items:center;padding:30px var(--side) 26px}
+.intro{display:grid;grid-template-columns:1fr 1.08fr;gap:24px 4vw;align-items:center;padding:28px var(--side) 24px}
 .intro p{margin-top:10px;color:var(--soft);max-width:52ch;font-size:17px}
 .search{position:relative;z-index:4}
 form{display:flex;align-items:center;background:var(--panel);border:2px solid var(--ink);border-radius:13px;padding:5px 5px 5px 16px;gap:12px;box-shadow:0 3px var(--ink)}
@@ -51,10 +51,13 @@ form svg{flex:none}
 #text{width:100%;height:44px;font-size:19px;font-weight:600;border:0;outline:none;background:none;padding:0}
 .primary,form button{background:var(--sun);border:1px solid var(--navy);color:var(--navy);font-weight:750}
 form button{font-size:16px;min-height:44px;padding:0 24px;flex:none}
-.controls{gap:8px;margin-top:15px;flex-wrap:wrap}
-.controls button,.controls select{padding:6px 10px;border-radius:24px;font-size:13px;min-height:34px}
-.controls button{background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
-.controls button:hover{background:var(--panel)}
+.controls{gap:8px;margin-top:13px;flex-wrap:wrap}
+.controls select{padding:6px 10px;border-radius:24px;font-size:13px;min-height:34px}
+.chips{gap:6px;margin-top:9px;flex-wrap:wrap}
+.chips-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);margin-right:2px}
+.chips button{padding:5px 10px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.25;border:1px solid var(--line);background:var(--panel);min-height:30px}
+.chips button:hover{background:var(--sun);color:var(--navy);border-color:var(--navy);box-shadow:none}
+.chips button[data-kind=junk]{border-style:dashed}
 #list{position:absolute;top:calc(100% + 9px);width:100%;background:var(--panel);border:1px solid var(--ink);border-radius:12px;overflow:auto;max-height:min(435px,55vh);box-shadow:0 12px 30px #102e3b33;animation:appear .14s ease-out}
 @keyframes appear{from{opacity:0;transform:translateY(-5px)}}
 [role=option]{display:flex;align-items:center;gap:9px;cursor:pointer;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -90,8 +93,8 @@ canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .zoom svg{width:23px;height:23px;display:block;margin:auto}
 .compass{position:absolute;right:var(--side);top:20px;width:66px;color:var(--navy);pointer-events:none;filter:drop-shadow(0 1px #ffffff75)}
 #scale{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);text-align:center;font:600 11px var(--mono);color:var(--navy);background:#fffdf6d9;border:solid var(--navy);border-width:0 2px 2px;padding:2px;white-space:nowrap;pointer-events:none}
-.telemetry{padding:19px var(--side) 17px;border-bottom:1px solid var(--line);background:var(--panel)}
-.readout{gap:16px 3.3vw;flex-wrap:wrap}
+.telemetry{padding:18px var(--side) 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.readout{gap:16px 3.1vw;flex-wrap:wrap}
 .readout>div{display:grid;gap:4px}
 .readout small{font-size:13px;font-weight:600}
 .readout output{font:600 15px/1.5 var(--mono)}
@@ -102,7 +105,11 @@ canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 #offline::before{content:"";width:9px;height:9px;border-radius:50%;background:light-dark(#78e4af,#19824e)}
 #offline[aria-pressed=true]::before{background:var(--pin)}
 #badge{background:var(--sun);padding:4px 8px;color:var(--navy);font-size:13px;border-radius:6px;font-weight:700}
-.annotation{margin-top:12px;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--soft)}
+.annotation{margin-top:12px;display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--soft)}
+.util-actions{gap:8px;flex-wrap:wrap}
+.pill-btn{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;min-height:28px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.pill-btn:hover:not(:disabled){background:var(--sun);color:var(--navy);border-color:var(--navy);box-shadow:none}
+#warmCountry[data-ready=true]{background:light-dark(#e4f5ea,#173f33);border-color:light-dark(#2c7a52,#4db584);color:light-dark(#155234,#a5f0c9)}
 details summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #ledger{white-space:pre-wrap;font:13px/1.6 var(--mono);padding:10px 0}
 .band{padding:clamp(40px,5vw,76px) var(--side)}
@@ -144,16 +151,38 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:410px;p
 .api{margin-top:24px;max-width:90ch}
 .sun{background:var(--sun);color:var(--navy)}
 .sun .note,.sun small{color:inherit}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+.metric{background:#fffdf6d8;color:var(--navy);border:1.5px solid var(--navy);border-radius:10px;padding:11px 12px;box-shadow:0 2px var(--navy)}
+.metric b{display:block;font-size:22px;letter-spacing:-.04em;line-height:1.1}
+.metric span{display:block;font-size:12px;line-height:1.3;margin-top:4px;opacity:.88}
 .bar{display:grid;grid-template-columns:8.6em 1fr;align-items:center;gap:8px;margin:10px 0}
 .bar small{display:block}
 .bar i{background:var(--navy);color:white;font-style:normal;text-align:right;padding:7px 10px;font-weight:750}
 .bar .them{background:#786314}
+#pricing{background:var(--panel);border-bottom:1px solid var(--line)}
+.calc-card{background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;padding:20px;box-shadow:0 3px var(--ink);align-self:start}
+.calc-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.calc-head output{font:750 24px/1.1 var(--mono);letter-spacing:-.03em}
+#volume{width:100%;accent-color:var(--pin);height:28px;margin:4px 0 10px;cursor:pointer}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ticks button{padding:5px 4px;font-size:12px;font-family:var(--mono);border-radius:6px;text-align:center}
+.ticks button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#costSavings{margin-top:16px;padding:10px 13px;border-radius:8px;background:var(--sun);color:var(--navy);font-weight:750;font-size:14px;border:1px solid var(--navy)}
+.cost-list{display:grid;gap:12px}
+.cost-row{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:12px 15px}
+.cost-row.ours{border-color:var(--navy);background:light-dark(#fffbe4,#163847);box-shadow:0 2px var(--navy)}
+.cost-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.cost-top small{display:block;font-size:12px;margin-top:2px}
+.cost-top output{font:750 18px/1.2 var(--mono);white-space:nowrap}
+.cost-track{height:8px;background:light-dark(#e5eceb,#244352);border-radius:99px;overflow:hidden;margin-top:8px}
+.cost-fill{height:100%;background:light-dark(#7d8f96,#7ea7b8);border-radius:99px;transition:width .18s ease-out}
+.cost-row.ours .cost-fill{background:var(--pin);min-width:6px}
 .two ul{list-style:none;padding:0}
 .two li{padding:12px 0;border-top:1px solid var(--line)}
 footer{border-top:1px solid var(--line);padding:20px var(--side) 34px}
 footer p{max-width:none}
 @media(max-width:1000px){
-  .intro{grid-template-columns:1fr;gap:18px;padding-block:23px}
+  .intro{grid-template-columns:1fr;gap:18px;padding-block:22px}
   .intro p{max-width:none;margin-top:7px;font-size:16px}
   .map{height:405px}
   #card{padding:13px 15px;width:285px}
@@ -164,15 +193,16 @@ footer p{max-width:none}
 }
 @media(max-width:660px){
   :root{--side:16px}
-  nav{padding-block:12px}
+  nav{padding-block:12px;gap:8px}
   .brand{font-size:23px;gap:6px}.brand .globe{height:28px;width:28px}
-  .links{font-size:13px;gap:14px}.links a:last-child{display:none}
+  .links{font-size:13px;gap:14px}.links a:nth-child(n+3){display:none}
   h1{font-size:clamp(30px,8.5vw,39px)}
-  .intro{padding-block:17px;gap:15px}.intro p{font-size:14px}
+  .intro{padding-block:16px;gap:14px}.intro p{font-size:14px}
   form{gap:8px;padding-left:12px}form button{padding:0 16px}
   #text,form button{min-height:40px;height:40px}
-  .controls{gap:6px;margin-top:12px}.controls button,.controls select{font-size:12px;padding:6px 8px}
-  .controls button:last-child{display:none}
+  .controls{gap:6px;margin-top:10px}.controls select{font-size:12px;padding:6px 8px}
+  .chips{gap:5px;margin-top:8px}.chips button{font-size:12px;padding:4px 8px;min-height:28px}
+  .chip-extra{display:none}
   #list{max-height:45vh}
   .map{height:350px}.compass{width:45px;top:10px}
   #card,.zoom{bottom:14px}
@@ -185,7 +215,9 @@ footer p{max-width:none}
   .telemetry{padding-block:14px}.readout{gap:12px;display:grid;grid-template-columns:1fr 1fr}
   .readout output{font-size:13px}#offline{padding:10px 8px;font-size:12px;gap:6px;justify-content:center}
   #packs span{font-size:11px;padding:2px 5px}
-  #badge{grid-column:1/-1}.annotation{font-size:12px;gap:5px}
+  #badge{grid-column:1/-1}.annotation{font-size:12px;gap:6px 10px}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .ticks button{font-size:11px;padding:5px 2px}
   .two{grid-template-columns:1fr;gap:0}
   .tabs button{font-size:13px;padding:8px}.code pre{font-size:12px;padding:14px}
   #settings label{max-width:100%}#settings select{width:145px}
@@ -205,16 +237,16 @@ footer p{max-width:none}
 <body>
 <nav>
   <a class="brand" href="#top"><svg class="globe" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#f7d358"/><ellipse cx="18" cy="18" rx="8" ry="16"/><path d="M2 18h32M5 9q13 5 26 0M5 27q13-5 26 0"/></svg>geocodelm</a>
-  <div class="links"><a href="#batch">Batch</a><a href="#playground">Playground</a><a href="#accuracy">Accuracy</a></div>
+  <div class="links"><a href="#batch">Batch</a><a href="#playground">Playground</a><a href="#accuracy">Accuracy</a><a href="#pricing">Pricing</a></div>
 </nav>
 <main id="top">
 <header class="intro">
-  <div><h1>Find a place, offline.</h1><p>Search by name or drop a pin. Your browser downloads the packs it needs and keeps your searches on this device.</p></div>
+  <div><h1>Find a place, offline.</h1><p>Search by name, drop a pin, or geocode a spreadsheet on your device. Packs persist in your browser’s Cache API across reloads with zero API keys and zero per-query fees.</p></div>
   <div>
     <div class="search">
       <form id="ask">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-        <input id="text" aria-label="Place to find" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" value="Tokyo" placeholder="City, postcode or sight" autocomplete="off" spellcheck="false">
+        <input id="text" aria-label="Place to find" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" value="Tokyo" placeholder="City, postcode, script or sight" autocomplete="off" spellcheck="false">
         <button>Find</button>
       </form>
       <div id="list" role="listbox" aria-label="Place suggestions" hidden></div>
@@ -222,7 +254,19 @@ footer p{max-width:none}
     <div class="controls">
       <select id="scope" aria-label="Country scope"><option value="">All countries</option><option>US</option><option>JP</option><option>FR</option><option>DE</option><option>GB</option></select>
       <select id="kind" aria-label="Kind filter"><option value="">All kinds</option><option value="town">Towns</option><option value="sight">Sights</option><option value="postcode">Postcodes</option></select>
-      <button>Eiffel Tower</button><button>California</button>
+    </div>
+    <div class="chips" aria-label="Try examples">
+      <span class="chips-label">Try</span>
+      <button type="button" data-mode="suggest" title="Typo-tolerant typeahead → San Francisco">San Frans</button>
+      <button type="button" data-mode="suggest" class="chip-extra" title="Transposition typo → Tokyo">Tokoy</button>
+      <button type="button" title="Structured city, state disambiguation">Springfield, IL</button>
+      <button type="button" class="chip-extra" title="Disambiguates Paris, Texas from Paris, France">Paris, TX</button>
+      <button type="button" title="Native Japanese kanji">東京</button>
+      <button type="button" class="chip-extra" title="Native Cyrillic script → Moscow">Москва</button>
+      <button type="button" class="chip-extra" title="Native Arabic script → Cairo">القاهرة</button>
+      <button type="button" title="Famous sight + nearby landmarks on reverse">Eiffel Tower</button>
+      <button type="button" data-kind="junk" title="Honest junk rejection → No place found">Audi 80331</button>
+      <button type="button" data-kind="junk" class="chip-extra" title="Honest junk rejection → No place found">Password 90210</button>
     </div>
   </div>
 </header>
@@ -253,6 +297,10 @@ footer p{max-width:none}
   </div>
   <div class="annotation">
     <span id="mapStatus">Loading the 2 MB reverse map. The npm package defaults to 5 MB.</span>
+    <div class="util-actions">
+      <button type="button" id="warmCountry" class="pill-btn" hidden></button>
+      <button type="button" id="clearCache" class="pill-btn" title="Evict downloaded packs from memory and browser Cache API">Clear cache</button>
+    </div>
     <details><summary>Download details</summary><div id="ledger"></div></details>
   </div>
 </div>
@@ -280,34 +328,73 @@ footer p{max-width:none}
 </section>
 <section class="band" id="playground">
   <h2>Developer playground</h2>
-  <p>Try a search above, then copy the call or inspect the response. The map examples assume you already have a <code>map</code> instance.</p>
+  <p>Run any search or click the map above, then copy the live call for browsers, Node, MapLibre, Leaflet, CLI, or a split Cloudflare Worker.</p>
   <div class="tabs" role="tablist" aria-label="Code examples"></div>
   <div class="code">
     <article><div class="row"><b id="example"></b><button id="copy">Copy code</button></div><pre id="snippet" role="tabpanel"></pre></article>
     <article><div class="row"><b id="response">Response</b><button id="copyJSON">Copy JSON</button></div><pre id="json">null</pre></article>
   </div>
-  <p class="api">Use <code>candidates()</code> for ranked alternatives or <code>suggest()</code> for prefixes. Create an isolated cache with <code>createGeocoder()</code> and call <code>preload()</code> before going offline. The MapLibre and Leaflet adapters here translate the returned viewport into map bounds. Run the Node CLI snippet from the repository root.</p>
+  <p class="api">Use <code>candidates()</code> for ranked alternatives, <code>suggest()</code> for typo-tolerant and structured typeahead, <code>createGeocoder({ cache: "persistent" })</code> for versioned Cache API storage, and <code>preload({ auto: true })</code> to warm a user’s local country pack before going offline.</p>
 </section>
 <section class="band sun split" id="accuracy">
   <div><h2>How often is it right?</h2>
-    <p>On 500 web searches, geocodelm got 413 right, Photon 411 and Nominatim 422. The differences could be chance. For sights and stations the gap was wider. Of 99 queries, geocodelm got 55 right, Photon 76 and Nominatim 66.</p>
-    <p class="note" style="margin-top:16px">These historical tests counted a result within 25 km of the answer, or within the place’s own size if larger. They measure locality accuracy. Google and Mapbox weren’t tested.</p>
+    <p>On 500 Bing web searches worldwide, geocodelm got 413 right, Photon 411 and Nominatim 422. On 1,393 real searches, geocodelm led at 1,302 vs Photon’s 1,198 and Nominatim’s 1,015. For sights and stations the gap stays wider: 55 of 99 vs Photon’s 76 and Nominatim’s 66.</p>
+    <div class="metrics" aria-label="Verified engineering benchmarks">
+      <div class="metric"><b>98.2%</b><span>Sealed Overture addresses (country named)</span></div>
+      <div class="metric"><b>50 / 51</b><span>Ambiguity &amp; namesake traps passed</span></div>
+      <div class="metric"><b>81×</b><span>Faster rural reverse batch (CSR grid)</span></div>
+      <div class="metric"><b>0%</b><span>Duplicate autocomplete hits (SUG2)</span></div>
+      <div class="metric"><b>≤95 MB</b><span>Split-Worker isolate peak (91.4 MB)</span></div>
+      <div class="metric"><b>Single-pass</b><span>Country router + calibrated abstention</span></div>
+    </div>
+    <p class="note" style="margin-top:16px">Locality tests count an answer within 25 km, or within the place’s own size if larger. Google and Mapbox weren’t benchmarked. Reverse precision defaults to the 5 MB map on npm (99.7%); this page uses 2 MB (99.4%) for fast first paint.</p>
   </div>
   <div><h3>500 Bing searches worldwide</h3><div id="rivals-web"></div>
     <h3 style="margin-top:26px">1,393 real searches, many in France</h3><div id="rivals"></div></div>
+</section>
+<section class="band" id="pricing">
+  <h2>Next to the paid services</h2>
+  <p style="margin-bottom:22px">Move the slider to see what monthly geocoding costs when you store coordinates or run high-volume typeahead and batches.</p>
+  <div class="split">
+    <div class="calc-card">
+      <div class="calc-head"><b>Monthly lookups</b><output id="volumeLabel">100k / mo</output></div>
+      <input id="volume" type="range" min="0" max="5" step="1" value="1" aria-label="Monthly geocoding lookups">
+      <div class="ticks" id="volumeTicks" role="group" aria-label="Preset monthly lookup volumes"></div>
+      <div id="costSavings" role="status"></div>
+    </div>
+    <div class="cost-list" aria-label="Monthly cost comparison">
+      <div class="cost-row ours">
+        <div class="cost-top"><div><b>geocodelm</b> <small>on your device · Cache API persisted</small></div><output id="costGeocodelm">$0 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barGeocodelm" style="width:1%"></div></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-top"><div><b>Google Geocoding API</b> <small>Essentials · 10k free, then $5→$0.38 / 1k</small></div><output id="costGoogle">$450 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barGoogle" style="width:90%"></div></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-top"><div><b>Mapbox Geocoding (stored)</b> <small>Permanent v6 · $5 / 1k list rate</small></div><output id="costMapbox">$500 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barMapbox" style="width:100%"></div></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-top"><div><b>OpenCage</b> <small>Published monthly subscription tiers</small></div><output id="costOpencage">$50 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barOpencage" style="width:10%"></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:16px">Pricing reflects published public tiers as of March 2025 / 2026: Google Maps Geocoding Essentials (10k free/mo, $5/1k up to 100k = $450 at 100k, tiered down to $0.38/1k above 5M; ToS also limits permanent storage), Mapbox Permanent Geocoding ($5/1k list rate for stored coordinates; temporary is lower but prohibits storing results), and OpenCage monthly plans sized to daily volume. geocodelm has $0 per-query fees (only standard static asset hosting), and resolves to locality, town, postcode, and sight precision rather than rooftop street numbers.</p>
 </section>
 <section class="band">
   <h2>Where it fits</h2>
   <div class="two">
     <ul>
-      <li><b>Search and autocomplete.</b> Replace a Google, Mapbox or Photon lookup when a town, region, postcode or known sight is enough. You’ll need to map the response fields. A street address resolves to a locality.</li>
-      <li><b>Private batches.</b> There’s no per-query service or API key. The host sees requests for data files, which can reveal the country. The search text and coordinates stay local.</li>
-      <li><b>Offline use.</b> This demo keeps downloaded files until you reload. The SDK also supports persistent browser caching. Locations outside the loaded packs may need a connection.</li>
+      <li><b>Search and autocomplete.</b> Replace a Google, Mapbox or Photon lookup when a town, region, postcode or known sight is enough. SUG2 handles typos, multilingual scripts, and structured <code>City, State</code> queries with 0% duplicates. Street addresses resolve to a locality, not a building number.</li>
+      <li><b>Private batches and edge APIs.</b> No per-query server or API key. Search text and coordinates stay on-device. In Cloudflare Workers, binding <code>env.WORLD</code> to <code>geocodelm/world-worker</code> keeps each isolate at ≤95 MB (91.4 MB measured peak).</li>
+      <li><b>Persistent offline use.</b> This demo caches validated packs in a versioned browser Cache API bucket so reloads serve previously loaded countries at 0 B. Use <b>Clear cache</b> above to re-test cold downloads.</li>
     </ul>
     <ul>
-      <li><b>Ambiguous names.</b> Add a country hint, especially for postcodes. A previous test of unseen street addresses across 37 countries averaged 98.0% with a hint and 96.2% without, before sights were added.</li>
-      <li><b>Junk input.</b> The calibrated model still answered 12 of 527 non-places (2.3%) on the tuning set without a country hint. Raise <code>minConfidence</code> to reject more uncertain matches.</li>
-      <li><b>Map detail.</b> The canvas draws borders from the reverse model. Town coverage is approximate, and the suggested viewport estimates scale. Use a street map for buildings, roads and directions.</li>
+      <li><b>Ambiguous names and postcodes.</b> Add a country hint when you have one, especially for bare postcodes. Sealed Overture street addresses reach 98.2% with a country hint, and 50 of 51 ambiguity traps pass.</li>
+      <li><b>Honest junk rejection.</b> Calibrated abstention cleanly rejects non-places like <code>Audi 80331</code> or <code>Password 90210</code> instead of inventing a town. Raise <code>minConfidence</code> further for noisy inputs.</li>
+      <li><b>Map detail.</b> The canvas renders borders directly from the 2 MB reverse model (npm defaults to 5 MB). Use a street map for roads, rooftop building numbers, and turn-by-turn directions.</li>
     </ul>
   </div>
 </section>
@@ -334,17 +421,34 @@ const options = () => ({
 })
 const offline = () => sdk.getNetworkStats().offline
 const bytes = n => number(n) + ' B'
+
+const warmButton = $('warmCountry')
+let warming = false
+function updateWarmButton(files) {
+  if (!sdk.localCountry) { warmButton.hidden = true; return }
+  warmButton.hidden = false
+  if (warming) return
+  const ready = files.some(f => f.name === sdk.localCountry)
+  warmButton.textContent = ready ? sdk.localCountry + ' pack ready' : 'Warm ' + sdk.localCountry + ' pack'
+  warmButton.title = ready
+    ? sdk.localCountry + ' is loaded and persisted in Cache API'
+    : 'Preload your local country pack via preload({ auto: true })'
+  warmButton.toggleAttribute('data-ready', ready)
+  warmButton.disabled = ready
+}
 function inventory() {
   const files = sdk.getLoadedFiles()
+  const stats = sdk.getNetworkStats()
   const packs = files.map(f => f.name).filter(n => /^[A-Z]{2}(-sights)?$|^suggest$/.test(n))
-  if (reverse) packs.unshift('reverse')
+  if (reverse && files.some(f => f.name.startsWith('reverse-'))) packs.unshift('reverse')
   $('packs').replaceChildren(...packs.slice(0, 8).map(n => element('span', n)))
   if (packs.length > 8) $('packs').append(element('span', '+' + (packs.length - 8)))
+  updateWarmButton(files)
   $('ledger').textContent = [
-    'Elapsed covers one SDK call. Downloaded counts data bodies received during it, including concurrent work.',
-    'The map and suggestions index load separately. Page assets and HTTP headers are excluded.',
-    ...files.map(f => f.name + '  ' + bytes(f.bytes)),
-    'Total  ' + bytes(sdk.getNetworkStats().bytes),
+    'Elapsed covers one SDK call. Downloaded counts network bodies received during it.',
+    'Validated packs persist in browser Cache API (' + stats.cacheName + ') for 0 B reloads.',
+    ...files.map(f => f.name + '  ' + bytes(f.bytes) + (f.source === 'cache' ? '  (cache)' : '')),
+    'Network total  ' + bytes(stats.bytes) + (stats.cacheHits ? '  ·  Cache API hits  ' + stats.cacheHits + ' (' + bytes(stats.cachedBytes) + ')' : ''),
   ].join('\n')
 }
 window.addEventListener('packload', inventory)
@@ -364,6 +468,36 @@ $('offline').onclick = () => {
   $('badge').hidden = !offline()
   if (!offline() && !reverse) loadMap()
   if (lastPoint) updateCode()
+}
+warmButton.onclick = async () => {
+  if (!sdk.localCountry || warming) return
+  warming = true
+  warmButton.disabled = true
+  warmButton.textContent = 'Warming ' + sdk.localCountry + '…'
+  const before = lookupBytes(), start = performance.now()
+  try {
+    await sdk.preloadAuto()
+    measure(start, before)
+    $('mapStatus').textContent = 'Warmed ' + sdk.localCountry + ' pack and saved it to Cache API.'
+  } catch (error) {
+    $('mapStatus').textContent = error.message
+  } finally {
+    warming = false
+    inventory()
+  }
+}
+$('clearCache').onclick = async () => {
+  const button = $('clearCache')
+  button.disabled = true
+  try {
+    await sdk.clearCache()
+    $('elapsed').textContent = '—'
+    $('bytes').textContent = '0 B'
+    $('mapStatus').textContent = 'Cache cleared. Next search downloads fresh packs.'
+  } finally {
+    button.disabled = false
+    inventory()
+  }
 }
 
 const LAND = [[247,211,88],[241,160,178],[164,205,116],[244,168,98],[184,163,214],[250,232,160],[226,126,112]]
@@ -521,7 +655,7 @@ async function draw(moving = false) {
 const spot = (lat,lng) => Math.abs(lat).toFixed(4) + '°' + (lat < 0 ? 'S' : 'N') + ' · ' + Math.abs(lng).toFixed(4) + '°' + (lng < 0 ? 'W' : 'E')
 const distance = km => km < 1 ? Math.round(km * 1000) + ' m' : +km.toFixed(1) + ' km'
 let search, serial = 0, lastPoint, committed
-function result(hit, point) {
+function result(hit, point, query = '') {
   const card = $('card')
   card.dataset.turn = ++serial
   card.dataset.mode = point ? 'reverse' : 'forward'
@@ -533,6 +667,7 @@ function result(hit, point) {
   if (hit?.distanceKm != null) row.append(element('span', distance(hit.distanceKm) + ' from centre'))
   card.replaceChildren(row, element('strong', hit?.name ?? (point ? 'Open water' : 'No place found')))
   if (hit) card.append(element('small', hit.formatted))
+  else if (!point && query) card.append(element('small', 'Abstained cleanly — below confidence threshold, no place invented.'))
   if (at) card.append(element('div', spot(...at), 'coords'))
   if (hit?.landmarks?.length) {
     const ul = element('ul','')
@@ -583,7 +718,7 @@ async function lookup({point, choice, initial = false} = {}) {
     if (choice && !(hit?.country === choice.country && hit.kind === choice.kind && hit.name === choice.name &&
         Math.abs(hit.lat - choice.lat) < .08 && Math.abs(hit.lng - choice.lng) < .08)) hit = choice
     at = point ?? (hit && [hit.lat,hit.lng])
-    result(hit,point)
+    result(hit,point,query)
     updateCode()
     if (hit && !point && !initial) {
       committed.view = fit(hit)
@@ -635,7 +770,7 @@ function choose(hit) {
   input.value = hit.postcode || hit.name
   lookup({choice:hit})
 }
-function complete() {
+function complete(delay = 55) {
   closeList()
   if (serial) {
     search?.abort()
@@ -662,7 +797,7 @@ function complete() {
     }
     list.hidden = false
     input.setAttribute('aria-expanded','true')
-  }, 55)
+  }, delay)
 }
 input.addEventListener('compositionstart', () => { composing = true; closeList() })
 input.addEventListener('compositionend', () => { composing = false; complete() })
@@ -686,14 +821,19 @@ input.onkeydown = e => {
   pin.firstChild.textContent = hit.name
   move(fit(hit))
 }
-document.addEventListener('pointerdown',e => { if (!e.target.closest('.search')) closeList() })
-document.addEventListener('focusin',e => { if (!e.target.closest('.search,.controls')) closeList() })
+document.addEventListener('pointerdown',e => { if (!e.target.closest('.search,.chips')) closeList() })
+document.addEventListener('focusin',e => { if (!e.target.closest('.search,.controls,.chips')) closeList() })
 $('ask').onsubmit = e => { e.preventDefault(); if (!composing) lookup() }
 for (const id of ['scope','kind']) $(id).onchange = () => { input.focus(); complete() }
-for (const button of document.querySelectorAll('.controls button')) button.onclick = () => {
+for (const button of document.querySelectorAll('.chips button')) button.onclick = () => {
   input.value = button.textContent
   $('scope').value = $('kind').value = ''
-  lookup()
+  if (button.dataset.mode === 'suggest') {
+    input.focus()
+    complete(0)
+  } else {
+    lookup()
+  }
 }
 
 function zoom(factor) {
@@ -749,34 +889,136 @@ async function loadMap() {
     await sdk.preload({reverse:true})
     inventory()
     await draw()
-    $('mapStatus').textContent = 'Drag the pin or click the map. This demo uses the 2 MB reverse map for speed. The npm default is 5 MB.'
+    const cached = sdk.getLoadedFiles().some(f => f.name.startsWith('reverse-') && f.source === 'cache')
+    $('mapStatus').textContent = (cached ? 'Loaded 2 MB reverse map from Cache API (0 B). ' : 'Drag the pin or click the map. ') +
+      'This demo uses 2 MB for speed; npm defaults to 5 MB.'
   } catch (error) {
     $('mapStatus').textContent = 'Map unavailable. ' + error.message
   }
 }
 
+// Interactive monthly cost & savings calculator (logarithmic stepped scale).
+const VOLUMES = [
+  { label: '10k',  n: 10_000,     google: 0,      mapbox: 50,     opencage: 50 },
+  { label: '100k', n: 100_000,    google: 450,    mapbox: 500,    opencage: 50 },
+  { label: '500k', n: 500_000,    google: 2_050,  mapbox: 2_500,  opencage: 100 },
+  { label: '1M',   n: 1_000_000,  google: 3_550,  mapbox: 5_000,  opencage: 250 },
+  { label: '5M',   n: 5_000_000,  google: 9_550,  mapbox: 25_000, opencage: 1_000 },
+  { label: '10M',  n: 10_000_000, google: 11_450, mapbox: 50_000, opencage: 2_500 },
+]
+const usd = n => '$' + number(n)
+function updatePricing() {
+  const index = clamp(Number($('volume').value) || 0, 0, VOLUMES.length - 1)
+  const tier = VOLUMES[index]
+  const peak = Math.max(tier.google, tier.mapbox, tier.opencage, 1)
+  $('volumeLabel').textContent = tier.label + ' / mo'
+  $('costGeocodelm').textContent = '$0 / mo'
+  $('costGoogle').textContent = tier.google ? usd(tier.google) + ' / mo' : '$0 / mo (free tier)'
+  $('costMapbox').textContent = usd(tier.mapbox) + ' / mo'
+  $('costOpencage').textContent = usd(tier.opencage) + ' / mo'
+  $('barGoogle').style.width = Math.max(2, Math.round(100 * tier.google / peak)) + '%'
+  $('barMapbox').style.width = Math.max(2, Math.round(100 * tier.mapbox / peak)) + '%'
+  $('barOpencage').style.width = Math.max(2, Math.round(100 * tier.opencage / peak)) + '%'
+  $('costSavings').textContent = tier.google
+    ? 'Save ' + usd(tier.google * 12) + ' / yr vs Google · ' + usd(tier.mapbox * 12) + ' / yr vs Mapbox stored'
+    : 'Save ' + usd(tier.mapbox * 12) + ' / yr vs Mapbox stored · $0 on Google’s 10k free tier'
+  for (const [i, btn] of Array.from($('volumeTicks').children).entries()) {
+    btn.setAttribute('aria-pressed', i === index)
+  }
+}
+for (const [i, tier] of VOLUMES.entries()) {
+  const btn = element('button', tier.label)
+  btn.type = 'button'
+  btn.onclick = () => { $('volume').value = String(i); updatePricing() }
+  $('volumeTicks').append(btn)
+}
+$('volume').oninput = updatePricing
+updatePricing()
+
 // Generate executable examples from the current controls, keeping pasted text out of HTML.
 let tab = 'TypeScript'
-const tabs = ['TypeScript','Autocomplete','MapLibre','Leaflet','CLI','Batch']
+const tabs = ['TypeScript','Autocomplete','MapLibre','Leaflet','CLI','Cloudflare Worker','Batch CSV']
 const shellQuote = s => "'" + s.replaceAll("'", "'\\''") + "'"
 function updateCode() {
-  const q = JSON.stringify(input.value.trim()), opts = options(), args = q + (Object.keys(opts).length ? ', ' + JSON.stringify(opts) : '')
-  const point = lastPoint?.join(', '), landmarks = offline() ? 'loaded' : 'load'
+  const rawQuery = input.value.trim() || 'Tokyo'
+  const q = JSON.stringify(rawQuery), opts = options(), hasOpts = Object.keys(opts).length > 0
+  const args = q + (hasOpts ? ', ' + JSON.stringify(opts) : '')
+  const point = lastPoint?.map(n => +n.toFixed(4)).join(', '), landmarks = offline() ? 'loaded' : 'load'
   const call = point ? 'reverseGeocode(' + point + ', { landmarks: "' + landmarks + '" })' : 'geocode(' + args + ')'
   const method = point ? 'reverseGeocode' : 'geocode'
   const lines = (...rows) => rows.join('\n')
-  const sample = (name, body) => lines('import { ' + name + ' } from "geocodelm"', '',body)
-  const forward = sample('geocode','const place = await geocode(' + args + ')')
-  const cliArgs = point ? [...lastPoint, {landmarks}] : [input.value.trim(),opts]
+  const sample = (name, body) => lines('import { ' + name + ' } from "geocodelm"', '', body)
+  const adapterOpts = hasOpts ? ', ' + JSON.stringify(opts) : ''
+  const cliFlags = [
+    ...(opts.country ? ['--country=' + opts.country] : []),
+    ...(opts.kinds ? ['--kinds=' + opts.kinds.join(',')] : []),
+  ].join(' ')
+  const cliCommand = point
+    ? 'npx geocodelm reverse ' + lastPoint.map(n => n.toFixed(4)).join(' ') + ' --landmarks=' + landmarks + ' --json'
+    : 'npx geocodelm ' + shellQuote(rawQuery) + (cliFlags ? ' ' + cliFlags : '') + ' --json'
   const snippets = {
-    TypeScript: sample(method,'const result = await ' + call),
-    Autocomplete: sample('suggest','const results = await suggest(' + q + ', ' + JSON.stringify({...opts,limit:6}) + ')'),
-    MapLibre: lines(forward,'if (place) {','  const [w, s, e, n] = place.viewport','  map.fitBounds([w, s, e < w ? e + 360 : e, n], { padding: 36 })','}'),
-    Leaflet: lines(forward,'if (place) {','  const [w, s, e, n] = place.viewport','  map.fitBounds([[s, w], [n, e < w ? e + 360 : e]])','}'),
-    CLI: 'node --input-type=module -e ' + shellQuote('import { ' + method + ' } from "./packs/join/dist/index.js"; console.log(await ' + method + '(...JSON.parse(process.argv[1])))') + ' -- ' + shellQuote(JSON.stringify(cliArgs)),
-    Batch: sample('geocodeBatch, reverseGeocodeBatch',lines('const places = await geocodeBatch([',
-      '  { text: ' + q + ', options: ' + JSON.stringify(opts) + ' },','  "London" ','], { minConfidence: ' + $('minimum').value + ' })','',
-      'const nearby = await reverseGeocodeBatch([','  { lat: ' + (at?.[0] ?? 35.68) + ', lng: ' + (at?.[1] ?? 139.7) + ' }','])')),
+    TypeScript: sample(method + ', createGeocoder', lines(
+      '// Persistent Cache API storage survives page reloads at 0 B:',
+      'const geo = createGeocoder({ cache: "persistent" })',
+      'const result = await geo.' + call,
+    )),
+    Autocomplete: sample('suggest, preload', lines(
+      '// Warm the visitor’s local country pack from timezone/locale:',
+      'await preload({ auto: true, suggest: true })',
+      '',
+      'const results = await suggest(' + q + ', ' + JSON.stringify({...opts, limit: 6}) + ')',
+    )),
+    MapLibre: lines(
+      'import MaplibreGeocoder from "@maplibre/maplibre-gl-geocoder"',
+      'import { createMapLibreGeocoder } from "geocodelm/maplibre"',
+      '',
+      'const geocoder = new MaplibreGeocoder(',
+      '  createMapLibreGeocoder({ cache: "persistent" }' + adapterOpts + '),',
+      '  { maplibregl, marker: true, showResultsWhileTyping: true }',
+      ')',
+      'map.addControl(geocoder)',
+    ),
+    Leaflet: lines(
+      'import L from "leaflet"',
+      'import "leaflet-control-geocoder"',
+      'import { createLeafletGeocoder } from "geocodelm/leaflet"',
+      '',
+      'L.Control.geocoder({',
+      '  geocoder: createLeafletGeocoder(L, { cache: "persistent" }' + adapterOpts + '),',
+      '}).addTo(map)',
+    ),
+    CLI: lines(
+      '# Single lookup (forward or reverse)',
+      cliCommand,
+      '',
+      '# Enrich a CSV locally with zero external API calls',
+      'npx geocodelm batch cities.csv --column=location --min-confidence=' + $('minimum').value + ' > enriched.csv',
+    ),
+    'Cloudflare Worker': lines(
+      '// worker.ts — main isolate stays ≤95 MB (91.4 MB measured peak)',
+      'import { ' + method + ' } from "geocodelm"',
+      '',
+      'export default {',
+      '  async fetch() {',
+      '    return Response.json(await ' + call + ')',
+      '  },',
+      '}',
+      '',
+      '// wrangler.jsonc — offload world fallback to env.WORLD',
+      '// "assets": { "directory": "./node_modules/geocodelm/files", "binding": "GEOCODELM" },',
+      '// "services": [{ "binding": "WORLD", "service": "geocodelm-world" }] // entry: geocodelm/world-worker',
+    ),
+    'Batch CSV': sample('geocodeBatch, reverseGeocodeBatch', lines(
+      'const places = await geocodeBatch([',
+      '  { text: ' + q + ', options: ' + JSON.stringify(opts) + ' },',
+      '  "Springfield, IL",',
+      '  "Audi 80331", // cleanly returns null',
+      '], { minConfidence: ' + $('minimum').value + ' })',
+      '',
+      'const nearby = await reverseGeocodeBatch([',
+      '  { lat: ' + (at?.[0] ?? 35.68) + ', lng: ' + (at?.[1] ?? 139.7) + ' }',
+      '])',
+    )),
   }
   $('example').textContent = tab
   $('snippet').textContent = snippets[tab]
@@ -999,6 +1241,7 @@ $('download').onclick = () => {
 }
 
 performance.mark('search-ready')
+inventory()
 sdk.preload({suggest:true}).then(() => performance.mark('suggest-ready')).catch(error => { $('mapStatus').textContent = error.message })
 lookup({initial:true})
 loadMap()

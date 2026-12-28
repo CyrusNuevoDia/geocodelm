@@ -23,6 +23,7 @@ type Entry = {
   lat: number
   lng: number
   size: number
+  capital?: boolean
   aliases?: string[]
 }
 const aliases: Record<string, string[]> = {
@@ -81,6 +82,7 @@ for (const line of readFileSync("data/geonames/cities500.txt", "utf8").trimEnd()
   const town: Entry = { country, name: c[1], region, kind: "town", lat: +c[4], lng: +c[5], size: Math.log10(people) }
   if (people >= 15000 || c[7] === "PPLC" || c[7] === "PPLA") {
     if (c[7] === "PPLC") town.size += 0.25
+    if (c[7] === "PPLC" || c[7] === "PPLA") town.capital = true
     town.aliases = [c[2], ...(aliases[c[0]] ?? []), ...alternateNames(country, c[3], people)]
     towns.push(town)
   }
@@ -100,7 +102,9 @@ mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, [...lists].map(([country, names]) => `${country} ${names.sort().join(",")}`).join("\n"))
 console.log(`${by.size} names, ${[...lists.values()].reduce((s, l) => s + l.length, 0)} kept`)
 
-const places = towns.sort((a, b) => b.size - a.size).slice(0, 30000)
+const capitals = towns.filter((t) => t.capital)
+const others = towns.filter((t) => !t.capital).sort((a, b) => b.size - a.size)
+const places = [...capitals, ...others.slice(0, Math.max(0, 24600 - capitals.length))]
 const sightAliases: Record<string, string[]> = {
   "John F. Kennedy International Airport": ["JFK", "Kennedy Airport"],
   "Los Angeles International Airport": ["LAX"], "London Heathrow Airport": ["LHR", "Heathrow"],
@@ -123,7 +127,8 @@ for (const dir of [sights, join(sights, "apart")]) {
     }
   }
 }
-const landmarks = featured.sort((a, b) => b.size - a.size).slice(0, 18000)
+const landmarks = featured.sort((a, b) => b.size - a.size).slice(0, 6500)
+const prefixStrip = /^(?:the |mount |mt |lake |saint |st |(?:statue|palace|cathedral|university|national park|castle|cave|church|basilica|temple|mosque|palazzo|chateau|schloss|royal palace) of |museo del |national park )/
 for (const p of landmarks) {
   p.aliases = [...(sightAliases[p.name] ?? [])]
   if (p.country === "ES" && p.name === "Basilica and Expiatory Church of the Holy Family") {
@@ -131,17 +136,42 @@ for (const p of landmarks) {
     p.name = "Sagrada Família"
   }
   const key = foldSuggest(p.name)
-  const short = key.replace(/^(?:the |mount |mt |lake |saint |st |(?:statue|palace|cathedral|university|national park) of |museo del |national park )/, "")
+  const short = key.replace(prefixStrip, "")
   if (short !== key) p.aliases.push(short)
 }
 places.push(...landmarks)
 
 // Sight packs keep only fingerprints of translations. Join the most viewed
-// landmarks back to GeoNames by spelling and location. The same streaming
-// pass supplies centres for regions with no populated place in cities500.
+// landmarks back to GeoNames by spelling and tight spatial proximity. The same
+// streaming pass supplies centres for regions with no populated place in cities500.
 const adminById = new Map(admin.map(([id, name, , geo]) => [geo, { id, name }]))
-const translations = new Map<Entry, string[]>()
-const famous = Map.groupBy(landmarks.slice(0, 1800), (p) => foldSuggest(p.name))
+const topLandmarks = landmarks.slice(0, 5000)
+const byKey = new Map<string, number[]>()
+const grid = new Map<string, number[]>()
+const genericWords = /^(?:the|and|for|with|from|park|hall|city|new|old|west|east|north|south|saint|mount|lake|national|international|airport|museum|university|palace|temple|church|bridge|tower|square|station|center|centre|building|street|island|mountain|river|castle|cathedral|mosque|stadium|arena|memorial|monument|garden|gardens|house|hotel|plaza|royal|grand|great|central)$/
+const landmarkKeys = topLandmarks.map((p) => foldSuggest(p.name))
+const landmarkWords = landmarkKeys.map((k) => k.split(" ").filter((w) => w.length >= 4 && !genericWords.test(w)))
+const addKey = (k: string, idx: number) => {
+  if (k.length < 2) return
+  let list = byKey.get(k)
+  if (!list) byKey.set(k, list = [])
+  list.push(idx)
+}
+for (let i = 0; i < topLandmarks.length; i++) {
+  const p = topLandmarks[i], key = landmarkKeys[i]
+  addKey(key, i)
+  const short = key.replace(prefixStrip, "")
+  if (short !== key && short.length >= 3) addKey(short, i)
+  const gk = `${Math.round(p.lat * 20)},${Math.round(p.lng * 20)}`
+  let cell = grid.get(gk)
+  if (!cell) grid.set(gk, cell = [])
+  cell.push(i)
+}
+type Match = { names: string[]; score: number }
+const bestDirect = new Map<number, Match>()
+const bestSpatial = new Map<number, Match>()
+const bestAdmin = new Map<number, Match>()
+const broadCode = /^(?:SEA|OCN|CONT|MTS|RNG|ISLS|RGN|GULF|STRT|PEN|LK|ISL|STM|FLLS|VLC|VAL|PLN|PLAT|DSRT|BAY|BAYS|CHN|GLCR|CNYN|CAPE|HDLD|R)$/
 const unzip = spawn("unzip", ["-p", "data/geonames-all/allCountries.zip", "allCountries.txt"])
 const finished = new Promise<number | null>((resolve, reject) => unzip.on("close", resolve).on("error", reject))
 createInterface({ input: unzip.stdout }).on("line", (line) => {
@@ -154,33 +184,132 @@ createInterface({ input: unzip.stdout }).on("line", (line) => {
       size: Math.log10(+c[14] || areas.get(id) || 1) })
     adminById.delete(geo)
   }
-  if (line.length < 130 || !line.includes(",") || /\t[PA]\t/.test(line)) return
-  const [, name, ascii, others, lat, lng, , , country] = line.split("\t")
+  if (!line.includes(",")) return
+  const [, name, ascii, others, latRaw, lngRaw, fc, fcode, country] = line.split("\t")
+  if (!others || (fc === "P" && fcode !== "PPLQ" && fcode !== "PPLX")) return
   const names = [name, ascii, ...others.split(",")]
+  if (names.length < 3) return
+  const lat = +latRaw, lng = +lngRaw
+  const broad = fc === "L" || broadCode.test(fcode)
+  const isAdmin = fc === "A" || fc === "P"
+  const seen = new Set<number>()
   for (const spelling of names) {
-    const candidates = famous.get(foldSuggest(spelling))
+    const k = foldSuggest(spelling)
+    const candidates = byKey.get(k)
     if (!candidates) continue
-    for (const p of candidates) {
-      // The point for a sea or mountain range varies substantially by source.
-      const broad = /\t(?:SEA|OCN|CONT|MTS|RNG|ISLS|RGN|GULF|STRT|PEN|LK|ISL|R)\t/.test(line)
-      if (country && country !== p.country && !broad) continue
-      if (Math.abs(+lat - p.lat) + Math.abs(+lng - p.lng) > (broad ? 12 : 0.3)) continue
-      if (names.length > (translations.get(p)?.length ?? 0)) translations.set(p, names)
+    for (const idx of candidates) {
+      if (seen.has(idx)) continue
+      seen.add(idx)
+      const p = topLandmarks[idx]
+      const dist = Math.abs(lat - p.lat) + Math.abs(lng - p.lng)
+      const maxDist = broad ? 25 : isAdmin ? 3 : 0.35
+      if (dist > maxDist) continue
+      if (country && country !== p.country && !broad && dist > 0.35) continue
+      const exactMain = k === landmarkKeys[idx]
+      if (isAdmin && !exactMain && dist > 1) continue
+      const score = names.length + (exactMain ? 50 : 0) - dist * 2
+      const target = isAdmin ? bestAdmin : bestDirect
+      const prev = target.get(idx)
+      if (!prev || score > prev.score) target.set(idx, { names, score })
+    }
+  }
+  if (!isAdmin && names.length >= 3) {
+    const gy = Math.round(lat * 20), gx = Math.round(lng * 20)
+    let joined: string | undefined
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const cell = grid.get(`${gy + dy},${gx + dx}`)
+        if (!cell) continue
+        for (const idx of cell) {
+          if (seen.has(idx)) continue
+          const p = topLandmarks[idx]
+          const dist = Math.abs(lat - p.lat) + Math.abs(lng - p.lng)
+          if (dist > 0.008) continue
+          const words = landmarkWords[idx]
+          if (joined === undefined) joined = " " + names.slice(0, 20).map(foldSuggest).join(" ") + " "
+          const overlap = words.length > 0 && words.some((w) => joined!.includes(" " + w + " "))
+          if (!overlap && (dist > 0.002 || names.length < 10)) continue
+          const score = names.length + (overlap ? 40 : 0) - dist * 5000
+          const prev = bestSpatial.get(idx)
+          if (!prev || score > prev.score) bestSpatial.set(idx, { names, score })
+        }
+      }
     }
   }
 })
 if (await finished !== 0) throw Error("Could not read GeoNames allCountries.zip")
 if (adminById.size) throw Error(`Missing GeoNames regions: ${[...adminById.keys()].join(", ")}`)
-const languages = [/\p{sc=Han}/u, /\p{sc=Arabic}/u, /\p{sc=Cyrillic}/u, /\p{sc=Hangul}/u, /[\p{sc=Katakana}\p{sc=Hiragana}]/u, /\p{sc=Devanagari}/u]
-for (const [p, names] of translations) {
+
+const nonLatinScripts = [
+  /\p{sc=Han}/u, /\p{sc=Cyrillic}/u, /\p{sc=Arabic}/u, /\p{sc=Hangul}/u,
+  /[\p{sc=Katakana}\p{sc=Hiragana}]/u, /\p{sc=Devanagari}/u, /\p{sc=Greek}/u,
+  /\p{sc=Hebrew}/u, /\p{sc=Thai}/u, /\p{sc=Bengali}/u, /\p{sc=Tamil}/u,
+]
+const pureRussian = /^[а-яё\s\-']+$/i
+const ukrainian = /^[а-яёіїєґ\s\-']+$/i
+const persianMark = /[پچژگکی]/
+const pureNonLatin = (s: string) => !/[a-zA-Z]/.test(s) && !/^\d/.test(s) && !/[()]/.test(s) && s.length >= 2 && s.length <= 60
+const cleanLatin = (s: string) => /^[\p{sc=Latin}\p{M}\s\-''’.&]+$/u.test(s) && /\p{Lu}/u.test(s) && !/^[A-Z]{2,4}$/.test(s) && !/[()]/.test(s) && s.length >= 3 && s.length <= 55
+const majorGeoHead = /\b(?:Casa|Castel|Château|Chateau|Cataratas|Chutes|Estadio|Estrecho|Estreito|Détroit|Detroit|Fontaine|Fontana|Foresta|Floresta|Forêt|Foret|Golfe|Golfo|Île|Ile|Isla|Ilha|Isola|Insel|Instituto|Lago|Lac|Maison|Mar|Mer|Mont|Monte|Museo|Musée|Museu|Museum|Palacio|Palais|Palazzo|Palácio|Parque|Parc|Piazza|Place|Plaza|Pont|Ponte|Puente|Brücke|Río|Rio|Schloss|Stadion|Statue|Estatua|Estátua|Tempio|Temple|Templo|Torre|Tour|Universidad|Université|Università|Universidade|Universität|Wald|Selva|Aeropuerto|Aeroporto|Aéroport|Flughafen|Bandar|Đài|Đỉnh|Kawah|Sungai|Capo|Cabo)\b/u
+const majorAccent = /[éèêàáíóúñçüöäößãõłśźżşğıđươă]/i
+
+let translated = 0
+for (let i = 0; i < topLandmarks.length; i++) {
+  const d = bestDirect.get(i), s = bestSpatial.get(i), a = bestAdmin.get(i)
+  const chosen = d && (!s || d.names.length >= s.names.length) && (!a || d.names.length >= a.names.length * 0.5)
+    ? d : s && (!a || s.names.length >= a.names.length * 0.5) ? s : a
+  if (!chosen) continue
+  translated++
+  const p = topLandmarks[i], mainKey = landmarkKeys[i], names = chosen.names
   const local = scripts.get(p.country)
-  for (const script of local ? [local, ...languages] : languages) {
-    const alias = names.find((n) => script.test(n))
-    if (alias) p.aliases!.push(alias)
+  const orderedScripts = local ? [local, ...nonLatinScripts.filter((sc) => sc !== local)] : nonLatinScripts
+  const seen = new Set<string>([mainKey])
+  for (let si = 0; si < orderedScripts.length; si++) {
+    const sc = orderedScripts[si]
+    const cap = i < 1800 ? (si < 3 ? 6 : si < 5 ? 3 : 2) : (si < 5 ? 2 : 1)
+    let cands = names.filter((n) => sc.test(n) && pureNonLatin(n))
+    if (sc === nonLatinScripts[1]) {
+      cands = cands.sort((x, y) => (pureRussian.test(y) ? 2 : ukrainian.test(y) ? 1 : 0) - (pureRussian.test(x) ? 2 : ukrainian.test(x) ? 1 : 0) || x.length - y.length)
+    } else if (sc === nonLatinScripts[2]) {
+      // Interleave Arabic and Persian spellings so neither crowds out the other.
+      const fa = cands.filter((n) => persianMark.test(n)).sort((x, y) => x.length - y.length)
+      const ar = cands.filter((n) => !persianMark.test(n)).sort((x, y) => x.length - y.length)
+      cands = []
+      for (let j = 0; j < Math.max(ar.length, fa.length); j++) {
+        if (ar[j]) cands.push(ar[j])
+        if (fa[j]) cands.push(fa[j])
+      }
+    }
+    let kept = 0
+    for (const raw of cands) {
+      const k = foldSuggest(raw)
+      if (!k || k.length < 2 || seen.has(k)) continue
+      seen.add(k)
+      p.aliases!.push(raw)
+      if (++kept >= cap) break
+    }
   }
-  if (names[0] !== p.name) p.aliases!.push(names[0])
+  const latCap = i < 1500 ? 10 : i < 3000 ? 5 : 2
+  const latCands = names.filter(cleanLatin).sort((x, y) => {
+    const sx = (majorGeoHead.test(x) ? 4 : 0) + (majorAccent.test(x) ? 2 : 0) + (x.length <= 18 ? 1 : 0)
+    const sy = (majorGeoHead.test(y) ? 4 : 0) + (majorAccent.test(y) ? 2 : 0) + (y.length <= 18 ? 1 : 0)
+    return sy - sx || x.length - y.length
+  })
+  const latPrefixes = new Set<string>(mainKey.length > 5 ? [mainKey.slice(0, 5)] : [])
+  let keptLat = 0
+  for (const raw of latCands) {
+    const k = foldSuggest(raw)
+    if (!k || k.length < 3 || seen.has(k)) continue
+    const pref = k.slice(0, 10)
+    if (latPrefixes.has(pref) || mainKey.startsWith(k) || (mainKey.length > 5 && k.startsWith(mainKey.slice(0, 5)))) continue
+    latPrefixes.add(pref)
+    seen.add(k)
+    p.aliases!.push(raw)
+    if (++keptLat >= latCap) break
+  }
+  if (names[0] && names[0] !== p.name && !seen.has(foldSuggest(names[0]))) p.aliases!.push(names[0])
 }
-console.log(`Translated ${translations.size} landmarks`)
+console.log(`Translated ${translated} landmarks`)
 const byCountry = Map.groupBy(places, (p) => p.country)
 for (const row of rows("countryInfo")) {
   const [country, iso3, , , name, , , population] = row
@@ -214,7 +343,14 @@ const main = places.map((p) => ({ key: foldSuggest(p.name), p })).sort(compare)
 const other = main.flatMap(({ key, p }, id) =>
   [...new Set(p.aliases?.map(foldSuggest))].filter((a) => a && a !== key).map((key) => ({ key, id }))
 ).sort(compare)
-const homes = new Map<string, number>()
+const homeCounts = new Map<string, number>()
+for (const { p } of main) {
+  const home = p.country + (p.region ?? "")
+  homeCounts.set(home, (homeCounts.get(home) ?? 0) + 1)
+}
+const homes = new Map<string, number>(
+  [...homeCounts].sort((a, b) => b[1] - a[1]).map(([home], i) => [home, i])
+)
 const count = main.length
 const data = Buffer.alloc(12 + 8 * count + 2 * other.length)
 data.write("SUG2")
@@ -224,7 +360,6 @@ const origins = new Map<string, [number, number]>()
 const zigzag = (v: number) => v < 0 ? -2 * v - 1 : 2 * v
 main.forEach(({ p }, i) => {
   const home = p.country + (p.region ?? "")
-  if (!homes.has(home)) homes.set(home, homes.size)
   // Coordinates cluster tightly around the first record with the same
   // region. Store absolute coordinates there, then small signed offsets.
   const step = p.kind === "sight" ? 500 : 100

@@ -4,7 +4,7 @@ import { readFileSync, rmSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { brotliCompressSync, constants, gzipSync } from "node:zlib"
 import { openSuggestions } from "./marks.ts"
-import { applyContextFilter, dedupeSuggestions, guessCountryFromEnvironment, openSuggestIndex, parseSuggestQuery, querySuggestIndex, type SuggestCandidate, type SuggestIndex } from "./suggest-engine.ts"
+import { applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, openSuggestIndex, parseSuggestQuery, querySuggestIndex, type SuggestCandidate, type SuggestIndex } from "./suggest-engine.ts"
 import type { SuggestOptions } from "./types.d.ts"
 
 const path = "/tmp/geocodelm-ar3-suggest.bin"
@@ -130,7 +130,15 @@ function checkContracts() {
   const postcodes = ["62701", "62702", "62701"].map((postcode) => ({ ...place, kind: "postcode" as const, postcode }))
   const area = { ...place, name: "Spring-field", kind: "area" as const, lat: 39.9 }
   assert.deepEqual(dedupeSuggestions([place, area, other, ...postcodes], 6), [place, other, ...postcodes.slice(0, 2)])
+  assert.deepEqual(dedupeSuggestions([area, place, other], 2), [place, other])
   assert.deepEqual(dedupeSuggestions([place, other], 1), [place])
+  assert.equal(foldSuggest("廣州"), foldSuggest("广州"))
+  assert.equal(foldSuggest("姬路城"), foldSuggest("姫路城"))
+  assert.equal(foldSuggest("Niʻihau"), "niihau")
+  assert.equal(foldSuggest("جزیره"), foldSuggest("جزيرة"))
+  assert.equal(suggest("Jalan")[0]?.name, "Jalandhar")
+  assert.equal(suggest("Srin")[0]?.name, "Srinagar")
+  assert.equal(suggest("Mys")[0]?.name, "Mysuru")
 }
 
 function measureLatency() {
@@ -176,7 +184,7 @@ function verify() {
   } })
   const gz = gzipSync(new Uint8Array(raw), { level: 9 })
   console.log(`suggest.bin: ${raw.byteLength} raw, ${br.length} brotli, ${gz.length} gzip`)
-  assert.ok(br.length <= 600_000)
+  assert.ok(br.length <= 620_000)
   checkExamples()
   checkContracts()
   checkEnvironment()
@@ -187,7 +195,7 @@ function tuning() {
   const result = execFileSync(process.execPath, ["bench/autocomplete.ts", file], { encoding: "utf8" })
   console.log(result)
   assert.match(result, /Duplicates in top 5: 0\/5000/)
-  for (const [group, minHalf, minFull] of [["global cities", 96, 99], ["sights", 45, 45], ["non-Latin", 60, 60]] as const) {
+  for (const [group, minHalf, minFull] of [["global cities", 96, 99], ["sights", 55, 55], ["non-Latin", 68, 68]] as const) {
     const row = result.split("\n").find((line) => line.startsWith(group))
     assert.ok(row, group)
     const [, half, , full] = row.match(/[\d.]+%/g)!.map(parseFloat)

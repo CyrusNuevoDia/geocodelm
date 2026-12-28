@@ -2,14 +2,24 @@
 // those records, so a translated landmark never gets a second set of coordinates.
 export const suggestKinds = ["town", "area", "country", "sight"] as const
 
+// Common Traditional / Japanese Shinjitai → Simplified Han pairs so zh-Hant,
+// zh-Hans and jp Kanji share one index key and match interchangeably.
+const hanPairs = "亞亚億亿儀仪優优儲储兒儿兩两冊册軍军農农凱凯劃划劉刘劍剑劇剧勸劝動动勵励勞劳勢势區区協协單单衛卫卻却廠厂歷历壓压參参雙双發发變变敘叙臺台葉叶號号聽听啟启吳吴員员問问喚唤喪丧喬乔嚴严圖图團团園园圓圆國国圍围聖圣堅坚場场墊垫墜坠壇坛壘垒壞坏壩坝壯壮壽寿夠够夢梦獎奖奧奥奪夺奮奋婦妇媽妈孫孙學学寧宁實实審审寫写寬宽寵宠寶宝將将專专尋寻對对導导層层屆届屬属岡冈島岛峽峡崑昆崗岗嵐岚嶺岭嶼屿嶽岳巔巅師师帥帅帳帐帶带幣币幫帮幹干幾几庫库廁厕廂厢廈厦廚厨廝厮廟庙廢废廣广廳厅開开異异棄弃張张強强彈弹歸归當当錄录彙汇徑径從从復复徹彻徵征憶忆應应懷怀懸悬戀恋憲宪慶庆憂忧憑凭戰战戲戏戶户擴扩掃扫揚扬換换揮挥損损搖摇搶抢撐撑撲扑擁拥擇择擊击擋挡擔担據据擠挤擬拟擺摆擾扰攝摄攜携攤摊攪搅敗败敵敌數数斷断齊齐齋斋於于無无舊旧昇升時时晉晋晝昼暫暂曆历曉晓書书會会機机殺杀雜杂權权條条來来楊杨東东極极構构樞枢槍枪楓枫標标棧栈棟栋欄栏樹树棲栖樣样橋桥檢检棗枣業业樓楼榮荣盤盘樂乐樺桦橫横檔档檜桧櫻樱歡欢歐欧歲岁殘残殼壳毀毁氣气漢汉湯汤決决沒没沖冲溝沟況况淺浅漿浆澆浇濁浊測测濟济瀏浏渾浑濃浓湧涌濤涛淨净淪沦淵渊減减溫温滅灭滾滚滯滞滿满漁渔漲涨漸渐潔洁潛潜潤润潰溃澤泽濱滨濺溅濾滤瀕濒灘滩灣湾燈灯靈灵災灾燦灿爐炉點点煉炼熾炽爛烂烏乌煙烟煩烦燒烧熱热營营燭烛爭争愛爱爺爷爾尔牆墙牽牵犧牺狀状猶犹獨独狹狭獅狮獄狱獵猎獲获獸兽獻献瑪玛環环現现瓊琼產产電电畢毕畫画療疗確确碼码磚砖礎础礙碍礦矿礫砾禮礼禪禅禦御禱祷稅税種种稱称穀谷積积穎颖穩稳窮穷窯窑競竞筆笔築筑簡简簫箫簽签簾帘籃篮籌筹籠笼類类粵粤糧粮糾纠紀纪約约紅红紋纹納纳紐纽純纯紗纱紙纸級级紛纷細细紳绅紹绍終终組组結结絕绝繞绕繪绘給给絡络統统絲丝經经綜综綠绿綢绸維维綱纲網网綴缀綸纶綿绵緊紧緒绪線线緩缓締缔編编緣缘縛缚縫缝縮缩縱纵總总績绩織织繕缮繳缴繼继續续纜缆羅罗罰罚罷罢羨羡義义習习聯联聰聪聲声職职肅肃脈脉脫脱脹胀臘腊腦脑腫肿腳脚腸肠膠胶膩腻臉脸膽胆臨临與与興兴舉举艦舰艙舱艱艰艷艳藝艺節节蘇苏範范莊庄莖茎萊莱蓮莲萬万葦苇蔥葱蔭荫蕭萧薩萨藍蓝藥药蘭兰蘿萝處处虛虚虜虏虧亏蟲虫蠻蛮術术衝冲裝装補补裡里製制複复褲裤見见規规視视親亲覺觉覽览觀观觸触訂订計计訊讯討讨訓训託托記记訟讼訪访設设許许訴诉診诊証证評评詞词詢询試试詩诗話话該该詳详誌志認认誕诞語语誠诚誤误說说誰谁課课調调談谈請请諒谅論论諸诸諾诺謀谋謂谓謝谢謠谣謙谦講讲謹谨證证識识譜谱譯译議议護护譽誉讀读讓让讚赞豐丰貝贝貞贞負负財财貢贡貧贫貨货販贩貪贪貫贯責责貴贵買买貸贷費费貼贴貿贸賀贺資资賈贾賊贼賓宾賞赏賢贤賣卖賦赋質质賴赖賺赚賽赛贊赞贈赠贏赢趙赵趕赶趨趋跡迹躍跃車车軌轨軒轩軟软較较載载輔辅輕轻輛辆輝辉輩辈輪轮輯辑輸输轉转轟轰辭辞辦办辨辩辯辩邊边遼辽達达遷迁過过邁迈運运還还這这進进遠远違违連连遲迟選选遜逊遞递適适遭遭遺遗遙遥鄭郑鄰邻郵邮鄉乡醫医釋释針针釣钓銀银銅铜銘铭銳锐銷销鋒锋鋼钢錦锦錫锡錯错鍋锅鍛锻鍵键鍾钟鎮镇鏡镜鐵铁鑄铸鑒鉴長长門门閃闪閉闭閑闲間间閘闸鬧闹閣阁閥阀閱阅闊阔關关闡阐隊队陽阳陰阴陣阵階阶際际陸陆陳陈險险隨随隱隐隸隶隻只雞鸡離离難难雲云霧雾靜静鞏巩韓韩韻韵響响頁页頂顶項项順顺須须頌颂預预頑顽頓顿頗颇領领頭头頻频顆颗題题額额顏颜願愿顛颠顧顾顯显風风飄飘飛飞飢饥飯饭飲饮飽饱飾饰餅饼養养館馆馬马駐驻駕驾駛驶駝驼駿骏騎骑驅驱驕骄驚惊驛驿體体鬱郁魚鱼魯鲁鮮鲜鯨鲸鳥鸟鳳凤鳴鸣鴻鸿鵝鹅鶴鹤鷹鹰麗丽麥麦麵面黃黄黨党齒齿龍龙龜龟姫姬広广桜樱沢泽浜滨渋涩県县円圆竜龙仏佛図图鉄铁関关駅驿絵绘経经総总続续変变辺边伝传転转読读売卖発发滝泷縄绳齢龄霊灵様样両两歴历暦历労劳録录囲围営营栄荣塩盐応应仮假価价拡扩覚觉楽乐勧劝観观気气帰归偽伪戯戏拠据挙举駆驱軽轻芸艺撃击検检権权険险顕显験验厳严鉱矿済济斎斋剤剂桟栈賛赞歯齿児儿従从獣兽縦纵処处奨奖焼烧浄净譲让醸酿瀬濑斉齐摂摄専专戦战繊纤銭钱荘庄騒骚臓脏対对帯带択择単单団团弾弹遅迟鋳铸庁厅聴听逓递闘斗悩恼脳脑廃废払拂弁辩豊丰満满訳译薬药揺摇頼赖覧览猟猎緑绿涙泪隷隶練练錬炼"
+const hanMap = new Map<string, string>()
+for (let i = 0; i < hanPairs.length; i += 2) if (hanPairs[i] !== hanPairs[i + 1]) hanMap.set(hanPairs[i], hanPairs[i + 1])
+
 export function foldSuggest(text: string): string {
   const lower = text.toLowerCase()
   if (/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(lower)) return lower
   // Vowel marks in e.g. Hindi and Thai carry meaning. Only strip accents,
   // Arabic vowel points and Hebrew niqqud, then recompose Hangul syllables.
-  return lower.normalize("NFKD").replace(/[\u0300-\u036f\u0591-\u05bd\u05bf-\u05c7\u064b-\u065f\u0670]/g, "")
+  let folded = lower.normalize("NFKD").replace(/[\u0300-\u036f\u0591-\u05bd\u05bf-\u05c7\u064b-\u065f\u0670ʻʼ]/g, "")
     .normalize("NFC").replace(/ß/g, "ss").replace(/ł/g, "l").replace(/ø/g, "o").replace(/đ/g, "d")
-    .replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ı/g, "i").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()
+    .replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ı/g, "i")
+    .replace(/[یى]/g, "ي").replace(/ک/g, "ك").replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()
+  if (/[\u4e00-\u9fff]/.test(folded)) folded = folded.replace(/[\u4e00-\u9fff]/g, (c) => hanMap.get(c) ?? c)
+  return folded
 }
 
 export type ParsedSuggestQuery = {
@@ -178,15 +188,33 @@ function distance(a: Point, b: Point) {
 export function dedupeSuggestions<T extends SuggestCandidate>(candidates: readonly T[], limit = 5): T[] {
   const kept: T[] = []
   const groups = new Map<string, T[]>()
+  let areas = 0
   for (const hit of candidates) {
-    if (kept.length >= limit) break
+    if (kept.length >= limit) {
+      if (!areas) break
+      if (hit.kind !== "town") continue
+    }
     const kind = hit.kind === "area" ? "town" : hit.kind
     const name = kind === "country" ? "" : foldSuggest(hit.postcode ?? hit.name).replaceAll(" ", "")
     const key = hit.country + kind + name
     const group = groups.get(key)
-    if (group && (kind === "country" || kind === "postcode" || group.some((other) => distance(other, hit) <= (kind === "town" ? 15 : 2)))) continue
+    if (group) {
+      if (kind === "country" || kind === "postcode") continue
+      const near = group.findIndex((other) => distance(other, hit) <= (kind === "town" ? 15 : 2))
+      if (near >= 0) {
+        if (group[near].kind === "area" && hit.kind === "town") {
+          const prev = group[near]
+          group[near] = hit
+          kept[kept.indexOf(prev)] = hit
+          areas--
+        }
+        continue
+      }
+    }
+    if (kept.length >= limit) continue
     if (group) group.push(hit)
     else groups.set(key, [hit])
+    if (hit.kind === "area") areas++
     kept.push(hit)
   }
   return kept
@@ -247,8 +275,9 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
   const hits = new Map<number, SuggestCandidate>()
   // For a single letter, thousands of hits can share a prefix. Once enough
   // distinct winners exist, discard lower scores before allocating records.
-  let floor = -Infinity, exactScore: number | undefined
-  function consider(id: number, key: string, consumed: number, typo: boolean) {
+  let floor = -Infinity, bestExact: number | undefined
+  function consider(id: number, key: string, consumed: number, typo: boolean, alias: boolean) {
+    if (typo && key.length <= 3) return
     const rank = ranks[id], kind = suggestKinds[rank >>> 6]
     if (kinds && !kinds.has(kind)) return
     const y = lat[id], x = lng[id]
@@ -257,16 +286,19 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
       if (y < s || y > n || (w <= e ? x < w || x > e : x < w && x > e)) return
     }
     const size = (rank & 63) / 4
-    const popularity = kind === "country" ? Math.min(size, 7) - 0.6 : kind === "area" ? size - 1.3 : size
+    const popularity = kind === "country" ? Math.min(size, 6.8) - 0.6 : kind === "area" ? size - 1.3 : size
     const whole = consumed === key.length, word = key[consumed] === " "
     const short = consumed <= 4 && !near
     const match = whole ? (short ? 2.3 : 4) : 1 + 2 * consumed / key.length
-    let score = popularity + match + (word ? (hasTrailingSpace ? 3 : 0.45) : 0)
-    if (whole && short && key !== foldSuggest(name(id))) {
-      if (kind === "country" && key === homes[home[id]].slice(0, 2).toLowerCase()) score -= 1
-      else if (kind === "country" && key.length === 3) score += 0.6
-      else if (kind === "sight" && key.length === 3 && !/airport/i.test(name(id))) score -= 0.5
-      else if (kind === "sight" || /^[a-z]{2,3}$/.test(key)) score += 1.2
+    let score = popularity + match + (word ? (hasTrailingSpace ? 2 : 0.3) : 0)
+    if (alias) {
+      if (whole && short) {
+        if (kind === "country") score += key === "uk" ? 1.2 : key === "usa" || key === "uae" ? 0.6 : -1
+        else if (kind === "sight") score += key.length === 3 ? (/airport/i.test(name(id)) ? 1.2 : -0.5) : 0.3
+        else if (/^[a-z]{2,3}$/.test(key)) score += 1.2
+      } else if (kind === "sight" && !whole) {
+        score -= consumed <= 4 && !/[\p{sc=Han}\p{sc=Katakana}\p{sc=Hiragana}\p{sc=Hangul}]/u.test(key) ? 0.8 : 0.25
+      }
     }
     // A university alias is useful for discovery, but the town itself wins
     // when the user types its name (Cambridge, Oxford, London).
@@ -275,41 +307,42 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     if (near) score += 4 / (1 + distance(near, { lat: y, lng: x }) / 30)
     if (typo) {
       // A dropped double letter still completes a word, e.g. Eifel → Eiffel
-      // Tower. Otherwise a genuine full name (Laos) beats a correction (Lagos).
+      // Tower. Otherwise a genuine prefix match beats a correction.
       const doubled = word && consumed === prefix.length + 1 && key.slice(0, consumed).replace(/(.)\1/, "$1") === prefix
       if (doubled && !near) score = popularity + 3.1
-      else score = Math.min(score - 1.1, exactScore === undefined ? Infinity : exactScore - 0.01)
+      else score = Math.min(score - 1.2, bestExact === undefined ? Infinity : bestExact - 0.01)
     }
     if (score < floor || (hits.get(id)?.score ?? -Infinity) >= score) return
     const location = homes[home[id]], country = location.slice(0, 2)
     if (countries && !countries.has(country)) return
     const hit = { name: name(id), country, region: location.slice(2) || null, kind, lat: y, lng: x, size, score }
     if (contextPrefix && !contextBonus(hit, contextPrefix)) return
-    if (!typo && whole) exactScore = Math.max(exactScore ?? -Infinity, score)
+    if (!typo) bestExact = Math.max(bestExact ?? -Infinity, score)
     hits.set(id, hit)
     if (!contextPrefix && hits.size === Math.max(64, limit * 4)) {
       const top = dedupeSuggestions([...hits.values()].sort((a, b) => b.score - a.score), limit)
       if (top.length === limit) floor = top[limit - 1].score
     }
   }
-  function scan(list: KeyList, key: string, typo: boolean) {
+  function scan(list: KeyList, key: string, typo: boolean, alias: boolean) {
     for (let i = lowerBound(list, key); i < list.length; i++) {
       const value = list.key(i)
       if (!value.startsWith(key)) break
-      consider(list.id(i), value, key.length, typo)
+      consider(list.id(i), value, key.length, typo, alias)
     }
   }
-  for (const list of lists) scan(list, prefix, false)
+  for (let li = 0; li < lists.length; li++) scan(lists[li], prefix, false, li > 0)
   if (hits.size < Math.max(5, limit) && prefix.length >= 4 && prefix.length <= 64 && /^[a-z ]+$/.test(prefix)) {
     const variants = corrections(prefix)
     const bucket = prefix.slice(0, 2)
-    for (const list of lists) {
-      for (const key of variants) scan(list, key, true)
+    for (let li = 0; li < lists.length; li++) {
+      const list = lists[li], alias = li > 0
+      for (const key of variants) scan(list, key, true, alias)
       for (let i = lowerBound(list, bucket); i < list.length; i++) {
         const key = list.key(i)
         if (!key.startsWith(bucket)) break
         const length = editedLength(prefix, key)
-        if (length) consider(list.id(i), key, length, true)
+        if (length) consider(list.id(i), key, length, true, alias)
       }
     }
   }

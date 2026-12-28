@@ -254,6 +254,51 @@ async function verify(origin, config) {
       assert.match(await text("ledger"),/suggest +[\d,]+ B/)
       await page.locator("summary").click()
     }
+    // Typo-tolerant typeahead ("San Frans" -> "San Francisco")
+    await page.getByRole("button", { name: "San Frans", exact: true }).click()
+    const typoOptions = page.getByRole("listbox").getByRole("option")
+    await typoOptions.first().waitFor({ state: "visible", timeout: 4000 })
+    assert.equal(await typoOptions.first().locator("b").textContent(), "San Francisco")
+    await input.press("Escape")
+
+    // Structured autocomplete ("Springfield, IL" -> Springfield, Illinois at #1)
+    await input.fill("")
+    await input.pressSequentially("Springfield, IL", { delay: 12 })
+    const structOptions = page.getByRole("listbox").getByRole("option")
+    await structOptions.first().waitFor({ state: "visible", timeout: 4000 })
+    assert.equal(await structOptions.first().locator("b").textContent(), "Springfield")
+    assert.match(await structOptions.first().locator("small").textContent(), /Illinois/)
+    await input.press("Escape")
+
+    // Honest junk rejection ("Audi 80331" -> clean No place found, not a hallucinated town)
+    const beforeJunk = await turn()
+    await page.getByRole("button", { name: "Audi 80331", exact: true }).click()
+    await changed(beforeJunk, "forward")
+    assert.match(await text("card"), /No place found/)
+    assert.match(await text("card"), /Abstained cleanly/)
+    assert.equal(JSON.parse(await text("json")), null)
+
+    // Interactive monthly cost & savings calculator
+    assert.equal(await text("volumeLabel"), "100k / mo")
+    assert.equal(await text("costGoogle"), "$450 / mo")
+    assert.equal(await text("costMapbox"), "$500 / mo")
+    assert.equal(await text("costOpencage"), "$50 / mo")
+    assert.equal(await text("costGeocodelm"), "$0 / mo")
+    await el("volume").fill("3")
+    await el("volume").dispatchEvent("input")
+    assert.equal(await text("volumeLabel"), "1M / mo")
+    assert.equal(await text("costGoogle"), "$3,550 / mo")
+    assert.equal(await text("costMapbox"), "$5,000 / mo")
+    assert.equal(await text("costGeocodelm"), "$0 / mo")
+    await el("volumeTicks").getByRole("button", { name: "10M", exact: true }).click()
+    assert.equal(await text("volumeLabel"), "10M / mo")
+    assert.equal(await text("costGoogle"), "$11,450 / mo")
+    assert.equal(await text("costMapbox"), "$50,000 / mo")
+    assert.equal(await text("costGeocodelm"), "$0 / mo")
+    assert.match(await text("costSavings"), /Save \$137,400 \/ yr vs Google/)
+    await el("volumeTicks").getByRole("button", { name: "100k", exact: true }).click()
+    assert.equal(await text("volumeLabel"), "100k / mo")
+
     await page.getByRole("button",{name:"Eiffel Tower"}).click()
     await wait(() => document.querySelector("#world").dataset.view.startsWith("48.858,"))
     await el("world").scrollIntoViewIfNeeded()
@@ -288,7 +333,9 @@ async function verify(origin, config) {
     await layout()
     await el("batch").evaluate(section => section.scrollIntoView())
     await shot("-batch")
-    for (const tab of await page.getByRole("tab").all()) {
+    const tabs = await page.getByRole("tab").all()
+    assert.equal(tabs.length, 7)
+    for (const tab of tabs) {
       await tab.click()
       assert.equal(await tab.getAttribute("aria-selected"),"true")
       assert((await text("snippet")).length > 60)
@@ -335,7 +382,72 @@ async function verify(origin, config) {
     assert.equal(proof[2],proof[3])
     assert.equal(proof[2],bodies.reduce((n,b) => n+b.bytes,0))
     await layout()
+
+    // Browser Cache API persistence across a real page.reload() + offline verification (0 B transferred)
+    const filesBeforeReload = bodies.length
+    await page.reload({ waitUntil: "domcontentloaded" })
+    await changed(null, "forward")
+    await wait(() => document.querySelector("#world").dataset.view)
+    await wait(() => performance.getEntriesByType("mark").some(m => m.name === "suggest-ready"))
+    assert.match(await text("card"), /Tokyo/)
+    const reloadStartup = await metrics()
+    assert.equal(reloadStartup.bytes, 0, "Expected 0 bytes on cached reload")
+    assert.match(reloadStartup.elapsed, /^Warm · .* ms$/)
+    assert.equal(bodies.length, filesBeforeReload, "Reload fetched /files/* instead of hitting Cache API")
+
+    await el("offline").click()
+    assert.match(await text("badge"), /Offline mode active/)
+    await page.context().setOffline(true)
+    const offlineReloadReqs = requests.length
+    await submit("San Francisco")
+    assert.match(await text("card"), /San Francisco/)
+    const reloadOfflineForward = await metrics()
+    assert.equal(reloadOfflineForward.bytes, 0)
+    assert.match(reloadOfflineForward.elapsed, /^Warm · .* ms$/)
+    await el("text").fill("San Frans")
+    await el("list").getByRole("option").first().waitFor({ state: "visible", timeout: 4000 })
+    assert.equal(await el("list").getByRole("option").first().locator("b").textContent(), "San Francisco")
+    await el("text").press("Escape")
+    await el("world").scrollIntoViewIfNeeded()
+    const reloadBox = await el("world").boundingBox()
+    const beforeReloadRev = await turn()
+    await page.mouse.click(reloadBox.x + reloadBox.width * .55, reloadBox.y + reloadBox.height * .35)
+    await changed(beforeReloadRev, "reverse")
+    const reloadOfflineReverse = await metrics()
+    assert.equal(reloadOfflineReverse.bytes, 0)
+    assert.equal(requests.length, offlineReloadReqs, "Offline reload search attempted a network request")
+    await page.context().setOffline(false)
+    await el("offline").click()
+
     if (name === "1440-light") {
+      // Corrupt Cache API entry is evicted and automatically recovered from network
+      const corruptCacheRecovery = await page.evaluate(async () => {
+        const api = await import("./geocodelm.js?corrupt-cache")
+        const bucket = await caches.open(api.cacheName)
+        const url = new URL("files/suggest.bin", location.href).href
+        await bucket.put(url, new Response(new Uint8Array([31, 139, 8, 0])))
+        const hits = await api.suggest("San Fr")
+        const after = api.getLoadedFiles().find(f => f.name === "suggest")
+        return [hits[0]?.name, after?.source, after && after.bytes > 1000]
+      })
+      assert.deepEqual(corruptCacheRecovery, ["San Francisco", "network", true])
+
+      // Clear cache button evicts memory + Cache API so the next lookup is a genuine Cold download
+      await el("clearCache").click()
+      await wait(() => document.querySelector("#mapStatus").textContent.includes("Cache cleared"))
+      const clearedState = await page.evaluate(async () => {
+        const api = await import("./geocodelm.js")
+        return [api.getLoadedFiles().length, await caches.has(api.cacheName)]
+      })
+      assert.deepEqual(clearedState, [0, false])
+      await submit("Tokyo")
+      const coldAfterClear = await metrics()
+      assert.match(coldAfterClear.elapsed, /^Cold · .* ms$/)
+      assert(coldAfterClear.bytes > 0)
+
+      // Network retry recovery on corrupt download (cache cleared first so suggest.bin hits network)
+      await el("clearCache").click()
+      await wait(() => document.querySelector("#mapStatus").textContent.includes("Cache cleared"))
       let attempts = 0
       await page.route("**/files/suggest.bin", route => {
         attempts++
@@ -353,7 +465,7 @@ async function verify(origin, config) {
       assert.equal(attempts,3)
     }
     await rm(join(out,name+"-failure.png"), {force:true})
-    console.log(name,{ready,startup,cold,warm,offlineForward,offlineReverse,summary},"PASS")
+    console.log(name,{ready,startup,cold,warm,offlineForward,offlineReverse,reloadStartup,reloadOfflineForward,reloadOfflineReverse,summary},"PASS")
   } catch (error) {
     console.error(name,errors,await text("card"),await text("report"))
     await shot("-failure")

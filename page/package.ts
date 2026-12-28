@@ -1,18 +1,55 @@
-// The SDK's decoders and ranking, with a same-origin, measurable asset transport.
+// The SDK's decoders and ranking, with a same-origin, measurable, Cache-API-backed transport.
 import { connect } from "../packs/join/geocoder.ts"
+import { guessCountryFromEnvironment } from "../packs/join/suggest-engine.ts"
 import { create as createWorld } from "geocodelm-page/world"
 import { create as createMap } from "geocodelm-page/reverse"
 
-declare const ASSETS: { countries: string[]; sizes: Record<string, number>; world: string[]; map: string[] }
-const { countries, sizes, world, map } = ASSETS
+declare const ASSETS: { buildId: string; countries: string[]; sizes: Record<string, number>; world: string[]; map: string[] }
+const { buildId, countries, sizes, world, map } = ASSETS
+const CACHE_PREFIX = "geocodelm-page:"
+const CACHE_NAME = CACHE_PREFIX + buildId
+
 const loaded = new Map<string, ArrayBuffer>()
-let offline = false, bytes = 0, backgroundBytes = 0, requests = 0, blocked = 0
+const origins = new Map<string, "network" | "cache">()
+let offline = false, bytes = 0, backgroundBytes = 0, requests = 0, blocked = 0, cacheHits = 0, cachedBytes = 0
+let cacheGeneration = 0
 const pending = new Map<string, Promise<ArrayBuffer>>()
+
+const detected = guessCountryFromEnvironment()
+export const localCountry = detected && countries.includes(detected) ? detected : null
+export const cacheName = CACHE_NAME
+export const hasPersistentCache = typeof caches !== "undefined"
+
+// Prune caches from older builds after startup so it never contends with initial fetches.
+if (hasPersistentCache) {
+  setTimeout(() => {
+    caches.keys().then(keys => Promise.all(
+      keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key))
+    )).catch(() => {})
+  }, 2000)
+}
+
 export function setOffline(value: boolean) { offline = value }
 export function getLoadedFiles() {
-  return Array.from(loaded, ([name, data]) => ({ name, bytes: data.byteLength }))
+  return Array.from(loaded, ([name, data]) => ({ name, bytes: data.byteLength, source: origins.get(name) ?? "network" }))
 }
-export function getNetworkStats() { return { offline, requests, blocked, bytes, backgroundBytes } }
+export function getNetworkStats() {
+  return { offline, requests, blocked, bytes, backgroundBytes, cacheHits, cachedBytes, cacheName }
+}
+
+function assetUrl(name: string) {
+  const file = name.endsWith(".wasm") || name.startsWith("reverse-") ? name : name + ".bin"
+  return { file, url: new URL("files/" + file, import.meta.url) }
+}
+
+let bucketPromise: Promise<Cache | null> | undefined
+function openBucket(): Promise<Cache | null> {
+  if (!hasPersistentCache) return Promise.resolve(null)
+  return bucketPromise ??= caches.open(CACHE_NAME).catch(() => {
+    bucketPromise = undefined
+    return null
+  })
+}
 
 async function decode(name: string, data: ArrayBuffer) {
   if (name.endsWith(".wasm")) {
@@ -33,27 +70,62 @@ async function read(name: string) {
     try {
       return await decode(name, cached)
     } catch {
-      if (loaded.get(name) === cached) loaded.delete(name)
+      if (loaded.get(name) === cached) {
+        loaded.delete(name)
+        origins.delete(name)
+      }
     }
   }
   const current = pending.get(name)
   if (current) return current
-  const work = download(name).finally(() => pending.delete(name))
+  const work = loadAsset(name).finally(() => {
+    if (pending.get(name) === work) pending.delete(name)
+  })
   pending.set(name, work)
   return work
 }
 
-async function download(name: string) {
-  const file = name.endsWith(".wasm") || name.startsWith("reverse-") ? name : name + ".bin"
+async function loadAsset(name: string) {
+  const { file, url } = assetUrl(name)
+  const started = cacheGeneration
+  const bucket = await openBucket()
+  if (bucket) {
+    try {
+      const hit = await bucket.match(url.href)
+      if (hit) {
+        const data = await hit.arrayBuffer()
+        try {
+          const raw = await decode(name, data)
+          if (cacheGeneration === started) {
+            loaded.set(name, data)
+            origins.set(name, "cache")
+            cacheHits++
+            cachedBytes += data.byteLength
+            window.dispatchEvent(new Event("packload"))
+          }
+          return raw
+        } catch {
+          // Evict corrupt cached bytes before falling through to network.
+          await bucket.delete(url.href).catch(() => {})
+        }
+      }
+    } catch {
+      // CacheStorage read error: fall through to network.
+    }
+  }
+  return download(name, file, url, bucket, started)
+}
+
+async function download(name: string, file: string, url: URL, bucket: Cache | null, started: number) {
   for (let attempt = 0; ; attempt++) {
     if (offline) {
       blocked++
       throw new Error(`Offline — ${name} isn’t loaded. Reconnect to download it.`)
     }
     requests++
-    const response = await fetch(new URL("files/" + file, import.meta.url), { cache: "no-store", priority: name === "suggest" ? "high" : "auto" })
+    const response = await fetch(url, { cache: "no-store", priority: name === "suggest" ? "high" : "auto" })
     if (!response.ok) throw new Error(`${file} returned HTTP ${response.status}`)
-    let data, raw
+    let data: ArrayBuffer, raw: ArrayBuffer
     try {
       data = await response.arrayBuffer()
       bytes += data.byteLength
@@ -63,9 +135,21 @@ async function download(name: string) {
       if (attempt) throw error
       continue
     }
-    // Retain only validated compressed bytes for offline reuse after SDK eviction.
-    loaded.set(name, data)
-    window.dispatchEvent(new Event("packload"))
+    // Persist only validated compressed bytes for 0-byte offline reuse across reloads.
+    if (bucket && cacheGeneration === started) {
+      try {
+        await bucket.put(url.href, new Response(data.slice(0), {
+          headers: { "Content-Type": name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" },
+        }))
+      } catch {
+        // Quota or storage errors must never break a validated download.
+      }
+    }
+    if (cacheGeneration === started) {
+      loaded.set(name, data)
+      origins.set(name, "network")
+      window.dispatchEvent(new Event("packload"))
+    }
     return raw
   }
 }
@@ -118,6 +202,30 @@ function forward<A extends unknown[], R>(method: (client: typeof sdk) => (...arg
     return result
   }
 }
+
+export async function preloadAuto(signal?: AbortSignal) {
+  await sdk.preload({ auto: true, signal })
+  return localCountry
+}
+
+export async function clearCache() {
+  cacheGeneration++
+  loaded.clear()
+  origins.clear()
+  pending.clear()
+  opening = undefined
+  bucketPromise = undefined
+  await sdk.clearCache()
+  if (hasPersistentCache) {
+    try {
+      await caches.delete(CACHE_NAME)
+    } catch {
+      // Ignore restricted CacheStorage environments.
+    }
+  }
+  window.dispatchEvent(new Event("packload"))
+}
+
 export const geocode = forward(client => client.geocode)
 export const candidates = forward(client => client.candidates)
 export const geocodeBatch = forward(client => client.geocodeBatch)
