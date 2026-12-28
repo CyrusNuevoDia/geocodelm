@@ -4,7 +4,7 @@ import { withRegions } from "../names/asia.ts"
 import { openRouter, passesFromNothing, type Router, type Route } from "../router/src/index.ts"
 import { calibrate, type GateAnswer, choose, countriesFor, kilometres, nearness, odds, type Asked, type World } from "./choose.ts"
 import { MAGIC, parted } from "../sights/format.ts"
-import { openIndex, openSights, openWords, type Index, type Reader, type Sights } from "../sights/index.ts"
+import { openIndex, openSights, openWords, type Index, type Reader, type Sights, type Span } from "../sights/index.ts"
 import { observe, weigh, type Watch, type Seen } from "./sights.ts"
 import { marked, openCities, plain, matchesFilters, openSuggestions, suggestionScore, type SuggestEntry } from "./marks.ts"
 import { ALONE, BOTH } from "./weights.ts"
@@ -248,6 +248,8 @@ function duplicate(a: Entity, b: Entity) {
 const round = (n: number, scale = 1e4) => Math.round(n * scale) / scale
 const locales = new Map<string, Intl.DisplayNames | null>()
 function displayName(code: string, language = "en") {
+  // ICU versions disagree on the English name of PS. Preserve the SDK's spelling.
+  if (code === "PS" && /^en(?:-|$)/i.test(language)) return "Palestinian Territories"
   try {
     if (!locales.has(language)) {
       if (locales.size >= 32) locales.clear()
@@ -504,9 +506,20 @@ function cache(files: Files, room: number) {
 }
 
 type Ranked = SuggestEntry & { locate?: () => string | null; matchedBy: Suggestion["matchedBy"]; postcode?: string }
-function suggestIn(prefix: string, options: SuggestOptions, pack: Country, sights: Sights | undefined, hits: Ranked[]) {
+// Punctuation can split a name in one source only (Xi’an and Xian).
+const suggestionName = (name: string) => plain(name).replaceAll(" ", "")
+
+function sameSuggestion(a: Suggestion, b: Ranked) {
+  if (a.country !== b.country) return false
+  if (a.kind === "postcode" && b.kind === "postcode" && a.postcode === b.postcode) return true
+  const locality = (a.kind === "town" || a.kind === "area") && (b.kind === "town" || b.kind === "area")
+  if (a.kind !== b.kind && !locality) return false
+  return kilometres(a, b) <= (locality ? 15 : 2) && suggestionName(a.name) === suggestionName(b.name)
+}
+
+function suggestIn(prefix: string, options: SuggestOptions, pack: Country, sights: Sights | undefined, span: Span | undefined, hits: Ranked[]) {
   const { near, kinds, limit = 5 } = options
-  const depth = options.bbox ? 128 : Math.max(10, 2 * limit)
+  const depth = options.bbox ? 128 : Math.max(kinds?.includes("postcode") ? 20 : 10, 2 * limit)
   const wanted = kinds?.filter((k) => k === "area" || k === "town" || k === "postcode")
   if (!wanted || wanted.length) {
     for (const hit of pack.suggest(prefix, depth, { near, kinds: wanted })) {
@@ -518,12 +531,15 @@ function suggestIn(prefix: string, options: SuggestOptions, pack: Country, sight
   }
   const types = kinds?.flatMap((k) => k === "sight" ? ["sight", "nature", "stop"] as const : k === "area" || k === "town" ? [k] : [])
   if (!sights || (types && !types.length)) return
-  for (const hit of sights.suggest(prefix, depth, { near, kinds: types })) {
+  // Translated names are stored as fingerprints. Only a complete key can match one.
+  const matches = sights.suggest(prefix, depth, { near, kinds: types })
+  const aliases = span ? sights.find([span]).filter((hit) => hit.alike === 1) : []
+  for (const hit of [...matches, ...aliases]) {
     const { lat, lng, name } = hit
     const kind = sightKind(hit.kind), country = pack.country
     if (!matchesFilters({ lat, lng, kind, country }, options)) continue
     const size = hit.views * Math.log10(2)
-    const score = suggestionScore(prefix, name, size, kind, near && kilometres(hit, near))
+    const score = suggestionScore(prefix, "alike" in hit ? prefix : name, size, kind, near && kilometres(hit, near))
     hits.push({ country, lat, lng, name, region: null, locate: () => pack.regionAt(lat, lng), kind, size, score, matchedBy: "sight" })
   }
 }
@@ -606,7 +622,11 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       if (!prefix || prefix.length > LONGEST) return []
       const { country, countries, limit = 5, signal, loadPacks } = opts
       const global = await wait(load("suggest"), signal) as Suggestions
-      const hits: Ranked[] = global.search(prefix, opts).map((hit) => ({ ...hit, matchedBy: "global" }))
+      const key = plain(prefix)
+      const boundary = /\s$/u.test(input)
+      // Retrieve enough candidates to rerank short prefixes and word boundaries.
+      const search = boundary || key.length <= 4 ? { ...opts, limit: 20 } : opts
+      const hits: Ranked[] = global.search(prefix, search).map((hit) => ({ ...hit, matchedBy: "global" }))
       let codes = country ? [country] : countries && countries.length <= 3 ? countries : undefined
       if (!codes && loadPacks) {
         const top = new Set(hits.map((h) => h.country))
@@ -619,17 +639,32 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
         }
         codes = [...top].slice(0, 3)
       }
+      let span: Span | null | undefined
       for (const code of codes ?? files.countries) {
         if (countries && !countries.includes(code)) continue
         const pack = (codes ? await wait(load(code), signal) : peek(code)) as Country | null | undefined
         if (!pack) continue
         const apart = code + "-sights"
         const sights = pack.sights ?? (codes ? await wait(load(apart), signal) : peek(apart)) as Sights | undefined
-        suggestIn(prefix, opts, pack, sights, hits)
+        if (span === undefined) {
+          const words = peek("words") as Reader | undefined
+          // Multi-word misses build a fuzzy index, so only try them in requested packs.
+          span = words?.spans(prefix).find((s) => s.covered === 1 && !s.short && !s.common && (codes || s.words === 1)) ?? null
+        }
+        suggestIn(prefix, opts, pack, sights, span ?? undefined, hits)
+      }
+      if (boundary || key.length <= 4) for (const hit of hits) {
+        const name = plain(hit.name)
+        if (boundary && name.startsWith(key + " ")) hit.score += 2
+        if (key.length <= 4 && !opts.near && hit.kind !== "postcode") {
+          if (name === key || (hit.matchedBy === "sight" && !name.startsWith(key))) hit.score -= 2
+          // Country packs give airports town weights even for small airfields.
+          if (hit.matchedBy === "pack" && /\bairport\b/.test(name)) hit.score -= 3
+        }
       }
       const kept: Suggestion[] = []
       for (const hit of hits.sort((a, b) => b.score - a.score)) {
-        if (kept.some((k) => duplicate(k, hit))) continue
+        if (kept.some((k) => sameSuggestion(k, hit))) continue
         // Resolving a sight's region scans the towns in its pack. Only winners need it.
         if (hit.locate) hit.region = hit.locate()
         kept.push({ ...describe(hit, opts), score: hit.score, matchedBy: hit.matchedBy })

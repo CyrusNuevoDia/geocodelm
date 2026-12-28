@@ -1,0 +1,124 @@
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
+
+const cli = fileURLToPath(new URL("./index.ts", import.meta.url))
+const started = performance.now()
+let runs = 0
+
+function run(args: string[], input = "", status = 0) {
+  const result = spawnSync(process.execPath, [cli, ...args], { input, encoding: "utf8", timeout: 60000 })
+  if (result.error) throw result.error
+  const { stdout, stderr } = result
+  assert.equal(result.status, status, `${args.join(" ")} exited ${result.status}: ${stderr || stdout.slice(0, 300)}`)
+  runs++
+  return { stdout, stderr }
+}
+
+function json(args: string[], status = 0) {
+  const { stdout, stderr } = run([...args, "--json"], "", status)
+  assert.equal(stderr, "")
+  return JSON.parse(stdout)
+}
+
+function summary(stderr: string, expected: string) {
+  assert.equal(stderr.split(" · ").slice(0, 3).join(" · "), expected)
+  assert.match(stderr, /^\d+ rows · \d+ matched · \d+ unmatched · \d+\.\d{2} s\n$/)
+  console.log(stderr.trim())
+}
+
+const sf = json(["San Fransisco CA"])
+assert.equal(sf.name, "San Francisco")
+assert.equal(sf.country, "US")
+assert.ok(sf.confidence > 0)
+const paris = json(["geocode", "75008", "--country=FR", "--limit=1"])
+assert.equal(paris.name, "Paris")
+assert.equal(paris.postcode, "75008")
+const choices = json(["--limit=5", "Springfield"])
+assert.equal(choices.length, 5)
+assert.equal(new Set(choices.map((p: typeof sf) => p.id)).size, 5)
+assert.equal(choices[0].name, "Springfield")
+assert.match(run(["San", "Francisco", "--countries=US,CA", "--near=37,-122", "--bbox=-124,36,-120,40",
+  "--kinds=town", "--language=fr", "--min-confidence=0.3"]).stdout, /^San Francisco, California, États-Unis\t.*\ttown\t/)
+assert.equal(json(["asdfgh"], 1), null)
+const miss = run(["asdfgh"], "", 1)
+assert.equal(miss.stdout, "")
+assert.match(miss.stderr, /no match/i)
+
+const suggestions = json(["suggest", "San Fr"])
+assert.equal(suggestions[0].name, "San Francisco")
+assert.ok(suggestions[0].score >= suggestions[1].score)
+const postcodes = json(["suggest", "941", "--country=US", "--limit", "3", "--load-packs"])
+assert.equal(postcodes.length, 3)
+for (const hit of postcodes) {
+  assert.equal(hit.country, "US")
+  assert.match(hit.postcode, /^941/)
+}
+
+const tower = json(["reverse", "48.8584", "2.2945", "--landmarks=load", "--radius=2000"])
+assert.equal(tower.name, "Paris")
+assert.equal(tower.landmarks[0].name, "Eiffel Tower")
+assert.equal(json(["reverse", "0", "0"], 1), null)
+assert.equal(json(["reverse", "-33.86,151.21"]).name, "Sydney")
+
+const header = "id,address,cc,note"
+const first = '1,"100 Main St, San Francisco, CA",US,"said ""hi""\r\nagain"'
+const csv = run(["batch", "-", "--country-column=cc", "--concurrency=2"],
+  `\uFEFF${header}\r\n${first}\r\n2,asdfgh,US,\r\n3,75008,FR,é`)
+summary(csv.stderr, "3 rows · 2 matched · 1 unmatched")
+const [columns, one, two, three, end, ...extra] = csv.stdout.replace(first, "FIRST").split("\r\n")
+assert.equal(columns, header + ",geocodelm_name,geocodelm_formatted,geocodelm_region,geocodelm_country,geocodelm_kind,geocodelm_lat,geocodelm_lng,geocodelm_confidence")
+assert.match(one, /^FIRST,San Francisco,"San Francisco, California, United States",California,US,town,37\.[\d]+,-122\.[\d]+,[\d.]+$/)
+assert.equal(two, "2,asdfgh,US," + ",".repeat(8))
+assert.match(three, /^3,75008,FR,é,Paris,"Paris, Île-de-France, France",Île-de-France,FR,postcode,48\.[\d]+,2\.[\d]+,[\d.]+$/)
+assert.equal(end, "")
+assert.deepEqual(extra, [])
+
+const forward = run(["batch", "--country-field=cc", "--country=US"],
+  '\n{"query":"75008","cc":"FR","meta":{"id":1}}\n{"text":"asdfgh"}\n{"location":"San Francisco"}')
+summary(forward.stderr, "3 rows · 2 matched · 1 unmatched")
+const records = forward.stdout.trimEnd().split("\n").map(line => JSON.parse(line))
+assert.deepEqual(records.map(r => r.geocodelm?.name ?? null), ["Paris", null, "San Francisco"])
+assert.deepEqual(records[0].meta, { id: 1 })
+assert.equal(records[0].cc, "FR")
+assert.deepEqual(records[1], { text: "asdfgh", geocodelm: null })
+
+const custom = run(["batch", "--format=jsonl", "--field=zip", "--country=FR", "--quiet"], '{"zip":75008}')
+assert.equal(JSON.parse(custom.stdout).geocodelm.postcode, "75008")
+assert.equal(custom.stderr, "")
+
+const points = Array.from({ length: 1002 }, (_, id) => ({ id, lat: id === 999 ? null : id === 1000 ? 0 : 48.8584, lng: id === 1000 ? 0 : 2.2945 }))
+const reverse = run(["batch", "--reverse"], points.map(p => JSON.stringify(p)).join("\n"))
+summary(reverse.stderr, "1002 rows · 1000 matched · 2 unmatched")
+const output = reverse.stdout.trimEnd().split("\n")
+assert.equal(output.length, points.length)
+for (const [i, line] of output.entries()) {
+  const { geocodelm, ...original } = JSON.parse(line)
+  assert.deepEqual(original, points[i])
+  if (i === 999 || i === 1000) assert.equal(geocodelm, null)
+  else assert.equal(geocodelm.name, "Paris")
+}
+
+const coordinates = run(["batch", "--reverse", "--lat-column=y", "--lng-column=x", "--quiet"], "x,y\n2.2945,48.8584\n0,0\n")
+assert.equal(coordinates.stderr, "")
+assert.match(coordinates.stdout, /geocodelm_match,geocodelm_lat,geocodelm_lng,geocodelm_distance_km\r\n2.2945,48.8584,Paris,.*?,FR,inside,[\d.]+,[\d.]+,[\d.]+\r\n0,0,{8}\r\n$/)
+assert.deepEqual(run(["batch", "--quiet"]), { stdout: "", stderr: "" })
+
+const info = json(["inspect"])
+assert.ok(info.buildId && info.packCount > 200 && info.suggestBytes > 0)
+assert.ok(info.totals.raw > info.totals.gz && info.totals.gz > info.totals.br && info.totals.br > 0)
+assert.equal(info.largest.length, 10)
+assert.ok(info.largest[0].raw >= info.largest[9].raw)
+assert.equal(run(["-v"]).stdout.trim(), info.version)
+assert.match(run(["--help"]).stdout, /geocodelm batch/)
+for (const args of [[], ["--bogus"], ["Paris", "--limit=21"], ["suggest", "San", "--near=91,1"],
+  ["reverse", "1", "2", "--landmarks=yes"], ["reverse", "1,181"], ["inspect", "extra"],
+  ["batch", "--format=xml"], ["batch", "--concurrency=0"], ["Paris", "--min-confidence=NaN"]]) {
+  const error = run(args, "", 2)
+  assert.equal(error.stdout, "")
+  assert.match(error.stderr, /^geocodelm: /)
+}
+assert.match(run(["batch"], "id,description\n1,Paris", 2).stderr, /Available headers: id, description/)
+assert.match(run(["batch"], 'city\n"Paris', 2).stderr, /Unterminated/)
+assert.match(run(["batch"], '{"query":"Paris"}\n{bad}', 2).stderr, /line 2/)
+console.log(`Passed ${runs} CLI invocations in ${((performance.now() - started) / 1000).toFixed(2)} s`)

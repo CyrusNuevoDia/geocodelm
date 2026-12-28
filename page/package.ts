@@ -1,40 +1,86 @@
-// The package as the page runs it. Only the files differ: they are base64 text, because a shared page can't serve .bin files as they are.
-import { create as createWorld } from "../forward/final/2mb/dist/index.js"
+// The SDK's decoders and ranking, with a same-origin, measurable asset transport.
 import { connect } from "../packs/join/geocoder.ts"
-import { connectReverse } from "../packs/join/reverse.ts"
+import { create as createWorld } from "geocodelm-page/world"
 import { create as createMap } from "geocodelm-page/reverse"
 
-declare const PACKS: string, APART: string, WORLD: string[], WORLD_WASM: string[], MAP: string[], MAP_WASM: string[] // set by build.ts
-
-/** What has been downloaded so far, by name and in bytes. */
-export const loaded: { name: string; bytes: number }[] = []
-
-async function fetched(path: string) {
-  const answer = await fetch(new URL(`files/${path}`, import.meta.url))
-  if (!answer.ok) throw new Error(`${path} answered ${answer.status}`)
-  return answer
+declare const ASSETS: { countries: string[]; sizes: Record<string, number>; world: string[]; map: string[] }
+const { countries, sizes, world, map } = ASSETS
+const loaded = new Map<string, ArrayBuffer>()
+let offline = false, bytes = 0, backgroundBytes = 0, requests = 0, blocked = 0
+let lastError: Error
+export function setOffline(value: boolean) { offline = value }
+export function getLoadedFiles() {
+  return Array.from(loaded, ([name, data]) => ({ name, bytes: data.byteLength }))
 }
+export function getNetworkStats() { return { offline, requests, blocked, bytes, backgroundBytes } }
+
 async function read(name: string) {
-  const packed = Uint8Array.from(atob(await (await fetched(`${name}.txt`)).text()), (c) => c.charCodeAt(0))
-  loaded.push({ name, bytes: packed.length })
-  return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+  const wasm = name.endsWith(".wasm")
+  const background = name === "suggest" || name.startsWith("reverse-") || name === "map.wasm"
+  let data = loaded.get(name)
+  if (!data) {
+    if (offline) {
+      blocked++
+      lastError = new Error(`Offline — ${name} isn’t loaded. Reconnect to download it.`)
+      throw lastError
+    }
+    requests++
+    const file = wasm || name.startsWith("reverse-") ? name : name + ".bin"
+    const response = await fetch(new URL("files/" + file, import.meta.url), { cache: "no-store", priority: name === "suggest" ? "high" : "auto" })
+    if (!response.ok) throw new Error(`${file} returned HTTP ${response.status}`)
+    data = await response.arrayBuffer()
+    bytes += data.byteLength
+    if (background) backgroundBytes += data.byteLength
+    loaded.set(name, data)
+    window.dispatchEvent(new Event("packload"))
+  }
+  // A decoded country can be evicted by the SDK. Keep its compressed response for offline reuse.
+  if (wasm) return data
+  return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
 }
-const parts = async (of: string, data: string[], wasm: string[]) =>
-  Object.fromEntries(await Promise.all([...data.map(async (f) => [f, await read(`${of}-${f}`)]), ...wasm.map(async (f) => [f, await (await fetched(f)).arrayBuffer()])]))
 
-const packs = PACKS.split(" ")
-export const { geocode } = connect({
+async function parts(prefix: string, files: string[]) {
+  return Object.fromEntries(await Promise.all(files.map(async file =>
+    [file, await read(file.endsWith(".wasm") ? file : prefix + "-" + file)])))
+}
+
+let opening: Promise<Awaited<ReturnType<typeof createMap>>> | undefined
+export function reverse() {
+  return opening ??= parts("reverse", map).then(createMap).catch(error => {
+    opening = undefined
+    throw error
+  })
+}
+
+const sdk = connect({
+  countries, sizes, reverse,
+  suggest: () => read("suggest"),
   router: () => read("router"),
   cities: () => read("cities"),
   words: () => read("words"),
   index: () => read("index"),
   rare: () => read("rare"),
-  apart: (country) => (APART.split(" ").includes(country) ? read(`${country}-sights`) : undefined),
-  pack: (country) => (packs.includes(country) ? read(country) : undefined),
-  world: async () => createWorld(await parts("world", WORLD, WORLD_WASM)),
+  pack: country => sizes[country] ? read(country) : undefined,
+  apart: country => sizes[country + "-sights"] ? read(country + "-sights") : undefined,
+  world: async () => createWorld(await parts("world", world)),
 })
 
-const opened = parts("reverse", MAP, MAP_WASM).then(createMap)
-/** The map is drawn by asking the reverse package about every pixel. */
-export const map = () => opened
-export const reverseGeocode = connectReverse(map)
+// The SDK can recover from a failed country request with its world model. A deliberate
+// disconnection should tell the user which pack is missing instead of masking that miss.
+function forward<A extends unknown[], R>(run: (...args: A) => Promise<R>) {
+  return async (...args: A) => {
+    const before = blocked
+    try {
+      const result = await run(...args)
+      if (blocked !== before) throw lastError
+      return result
+    } catch (error) {
+      if (blocked !== before) throw lastError
+      throw error
+    }
+  }
+}
+export const geocode = forward(sdk.geocode)
+export const candidates = forward(sdk.candidates)
+export const geocodeBatch = forward(sdk.geocodeBatch)
+export const { suggest, reverseGeocode, reverseGeocodeBatch, preload } = sdk

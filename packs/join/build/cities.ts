@@ -25,8 +25,37 @@ type Entry = {
 const aliases: Record<string, string[]> = {
   "2867714": ["München", "Muenchen"], "1850147": ["東京", "Tokio"], "5128581": ["NYC", "New York"],
   "1816670": ["北京", "Peking"], "2988507": ["パリ"], "5391959": ["SF"], "2643743": ["Londres"],
+  "281184": ["ירושלים"], "293397": ["תל אביב"], "1277333": ["ಬೆಂಗಳೂರು"], "1264527": ["சென்னை"],
   "1796236": ["上海"], "1835848": ["서울"], "524901": ["Москва"], "1609350": ["กรุงเทพมหานคร"],
 }
+// GeoNames mixes local names with translations and transliterations. Keep a local
+// spelling first, then a small set of translations for the largest cities.
+const scripts = new Map<string, RegExp>()
+for (const [countries, script] of [
+  ["CN TW HK MO", /\p{sc=Han}/u], ["JP", /[\p{sc=Han}\p{sc=Katakana}\p{sc=Hiragana}]/u],
+  ["KR KP", /\p{sc=Hangul}/u], ["RU UA BY BG RS MK KZ KG MN TJ", /\p{sc=Cyrillic}/u],
+  ["AE AF BH DZ EG IQ IR JO KW LB LY MA MR OM PK PS QA SA SD SY TN YE", /\p{sc=Arabic}/u],
+  ["IN NP", /\p{sc=Devanagari}/u], ["GR CY", /\p{sc=Greek}/u], ["IL", /\p{sc=Hebrew}/u],
+  ["TH", /\p{sc=Thai}/u], ["BD", /\p{sc=Bengali}/u], ["GE", /\p{sc=Georgian}/u],
+  ["AM", /\p{sc=Armenian}/u], ["MM", /\p{sc=Myanmar}/u], ["ET", /\p{sc=Ethiopic}/u],
+  ["KH", /\p{sc=Khmer}/u], ["LA", /\p{sc=Lao}/u], ["LK", /\p{sc=Sinhala}/u],
+] as const) for (const country of countries.split(" ")) scripts.set(country, script)
+
+function alternateNames(country: string, names: string, people: number) {
+  const local = scripts.get(country)
+  const alternatives = names.split(",")
+  // The first spelling can be historical (e.g. 宝安 before 深圳 for Shenzhen).
+  const native = local ? alternatives.filter((name) => local.test(name)) : []
+  if (people < 1_000_000) return native.slice(0, 1)
+  if (people >= 5_000_000) {
+    for (const script of [/\p{sc=Han}/u, /\p{sc=Cyrillic}/u, /\p{sc=Arabic}/u, /\p{sc=Hangul}/u]) {
+      const name = alternatives.find((name) => script.test(name))
+      if (name) native.push(name)
+    }
+  }
+  return native
+}
+
 const rows = (name: string) => readFileSync(`data/geonames/${name}.txt`, "utf8").trimEnd().split("\n").filter((l) => !l.startsWith("#")).map((l) => l.split("\t"))
 const regions = new Map(rows("admin1CodesASCII").map(([id, name]) => [id, name]))
 const towns: Entry[] = []
@@ -44,8 +73,9 @@ for (const line of readFileSync("data/geonames/cities500.txt", "utf8").trimEnd()
     if (town.size > area.largest.size) area.largest = town
     areas.set(id, area)
   }
-  if (people >= 10000) {
-    town.aliases = [c[2], ...(aliases[c[0]] ?? [])]
+  const capital = c[7] === "PPLC" || c[7] === "PPLA"
+  if (people >= 50000 || capital) {
+    town.aliases = [c[2], ...(aliases[c[0]] ?? []), ...alternateNames(country, c[3], people)]
     towns.push(town)
   }
   if (people < 30000) continue
@@ -61,7 +91,7 @@ mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, [...lists].map(([country, names]) => `${country} ${names.sort().join(",")}`).join("\n"))
 console.log(`${by.size} names, ${[...lists.values()].reduce((s, l) => s + l.length, 0)} kept`)
 
-const places = towns.sort((a, b) => b.size - a.size).slice(0, 20_000)
+const places = towns.sort((a, b) => b.size - a.size)
 const featured: Entry[] = []
 for (const dir of [sights, join(sights, "apart")]) {
   for (const file of readdirSync(dir).filter((name) => /^[A-Z]{2}\.bin$/.test(name)).sort()) {
@@ -72,11 +102,12 @@ for (const dir of [sights, join(sights, "apart")]) {
     }
   }
 }
-places.push(...featured.sort((a, b) => b.size - a.size).slice(0, 5000))
+places.push(...featured.sort((a, b) => b.size - a.size).slice(0, 8000))
 
 // GeoNames' admin1 list has no coordinates. Prefer each pack's own centre, falling back to its largest town.
-for (const { people, largest } of [...areas.values()].sort((a, b) => b.people - a.people).slice(0, 2500)) {
-  places.push({ country: largest.country, name: largest.region!, kind: "area", lat: largest.lat, lng: largest.lng, size: Math.log10(people) })
+for (const { people, largest } of [...areas.values()].sort((a, b) => b.people - a.people).slice(0, 2000)) {
+  const aliases = plain(largest.name) === plain(largest.region!) ? largest.aliases : undefined
+  places.push({ country: largest.country, name: largest.region!, aliases, kind: "area", lat: largest.lat, lng: largest.lng, size: Math.log10(people) })
 }
 const byCountry = Map.groupBy(places, (p) => p.country)
 for (const [country, iso3, , , name, , , population] of rows("countryInfo")) {

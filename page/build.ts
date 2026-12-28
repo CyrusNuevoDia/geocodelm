@@ -1,32 +1,46 @@
-// node page/build.ts <built package> <reverse package> <out dir>   Makes the page's files. The built package must come from packs/join/build/build.ts.
+// node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
 import { execFileSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { gzipSync } from "node:zlib"
 
-const [dist, reverse, out] = process.argv.slice(2).map((p) => resolve(p))
+const [dist, reverse, out] = process.argv.slice(2).map(p => resolve(p))
+if (!out || out !== resolve(import.meta.dirname, "../data/page/site")) throw new Error("Expected data/page/site as output")
+const { files, wasm } = JSON.parse(readFileSync(`${dist}/manifest.json`, "utf8"))
+const names = Object.keys(files).filter(name => !name.startsWith("reverse-"))
+for (const key of ["router", "cities", "suggest", "index", "words", "rare"]) {
+  if (!files[key]) throw new Error(`Missing ${key} in SDK manifest`)
+}
+
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
-const save = (name: string, packed: Buffer) => writeFileSync(`${out}/files/${name}.txt`, packed.toString("base64"))
-const names = readdirSync(`${dist}/files/gz`).filter((f) => !f.startsWith("reverse-")).map((f) => f.slice(0, -4))
-for (const name of names) save(name, readFileSync(`${dist}/files/gz/${name}.bin`))
-const isData = (f: string) => /\.(bin|txt|json)$/.test(f), isWasm = (f: string) => f.endsWith(".wasm")
-const world = resolve("forward/final/2mb/dist"), [mapFiles, worldFiles] = [readdirSync(reverse), readdirSync(world)]
-for (const f of mapFiles.filter(isData)) save(`reverse-${f}`, gzipSync(readFileSync(`${reverse}/${f}`), { level: 9 }))
-for (const [folder, files] of [[world, worldFiles], [reverse, mapFiles]] as const) for (const f of files.filter(isWasm)) copyFileSync(`${folder}/${f}`, `${out}/files/${f}`)
-
-const define = {
-  PACKS: names.filter((n) => /^[A-Z]{2}$/.test(n)).join(" "),
-  APART: names.filter((n) => n.endsWith("-sights")).map((n) => n.slice(0, 2)).join(" "),
-  WORLD: worldFiles.filter(isData), WORLD_WASM: worldFiles.filter(isWasm),
-  MAP: mapFiles.filter(isData), MAP_WASM: mapFiles.filter(isWasm),
+// Keep the SDK's opaque gzip bodies. No base64 overhead or server-side content encoding.
+for (const name of names) copyFileSync(`${dist}/files/gz/${name}.bin`, `${out}/files/${name}.bin`)
+const map = readdirSync(reverse).filter(name => name.endsWith(".bin"))
+for (const file of map) writeFileSync(`${out}/files/reverse-${file}`, gzipSync(readFileSync(`${reverse}/${file}`), { level: 9 }))
+for (const file of wasm) {
+  const folder = file === "map.wasm" ? reverse : `${dist}/files/wasm`
+  copyFileSync(`${folder}/${file}`, `${out}/files/${file}`)
 }
-const entry = `${import.meta.dirname}/.package.ts`
-writeFileSync(entry, readFileSync(`${import.meta.dirname}/package.ts`, "utf8").replace("geocodelm-page/reverse", `${reverse}/index.js`))
+
+const config = {
+  countries: names.filter(name => /^[A-Z]{2}$/.test(name)),
+  sizes: Object.fromEntries(names.map(name => [name, files[name].raw])),
+  world: [...names.filter(name => name.startsWith("world-")).map(name => name.slice(6)), ...wasm.filter((f: string) => f !== "map.wasm")],
+  map: [...map, "map.wasm"],
+}
+const entry = `${out}/entry.ts`
+const source = readFileSync(`${import.meta.dirname}/package.ts`, "utf8")
+  .replace("../packs/join/geocoder.ts", resolve(import.meta.dirname, "../packs/join/geocoder.ts"))
+  .replace("geocodelm-page/world", `${dist}/world.js`)
+  .replace("geocodelm-page/reverse", `${reverse}/index.js`)
+writeFileSync(entry, source)
 try {
-  execFileSync("bun", ["build", entry, "--target=browser", "--format=esm", ...Object.entries(define).map(([k, v]) => `--define=${k}=${JSON.stringify(v)}`), `--outfile=${out}/geocodelm.js`], { stdio: ["ignore", "ignore", "inherit"] })
+  execFileSync("bun", ["build", entry, "--target=browser", "--format=esm", "--minify", "--external=node:*",
+    `--define=ASSETS=${JSON.stringify(config)}`, `--outfile=${out}/geocodelm.js`], { stdio: "inherit" })
 } finally {
   rmSync(entry)
 }
-const all = readdirSync(`${out}/files`)
-console.log(`${all.length} files, ${(all.reduce((s, f) => s + readFileSync(`${out}/files/${f}`).length, 0) / 1e6).toFixed(1)} MB as text`)
+const assets = readdirSync(`${out}/files`)
+const bytes = assets.reduce((sum, file) => sum + statSync(`${out}/files/${file}`).size, statSync(`${out}/geocodelm.js`).size)
+console.log(`${config.countries.length} countries, ${assets.length} assets + JS, ${bytes.toLocaleString("en")} bytes`)

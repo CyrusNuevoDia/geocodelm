@@ -1,33 +1,331 @@
-// Opens the page as it will be served, tries its controls and takes pictures. node page/look.mjs <out dir>
-import { createServer } from "node:http"
-import { readFile, mkdir } from "node:fs/promises"
-import { extname, resolve } from "node:path"
+// node page/look.mjs data/page/shots
+import assert from "node:assert/strict"
+import { once } from "node:events"
+import { existsSync, globSync } from "node:fs"
+import { mkdir, readFile, rm } from "node:fs/promises"
 import { createRequire } from "node:module"
-const { chromium } = createRequire(import.meta.url)("playwright")
-const out = process.argv[2], root = resolve(import.meta.dirname, "..")
+import { homedir } from "node:os"
+import { join } from "node:path"
+import { serve } from "./serve.ts"
+
+const out = process.argv[2] ?? "data/page/shots"
 await mkdir(out, { recursive: true })
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".png": "image/png", ".txt": "text/plain" }
-const file = (p) => (p === "/geocodelm.js" || p.startsWith("/files/") ? `${root}/data/page/site${p}` : `${root}/page/${p === "/" ? "index.html" : p.slice(1)}`)
-const server = createServer(async (q, r) => { const p = new URL(q.url, "http://x").pathname, b = await readFile(file(p)).catch(() => null); r.writeHead(b ? 200 : 404, { "content-type": TYPES[extname(file(p))] ?? "application/octet-stream" }).end(b) }).listen(8790)
-const browser = await chromium.launch()
-await Promise.all([[1440, 900, "light"], [720, 900, "light"], [375, 780, "light"], [1440, 900, "dark"]].map(async ([width, height, colorScheme]) => {
-  const page = await browser.newPage({ viewport: { width, height }, colorScheme }), name = `${width}-${colorScheme}`, card = () => page.locator("#card").innerText().then((t) => t.replaceAll("\n", " | "))
-  page.on("console", (m) => m.type() === "error" && console.log(name, "console:", m.text())); page.on("pageerror", (e) => console.log(name, "error:", e.message))
-  await page.goto("http://localhost:8790/"); await page.waitForFunction(() => /nswered in|blocked/.test(document.querySelector("#card").innerText), null, { timeout: 40000 })
-  await page.screenshot({ path: `${out}/${name}.png` }); console.log(name, "opens with", await card())
-  if (width === 1440 && colorScheme === "light") console.log("first search downloads:", await page.evaluate(async () => (await import("/geocodelm.js")).loaded.filter((f) => !f.name.startsWith("reverse-")).map((f) => `${f.name} ${Math.round(f.bytes / 1000)}`).join(", ")), "KB")
-  console.log(name, "wider than the screen:", await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth))
-  const buttons = page.locator("#tries button")
-  const settled = (text) => page.waitForFunction((t) => { const c = document.querySelector("#card").innerText; return c.includes(t) && /nswered in|didn’t load/.test(c) }, text, { timeout: 30000 })
-  for (let i = 0; i < await buttons.count(); i++) { await buttons.nth(i).click(); await settled(await buttons.nth(i).innerText()); console.log(name, await card()) }
-  await buttons.nth(1).click(); await settled(await buttons.nth(1).innerText()); await page.screenshot({ path: `${out}/${name}-near.png` })
-  const box = await page.locator("#world").boundingBox()
-  await page.mouse.click(box.x + box.width * .6, box.y + box.height * .3); await page.waitForTimeout(300); console.log(name, "click:", await card())
-  await page.mouse.move(box.x + 200, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 290, box.y + 130, { steps: 4 }); await page.mouse.up(); console.log(name, "after a drag, card unchanged:", await card())
-  for (const id of ["closer", "wider", "wider", "all"]) await page.click(`#${id}`)
-  await page.fill("#text", "zzzz".repeat(400)); await page.press("#text", "Enter"); await page.waitForTimeout(800); console.log(name, "long:", (await card()).slice(-90)); await page.fill("#text", " "); await page.press("#text", "Enter")
-  await page.fill("#text", "San Fransisco CA"); await page.press("#text", "Enter"); await settled("San Fransisco CA"); await page.click("#all")
-  await page.screenshot({ path: `${out}/${name}-full.png`, fullPage: true })
-  await page.locator(".how").screenshot({ path: `${out}/${name}-code.png` }); console.log(name, "code wider than its box:", await page.evaluate(() => [...document.querySelectorAll("pre")].map((p) => p.scrollWidth - p.clientWidth)))
-}))
-await browser.close(); server.close()
+const require = createRequire(import.meta.url)
+const latest = pattern => globSync(join(homedir(), pattern)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+async function launch() {
+  const failures = []
+  for (const path of ["playwright", "playwright-core", ...latest(".bun/install/cache/playwright-core@*")]) {
+    let chromium
+    try { chromium = require(path).chromium } catch { continue }
+    const executablePath = [chromium.executablePath(),
+      ...latest("Library/Caches/ms-playwright/chromium-*/chrome-*/Chromium.app/Contents/MacOS/Chromium"),
+      ...latest("Library/Caches/ms-playwright/chromium-*/chrome-*/*.app/Contents/MacOS/Google Chrome for Testing"),
+      ...latest("Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell"),
+    ].find(p => existsSync(p))
+    try {
+      const browser = await chromium.launch({ executablePath, headless: true })
+      console.log("Chromium", browser.version(), "via", require.resolve(path))
+      return browser
+    } catch (error) { failures.push(error) }
+  }
+  throw new AggregateError(failures, "No runnable local Playwright/Chromium pair")
+}
+
+const browser = await launch()
+const server = serve(0)
+try {
+  await once(server, "listening")
+  const origin = "http://127.0.0.1:" + server.address().port
+  for (const [width, height, colorScheme] of [[1440,900,"light"],[720,900,"light"],[375,780,"light"],[1440,900,"dark"]]) {
+    await verify(origin, { viewport: { width, height }, colorScheme })
+  }
+} finally {
+  await browser.close()
+  server.close()
+}
+
+async function verify(origin, config) {
+  const page = await browser.newPage(config)
+  const name = config.viewport.width + "-" + config.colorScheme
+  const errors = [], requests = [], bodies = []
+  const shot = (suffix = "", fullPage = false) => page.screenshot({path:join(out,name+suffix+".png"),fullPage})
+  const el = id => page.locator("#" + id)
+  const text = id => el(id).innerText()
+  const wait = (fn, arg) => page.waitForFunction(fn, arg, {timeout:10000})
+  const metrics = () => page.evaluate(() => ({
+    elapsed: document.querySelector("#elapsed").textContent,
+    bytes: Number(document.querySelector("#bytes").textContent.replace(/[, B]/g, "")),
+  }))
+  const turn = () => el("card").getAttribute("data-turn")
+  async function changed(before, mode) {
+    await wait(([before,mode]) => {
+      const {turn, mode:current} = document.querySelector("#card").dataset
+      return turn && turn !== before && current === mode
+    }, [before,mode])
+  }
+  async function submit(q, mode = "forward") {
+    const before = await turn()
+    await el("text").fill(q)
+    await el("text").press("Enter")
+    await changed(before, mode)
+  }
+  async function layout() {
+    const report = await page.evaluate(() => ({
+      overflow:document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      broken:[...document.images].filter(image => image.complete && !image.naturalWidth).map(image => image.src),
+      status:performance.getEntriesByType("navigation")[0].responseStatus,
+    }))
+    assert.deepEqual(report, {overflow:0, broken:[], status:200}, name)
+    assert.deepEqual(errors, [])
+  }
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
+  page.on("pageerror", e => errors.push(e.stack))
+  page.on("requestfailed", r => errors.push(r.url() + " " + r.failure().errorText))
+  page.on("request", r => {
+    requests.push(r.url())
+    if (!r.url().startsWith(origin + "/")) errors.push("External request " + r.url())
+  })
+  page.on("response", response => {
+    if (!response.ok()) errors.push(response.status() + " " + response.url())
+    if (response.url().includes("/files/")) bodies.push({file:response.url().split("/").pop(), bytes:Number(response.headers()["content-length"])})
+  })
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  await page.route("**/*", async route => {
+    const url = route.request().url()
+    if (!url.startsWith(origin + "/")) return route.abort()
+    if (url.endsWith("/reverse-map.bin")) await gate
+    await route.continue()
+  })
+  try {
+    await page.goto(origin, {waitUntil:"domcontentloaded"})
+    await changed(null, "forward")
+    assert.match(await text("card"), /Tokyo/)
+    assert(requests.some(url => url.endsWith("/reverse-map.bin")))
+    assert.equal(await page.locator(".map.live").count(), 0)
+    const ready = await page.evaluate(() => Object.fromEntries(performance.getEntriesByType("mark").map(m => [m.name, +m.startTime.toFixed(2)])))
+    assert(ready["search-ready"] < 200, JSON.stringify(ready))
+    assert(ready["suggest-ready"] > 0 && ready["suggest-ready"] < 200, JSON.stringify(ready))
+    const startup = await metrics()
+    assert(startup.bytes > 0)
+    assert.equal(startup.bytes,bodies.filter(b => !["suggest.bin","map.wasm"].includes(b.file)).reduce((n,b) => n+b.bytes,0))
+    const input = el("text")
+    await input.evaluate(node => {
+      node.dispatchEvent(new CompositionEvent("compositionstart",{bubbles:true}))
+      node.value = "San Fr"
+      node.dispatchEvent(new InputEvent("input",{bubbles:true,isComposing:true}))
+    })
+    await page.waitForTimeout(125)
+    assert.equal(await el("list").isVisible(),false)
+    await input.evaluate(node => node.dispatchEvent(new CompositionEvent("compositionend",{bubbles:true})))
+    await el("list").getByRole("option").first().waitFor({state:"visible",timeout:4000})
+    assert.match(await text("list"), /San Francisco/)
+    await input.press("Escape")
+    assert.equal(await input.getAttribute("aria-expanded"), "false")
+    release()
+    await wait(() => document.querySelector("#world").dataset.view)
+    await layout()
+    await input.fill("Tokyo")
+    await input.press("Escape")
+    await input.blur()
+    await shot()
+    const openingPin = await el("pin").boundingBox()
+    assert(openingPin.x > 0 && openingPin.x + openingPin.width < config.viewport.width)
+    const index = bodies.length
+    await input.fill("")
+    await input.pressSequentially("San Fr",{delay:24})
+    const options = page.getByRole("listbox").getByRole("option")
+    await options.first().waitFor()
+    assert((await options.count()) <= 6)
+    assert.equal(await options.first().locator("b").textContent(),"San Francisco")
+    assert.equal(await options.first().locator("mark").textContent(),"San Fr")
+    await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)))
+    await shot("-suggest")
+    await input.press("ArrowUp")
+    assert.equal(await input.getAttribute("aria-activedescendant"), "choice-" + ((await options.count())-1))
+    await input.press("ArrowDown")
+    assert.equal(await input.getAttribute("aria-activedescendant"),"choice-0")
+    assert.equal(await text("pin"),"San Francisco")
+    const initial = await turn()
+    await input.press("Enter")
+    await changed(initial,"forward")
+    assert.match(await text("card"), /San Francisco/)
+    assert.equal(await input.inputValue(),"San Francisco")
+    assert.equal(await el("pin").isVisible(),true)
+    assert.equal(await text("pin"),"San Francisco")
+    assert.match(await text("card"),/confidence/)
+    assert.equal(JSON.parse(await text("json")).name,"San Francisco")
+    const cold = await metrics()
+    assert.match(cold.elapsed,/^Cold · .* ms$/)
+    assert(cold.bytes > 0)
+    assert.equal(cold.bytes,bodies.slice(index).reduce((n,b) => n+b.bytes,0))
+    await wait(() => Number(document.querySelector("#world").dataset.view.split(",")[2]) > 10)
+    await wait(() => document.querySelector("#world").dataset.view.startsWith("37.77,"))
+    await shot("-near")
+    await layout()
+    const count = requests.length
+    await submit("San Francisco")
+    const warm = await metrics()
+    assert.equal(warm.bytes,0)
+    assert.match(warm.elapsed,/^Warm · .* ms$/)
+    await el("offline").click()
+    assert.match(await text("badge"),/Offline mode active/)
+    await page.context().setOffline(true)
+    await submit("San Francisco")
+    assert.match(await text("card"),/San Francisco/)
+    const offlineForward = await metrics()
+    assert.equal(offlineForward.bytes,0)
+    await input.fill("San Fr")
+    await el("list").getByRole("option").first().waitFor()
+    assert.match(await text("list"),/San Francisco/)
+    await input.press("Escape")
+    await el("scope").selectOption("DE")
+    await submit("Berlin","error")
+    assert.match(await text("card"),/Offline/)
+    await el("scope").selectOption("")
+    await submit("San Francisco")
+    await el("world").scrollIntoViewIfNeeded()
+    const box = await el("world").boundingBox()
+    const x = box.x + box.width*.58, y = box.y + box.height*.32
+    const before = await turn()
+    await page.mouse.click(x,y)
+    await changed(before,"reverse")
+    const offlineReverse = await metrics()
+    assert.equal(offlineReverse.bytes,0)
+    assert.match(await text("card"),/Inside|Near|Region|At sea/)
+    assert.equal(requests.length,count,"Offline work attempted a request")
+    await page.evaluate(() => window.scrollTo(0,0))
+    await shot("-offline")
+    await page.context().setOffline(false)
+    await el("offline").click()
+    const pan = await turn(), old = await el("world").getAttribute("data-view")
+    const drag = async (x,y,dx,dy) => {
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      await page.mouse.move(x+dx,y+dy,{steps:6})
+      await page.mouse.up()
+    }
+    await el("world").scrollIntoViewIfNeeded()
+    const panBox = await el("world").boundingBox()
+    await drag(panBox.x+panBox.width*.28,panBox.y + panBox.height*.26,54,22)
+    await wait(view => document.querySelector("#world").dataset.view !== view,old)
+    assert.equal(await turn(),pan,"Panning triggered a lookup")
+    if (config.viewport.width === 1440 && config.colorScheme === "light") {
+      for (let i = 0; i < 20; i++) await input.fill(i%2 ? "San Fr" : "Eiff")
+      await el("list").getByRole("option").first().waitFor()
+      assert.match(await text("list"),/^San Francisco/)
+      await input.press("Escape")
+    }
+    if (config.viewport.width === 1440 && config.colorScheme === "light") {
+      const zooms = []
+      for (const [query,kind] of [["France","country"],["California","area"],["Tokyo","town"],["75008","postcode"]]) {
+        if (kind === "postcode") {
+          await el("scope").selectOption("FR")
+          await el("kind").selectOption("postcode")
+        }
+        await submit(query)
+        const place = JSON.parse(await text("json"))
+        assert.equal(place.kind,kind)
+        assert((await text("snippet")).includes(query))
+        await wait(p => document.querySelector("#world").dataset.view.startsWith(p.lat + "," + p.lng + ","),place)
+        zooms.push(Number((await el("world").getAttribute("data-view")).split(",")[2]))
+      }
+      assert(zooms.every((z,i) => !i || z > zooms[i-1]), JSON.stringify(zooms))
+      assert.match(await text("snippet"),/FR/)
+      await el("kind").selectOption("")
+      await el("scope").selectOption("")
+      await el("all").click()
+      await wait(() => document.querySelector("#world").dataset.view.endsWith(",1"))
+      await el("closer").click()
+      await wait(() => document.querySelector("#world").dataset.view.endsWith(",2"))
+      await el("wider").click()
+      await wait(() => document.querySelector("#world").dataset.view.endsWith(",1"))
+      await page.locator("summary").click()
+      assert.match(await text("ledger"),/suggest +[\d,]+ B/)
+      await page.locator("summary").click()
+    }
+    await page.getByRole("button",{name:"Eiffel Tower"}).click()
+    await wait(() => document.querySelector("#world").dataset.view.startsWith("48.858,"))
+    await el("world").scrollIntoViewIfNeeded()
+    const pin = await el("pin").boundingBox()
+    const drop = await turn()
+    await drag(pin.x+pin.width/2,pin.y+15,5,6)
+    await changed(drop,"reverse")
+    assert.match(await text("card"),/Nearby sights/)
+    assert(JSON.parse(await text("json")).landmarks.length > 0)
+    await shot("-sights")
+    await el("sample").click()
+    await el("run").click()
+    await el("cancel").click()
+    await wait(() => document.querySelector("#report").textContent.includes("Cancelled"))
+    await el("run").click()
+    await wait(() => !document.querySelector("#download").disabled)
+    const summary = await text("report")
+    assert.match(summary,/250 rows · \d+ matched · \d+ unmatched · [\d.]+ ms · 0 rows sent to any server/)
+    assert(Number(summary.match(/(\d+) matched/)[1]) > 225, summary)
+    assert(await page.locator("#preview tbody tr").count() > 0)
+    await el("minimum").fill("0.90")
+    assert.notEqual((await text("report")).split(" · ")[1],summary.split(" · ")[1])
+    await el("filter").selectOption("Unmatched")
+    assert(await page.locator("#preview tbody tr").count() > 0)
+    await el("minimum").fill("0.20")
+    await el("filter").selectOption("Matched")
+    assert(!/Unmatched/.test(await text("preview")))
+    const [download] = await Promise.all([page.waitForEvent("download"),el("download").click()])
+    const csv = await readFile(await download.path(),"utf8")
+    assert.equal(csv.split("\r\n").length,251)
+    assert(csv.includes('"geo_confidence"'))
+    await layout()
+    await el("batch").evaluate(section => section.scrollIntoView())
+    await shot("-batch")
+    for (const tab of await page.getByRole("tab").all()) {
+      await tab.click()
+      assert.equal(await tab.getAttribute("aria-selected"),"true")
+      assert((await text("snippet")).length > 60)
+    }
+    await el("copy").click()
+    await wait(() => document.querySelector("#copy").textContent === "Copied")
+    await el("copyJSON").click()
+    await wait(() => document.querySelector("#copyJSON").textContent === "Copied")
+    await page.getByRole("tab",{name:"TypeScript"}).click()
+    await el("playground").screenshot({path:join(out,name+"-code.png")})
+    await layout()
+    await shot("-full",true)
+    for (const [filename,content] of [
+      ["test.csv",'id,where,iso\r\n1,"Lyon, France",FR\r\n2,"Paris\nFrance",FR'],
+      ["test.jsonl",'{"where":"Tokyo","iso":"JP"}\n{"where":"Berlin","iso":"DE"}'],
+    ]) {
+      await el("file").setInputFiles({name:filename,mimeType:"text/plain",buffer:Buffer.from(content)})
+      await wait(file => document.querySelector("#fileName").textContent === file,filename)
+      await el("location").selectOption("where")
+      await el("country").selectOption("iso")
+      await el("run").click()
+      await wait(() => !document.querySelector("#download").disabled)
+      assert.match(await text("report"),/2 rows · 2 matched/)
+    }
+    await submit("z".repeat(1600))
+    assert.match(await text("card"),/No place found/)
+    await submit(" ")
+    await layout()
+    const proof = await page.evaluate(async () => {
+      const api = await import("./geocodelm.js")
+      const places = await api.candidates("Paris",{country:"FR"})
+      const nearby = await api.reverseGeocodeBatch([{lat:48.858,lng:2.294}])
+      const stats = api.getNetworkStats()
+      return [places[0]?.country, nearby[0]?.country, stats.bytes, api.getLoadedFiles().reduce((sum,f) => sum+f.bytes,0)]
+    })
+    assert.deepEqual(proof.slice(0,2), ["FR","FR"])
+    assert.equal(proof[2],proof[3])
+    assert.equal(proof[2],bodies.reduce((n,b) => n+b.bytes,0))
+    await layout()
+    await rm(join(out,name+"-failure.png"), {force:true})
+    console.log(name,{ready,startup,cold,warm,offlineForward,offlineReverse,summary},"PASS")
+  } catch (error) {
+    console.error(name,errors,await text("card"),await text("report"))
+    await shot("-failure")
+    throw error
+  } finally {
+    release()
+    await page.close()
+  }
+}

@@ -2,371 +2,992 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>What geocodelm is</title>
-<meta name="claude:search" content="Explainer for geocodelm, a tiny offline geocoder and reverse geocoder. Type a place name or click the political world map and the page answers by itself, with no server. Below the map: what it is useful for, how many real searches it gets right beside Photon and Nominatim, a comparison table with Google, Mapbox, OpenCage and OpenStreetMap on price, storage and offline use, accuracy with one small file per country, how it works, the types geocode() and reverseGeocode() return, and what it can't do yet. Looks like a schoolroom wall map in blue and yellow.">
+<title>geocodelm · Geocode on your device</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<meta name="description" content="Find places, drop a pin, or geocode a spreadsheet locally. Inspect every download and try again offline.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<link rel="modulepreload" href="geocodelm.js">
 <style>
-:root{color-scheme:light dark;--sea:light-dark(#69bfdc,#0f4358);--ink:light-dark(#10242e,#eef6f8);--paper:light-dark(#fff,#0d2029);--sun:light-dark(#f7d358,#e2b93a);--pin:light-dark(#c9202b,#ff6a5e);--line:light-dark(#c9d3d7,#35505c);--soft:light-dark(#40565f,#b4c7ce);--side:max(5vw,16px,calc(50vw - 620px))}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{
+  color-scheme:light dark;
+  --sea:light-dark(#69bfdc,#0f4358);--ink:light-dark(#102e3b,#f6f6eb);--paper:light-dark(#fffdf6,#10232d);
+  --panel:light-dark(#fff,#193340);--soft:light-dark(#425e69,#bdd2db);--line:light-dark(#ccd6d5,#385561);
+  --sun:#f7d358;--pin:light-dark(#c9202b,#ff817b);--navy:#102e3b;--side:max(5vw,calc(50vw - 620px));
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  font-family:"Avenir Next",Avenir,"Century Gothic","Trebuchet MS",system-ui,sans-serif;
+  scroll-padding-top:20px
+}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:16px}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 Overpass,"Gill Sans","Trebuchet MS",sans-serif;overflow-x:clip}
-.band{padding:clamp(36px,5vw,72px) var(--side)}
-h1,h2,h3,p,ul,ol,dl,dd{margin:0}
-h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;font-weight:800;text-wrap:balance}
-h2{font-size:clamp(27px,3vw,38px);line-height:1.1;font-weight:800;text-wrap:balance;margin-bottom:.7em}
-h3{font-size:20px;line-height:1.25;font-weight:800;margin-bottom:.25em}
-p{max-width:66ch}a{color:inherit}
-small,.note{font-size:14px;line-height:1.45;color:var(--soft)}
-:focus-visible{outline:3px solid var(--pin);outline-offset:2px}
-
-.hero{background:var(--sea);padding:clamp(24px,3vw,40px) 0 0}
-.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 5vw;padding:0 var(--side);align-items:end}
-.top p{margin-top:14px}
-form{display:flex;gap:8px}
-input{flex:1;height:52px;padding:0 16px;font:600 18px Overpass,sans-serif;color:#10242e;background:#fff;border:0;border-radius:4px}
-button{font:600 16px Overpass,sans-serif;color:var(--ink);cursor:pointer;border:0;border-radius:4px;min-height:44px;padding:0 14px}
-form button{background:#10242e;color:#fff;padding:0 22px}
-#tries{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-#tries button{background:light-dark(#ffffff80,#ffffff1f);font-weight:400;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tries button:hover{background:light-dark(#fff,#ffffff3d)}
-.map{position:relative;margin-top:22px;height:clamp(330px,46vw,600px);background:url(world.png) center 40%/cover no-repeat}
-.map.live{background:none}
-canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
-#pin{position:absolute;width:26px;height:36px;margin:-35px 0 0 -13px;fill:#d4232b;stroke:#fff;stroke-width:1.5;pointer-events:none}
-#pin[hidden]{display:none}
-#card{position:absolute;left:var(--side);bottom:18px;width:min(370px,calc(100% - 32px - 60px));padding:14px 18px 12px;background:#fff;color:#10242e;border-radius:4px;box-shadow:0 6px 0 #10242e2b}
-#card b{display:block;font-size:25px;line-height:1.15;font-weight:800;overflow-wrap:anywhere}
-#card small{color:#40565f;display:block}
-.zoom{position:absolute;right:var(--side);bottom:18px;display:grid;gap:6px}
-.zoom button{width:46px;height:46px;min-height:0;padding:0;background:#fff;color:#10242e;font-size:24px;font-weight:800}
-.zoom button svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2}
-
-.uses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 6vw}
-.uses li{list-style:none;border-top:3px solid var(--ink);padding-top:12px}.uses{padding:0}
-.uses dl{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);font-size:15.5px}
-.uses dt,.uses dd{padding:5px 0;border-top:1px solid var(--line)}
-.uses dd{font-weight:600}
-.sun{background:var(--sun);color:#10242e}.sun .note{color:#3f3819}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px 6vw;align-items:start}
-.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;align-items:center;padding:7px 0}
-.bar i{display:flex;align-items:center;justify-content:flex-end;height:42px;padding-right:12px;font:800 18px Overpass,sans-serif;background:#10242e;color:#fff}
-.bar .them{background:#7b6a22}
-.bar small{display:block;color:inherit;opacity:.8}
-.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 6vw}
-.sizes .bar{grid-template-columns:4.2em minmax(0,1fr)}
-.sizes .track{background:light-dark(#e6eef1,#1b3541)}
-.sizes i{background:var(--sea);color:var(--ink);height:38px}
-.sizes .best i{background:var(--pin);color:light-dark(#fff,#10242e)}
-.how{background:var(--sea)}
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 4vw;padding:0;list-style:none}.steps li{border-top:3px solid var(--ink);padding-top:12px}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 4vw;margin-top:44px}.facts b{display:block;font-size:clamp(34px,4vw,48px);line-height:1.05;font-weight:800;color:var(--pin)}.facts span{display:block;margin-top:6px;max-width:34ch}
-.pair{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;align-items:center;padding:7px 0}.pair b{grid-row:span 2}.pair i{display:flex;align-items:center;justify-content:flex-end;height:26px;padding-right:9px;font:800 15px Overpass,sans-serif;background:var(--pin);color:light-dark(#fff,#10242e)}.pair .old{background:light-dark(#cfe0e6,#2b4a57);color:var(--ink);font-weight:600}
-.key{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px;font-size:15px}.key span::before{content:'';display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-1px;background:var(--pin)}.key .old::before{background:light-dark(#cfe0e6,#2b4a57)}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 6vw}
-.code{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
-@media(max-width:960px){.code{grid-template-columns:minmax(0,1fr)}}
-pre{margin:0;padding:20px 22px;overflow-x:auto;background:#10242e;color:#e9f5f9;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;border-radius:4px}
-pre span{color:#f7d358}pre i{font-style:normal;color:#f1a0b2}pre b{font-weight:400;color:#8fd3ea}pre u{text-decoration:none;color:#9db4bd}
-.two ul{padding:0;list-style:none}.two li{padding:9px 0;border-top:1px solid var(--line)}
-.versus{overflow-x:auto;margin-top:24px}table{border-collapse:collapse;width:100%;min-width:860px;font-size:15.5px;line-height:1.35}
-th,.versus td{text-align:left;vertical-align:top;padding:11px 16px 11px 0;border-top:1px solid var(--line);font-weight:400}thead th{border:0;font-weight:800}thead td{border:0!important}tbody th{font-weight:600;width:11.5em}
-footer{border-top:1px solid var(--line);padding:22px var(--side) 34px}
+body,h1,h2,h3,p,ul,ol,dl,dd,pre{margin:0}
+body{color:var(--ink);background:var(--paper);line-height:1.48}
+a{color:inherit;text-underline-offset:4px}
+button,input,select{font:inherit;color:inherit}
+button,select,.pick{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:9px 15px;font-weight:650;font-size:14px}
+button:hover:not(:disabled),.pick:hover,select:hover{box-shadow:inset 0 0 0 1.5px currentColor}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--pin);outline-offset:3px}
+[hidden]{display:none!important}
+small,.note{color:var(--soft);font-size:14px}
+h1,h2,h3,.brand,#card strong{letter-spacing:-.04em;line-height:1.08;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(37px,3.9vw,57px)}
+h2{font-size:clamp(31px,3vw,44px);margin-bottom:14px}
+h3{font-size:21px;margin-bottom:8px}
+p{max-width:65ch}
+nav,.brand,.links,.row,.tabs,.readout,.controls,.headline{display:flex;align-items:center}
+nav{justify-content:space-between;padding:16px var(--side);border-bottom:1px solid var(--ink)}
+nav a{text-decoration:none}
+.brand{gap:9px;font-size:29px;letter-spacing:-.04em}
+.globe{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7}
+.brand .globe{transform:rotate(-23deg);color:var(--navy)}
+.links{gap:clamp(16px,3vw,42px);font-size:15px;font-weight:650}
+.links a:hover{text-decoration:underline}
+.intro{display:grid;grid-template-columns:1fr 1.03fr;gap:24px 4vw;align-items:center;padding:30px var(--side) 26px}
+.intro p{margin-top:10px;color:var(--soft);max-width:52ch;font-size:17px}
+.search{position:relative;z-index:4}
+form{display:flex;align-items:center;background:var(--panel);border:2px solid var(--ink);border-radius:13px;padding:5px 5px 5px 16px;gap:12px;box-shadow:0 3px var(--ink)}
+form:focus-within{box-shadow:0 3px var(--ink),0 0 0 4px var(--sun)}
+form svg{flex:none}
+#text{width:100%;height:44px;font-size:19px;font-weight:600;border:0;outline:none;background:none;padding:0}
+.primary,form button{background:var(--sun);border:1px solid var(--navy);color:var(--navy);font-weight:750}
+form button{font-size:16px;min-height:44px;padding:0 24px;flex:none}
+.controls{gap:8px;margin-top:15px;flex-wrap:wrap}
+.controls button,.controls select{padding:6px 10px;border-radius:24px;font-size:13px;min-height:34px}
+.controls button{background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.controls button:hover{background:var(--panel)}
+#list{position:absolute;top:calc(100% + 9px);width:100%;background:var(--panel);border:1px solid var(--ink);border-radius:12px;overflow:auto;max-height:min(435px,55vh);box-shadow:0 12px 30px #102e3b33;animation:appear .14s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(-5px)}}
+[role=option]{display:flex;align-items:center;gap:9px;cursor:pointer;padding:10px 14px;border-bottom:1px solid var(--line)}
+[role=option]:last-child{border:0}
+[role=option]:is(:hover,[aria-selected=true]){background:light-dark(#e1f4fa,#184e66)}
+[role=option]>div{flex:1}
+[role=option] b,[role=option] small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+mark,.tag{background:var(--sun);color:var(--navy);border-radius:3px}
+.tag,.iso{display:inline-block;font-size:12px;line-height:1.5;font-weight:750;padding:2px 7px;border-radius:6px}
+.iso{font-family:var(--mono);border:1px solid var(--line)}
+#hint{padding:12px}
+.map{position:relative;isolation:isolate;background:var(--sea) url(world.png) center/cover no-repeat;overflow:hidden;height:clamp(410px,39vw,68vh);border-block:1px solid var(--navy)}
+.map.live{background-image:none}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#pin{user-select:none;position:absolute;width:38px;height:50px;transform:translate(-50%,-98%);cursor:grab;touch-action:none;filter:drop-shadow(0 3px 2px #102e3b55);z-index:1}
+#pin:active{cursor:grabbing}
+#pin svg{display:block;width:100%;height:100%;fill:#c9202b;stroke:#fff;stroke-width:1.8}
+#pin span{position:absolute;bottom:105%;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:750;font-size:14px;background:var(--navy);color:#fff;padding:3px 11px;border-radius:6px}
+#pin span:empty{display:none}
+#card,.zoom{position:absolute;bottom:24px;z-index:2;border:1.5px solid var(--navy);border-radius:12px;background:var(--paper);box-shadow:0 3px var(--navy)}
+#card{left:var(--side);width:min(340px,calc(100% - 105px));padding:16px 20px;overflow-wrap:anywhere}
+#card[data-turn][aria-busy=true]::after{content:"Looking up…";display:block;margin-top:6px;font-size:14px}
+#card strong{display:block;font-size:29px;margin:8px 0 3px}
+#card small{display:block}
+#card .row{gap:9px;font-size:13px;font-weight:650}
+#card .coords{font:13px var(--mono);margin-top:11px;border-top:1px solid var(--line);padding-top:11px}
+#card ul{max-height:100px;overflow:auto;list-style:none;padding:0;margin-top:8px;font-size:13px}
+#card li{display:flex;gap:10px;justify-content:space-between}
+#card li span{flex:none}
+.zoom{right:var(--side);display:grid;overflow:hidden}
+.zoom button{padding:0;width:44px;height:44px;font-size:24px;font-weight:600;border:0;border-radius:0;background:none}
+.zoom button+button{border-top:1px solid var(--line)}
+.zoom svg{width:23px;height:23px;display:block;margin:auto}
+.compass{position:absolute;right:var(--side);top:20px;width:66px;color:var(--navy);pointer-events:none;filter:drop-shadow(0 1px #ffffff75)}
+#scale{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);text-align:center;font:600 11px var(--mono);color:var(--navy);background:#fffdf6d9;border:solid var(--navy);border-width:0 2px 2px;padding:2px;white-space:nowrap;pointer-events:none}
+.telemetry{padding:19px var(--side) 17px;border-bottom:1px solid var(--line);background:var(--panel)}
+.readout{gap:16px 3.3vw;flex-wrap:wrap}
+.readout>div{display:grid;gap:4px}
+.readout small{font-size:13px;font-weight:600}
+.readout output{font:600 15px/1.5 var(--mono)}
+.readout .files{flex:1 1 190px}
+#packs{display:flex;gap:5px;flex-wrap:wrap}
+#packs span{background:light-dark(#e3f2f6,#234555);padding:2px 7px;border-radius:5px;font:600 13px/1.5 var(--mono)}
+#offline{background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:10px;border:none;padding:12px 17px}
+#offline::before{content:"";width:9px;height:9px;border-radius:50%;background:light-dark(#78e4af,#19824e)}
+#offline[aria-pressed=true]::before{background:var(--pin)}
+#badge{background:var(--sun);padding:4px 8px;color:var(--navy);font-size:13px;border-radius:6px;font-weight:700}
+.annotation{margin-top:12px;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--soft)}
+details summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#ledger{white-space:pre-wrap;font:13px/1.6 var(--mono);padding:10px 0}
+.band{padding:clamp(40px,5vw,76px) var(--side)}
+#batch .row,.headline,.tabs{gap:12px;flex-wrap:wrap}
+.headline{justify-content:space-between;align-items:start;gap:22px}
+#drop{padding:25px;border:1.5px dashed var(--soft);border-radius:12px;display:grid;gap:10px;text-align:center;justify-items:center;position:relative;background:var(--panel);flex:1 1 320px;max-width:520px}
+#drop.over,#drop:focus-within{outline:3px solid var(--sea)}
+#file{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#fileName{overflow-wrap:anywhere;max-width:100%}
+#sample{margin-top:20px}
+#settings{margin-top:25px}
+#settings label{display:grid;gap:5px;font-size:14px;font-weight:650}
+#settings .row{align-items:end}
+#settings select{width:170px;max-width:100%}
+#settings input{accent-color:var(--pin);height:35px;margin:0}
+progress{display:block;width:100%;height:10px;accent-color:var(--sea);margin:20px 0 8px}
+#report{margin-top:14px}
+#results{margin-top:16px}
+#preview{max-height:360px;overflow:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{position:sticky;top:0;background:var(--paper)}
+#preview table{min-width:640px;table-layout:fixed}
+#preview th:first-child{width:30%}
+#preview th:nth-child(2){width:36%}
+#preview th:last-child{width:105px}
+#download{margin-left:auto}
+#playground{background:var(--sea)}
+.tabs{gap:4px;margin:22px 0 12px}
+.tabs button{background:transparent;border:0;padding:8px 12px}
+.tabs [aria-selected=true]{background:var(--ink);color:var(--paper)}
+.code,.split,.two{display:grid;grid-template-columns:1fr 1fr;gap:24px 5vw}
+.code{gap:16px}
+.code article{border-radius:12px;background:#102e3b;color:#eaf7fb;overflow:hidden}
+.code .row{padding:12px 18px;justify-content:space-between;border-bottom:1px solid #ffffff30;min-height:58px;font-weight:650}
+.code button{background:transparent;padding:4px 11px;border-color:#ffffff70;color:inherit}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:410px;padding:18px;font:14px/1.65 var(--mono);tab-size:2}
+#snippet{color:#ffe387}
+.api{margin-top:24px;max-width:90ch}
+.sun{background:var(--sun);color:var(--navy)}
+.sun .note,.sun small{color:inherit}
+.bar{display:grid;grid-template-columns:8.6em 1fr;align-items:center;gap:8px;margin:10px 0}
+.bar small{display:block}
+.bar i{background:var(--navy);color:white;font-style:normal;text-align:right;padding:7px 10px;font-weight:750}
+.bar .them{background:#786314}
+.two ul{list-style:none;padding:0}
+.two li{padding:12px 0;border-top:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:20px var(--side) 34px}
 footer p{max-width:none}
-@media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.top p{margin-top:10px}}
-@media(max-width:760px){.steps,.facts{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:620px){#tries{flex-wrap:nowrap;overflow-x:auto;margin-right:calc(-1*var(--side));padding-right:var(--side)}#tries button{flex:none;max-width:none}.uses,.sizes,.two{grid-template-columns:minmax(0,1fr)}pre{padding:16px;font-size:13px}.bar{grid-template-columns:7.2em minmax(0,1fr)}#card b{font-size:21px}#card{padding:11px 14px 9px;bottom:14px}.zoom{bottom:14px}form button{padding:0 16px}.map{height:400px}}
+@media(max-width:1000px){
+  .intro{grid-template-columns:1fr;gap:18px;padding-block:23px}
+  .intro p{max-width:none;margin-top:7px;font-size:16px}
+  .map{height:405px}
+  #card{padding:13px 15px;width:285px}
+  #scale{left:62%}
+  .readout{column-gap:20px}
+  .readout .files{flex-basis:140px}
+  .code,.split{grid-template-columns:1fr}
+}
+@media(max-width:660px){
+  :root{--side:16px}
+  nav{padding-block:12px}
+  .brand{font-size:23px;gap:6px}.brand .globe{height:28px;width:28px}
+  .links{font-size:13px;gap:14px}.links a:last-child{display:none}
+  h1{font-size:clamp(30px,8.5vw,39px)}
+  .intro{padding-block:17px;gap:15px}.intro p{font-size:14px}
+  form{gap:8px;padding-left:12px}form button{padding:0 16px}
+  #text,form button{min-height:40px;height:40px}
+  .controls{gap:6px;margin-top:12px}.controls button,.controls select{font-size:12px;padding:6px 8px}
+  .controls button:last-child{display:none}
+  #list{max-height:45vh}
+  .map{height:350px}.compass{width:45px;top:10px}
+  #card,.zoom{bottom:14px}
+  #card{padding:10px 12px;width:calc(100% - 92px)}
+  #card ul{max-height:74px}
+  #card strong{font-size:22px;margin-top:5px}
+  #card small,#card .row,#card li,#card .coords{font-size:12px}
+  #card .coords{padding-top:6px;margin-top:6px}
+  #scale{left:auto;right:12px;bottom:162px;transform:none;max-width:62px}
+  .telemetry{padding-block:14px}.readout{gap:12px;display:grid;grid-template-columns:1fr 1fr}
+  .readout output{font-size:13px}#offline{padding:10px 8px;font-size:12px;gap:6px;justify-content:center}
+  #packs span{font-size:11px;padding:2px 5px}
+  #badge{grid-column:1/-1}.annotation{font-size:12px;gap:5px}
+  .two{grid-template-columns:1fr;gap:0}
+  .tabs button{font-size:13px;padding:8px}.code pre{font-size:12px;padding:14px}
+  #settings label{max-width:100%}#settings select{width:145px}
+  #preview table{min-width:0}
+  #preview thead{display:none}
+  #preview tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:9px 0;column-gap:8px}
+  #preview td{padding:2px 0;border:none}
+  #preview td:nth-child(-n+2){grid-column:1/-1}
+  #preview td:first-child{font-weight:700}
+  #preview td:nth-child(n+3){font:12px var(--mono);color:var(--soft)}
+  #preview td:last-child::before{content:"Score "}
+  #download{margin:0}#drop{padding:18px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header class="hero">
-  <div class="top">
-    <div>
-      <h1>A geocoder that fits in a web page</h1>
-      <p>geocodelm turns addresses and place names into coordinates, and coordinates into place names. Each country is one file of about 1 MB or less (the USA, India and Russia have a second one, for sights), and your browser downloads only the ones it needs. There’s no geocoding service, API key or fee per lookup.</p>
+<nav>
+  <a class="brand" href="#top"><svg class="globe" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#f7d358"/><ellipse cx="18" cy="18" rx="8" ry="16"/><path d="M2 18h32M5 9q13 5 26 0M5 27q13-5 26 0"/></svg>geocodelm</a>
+  <div class="links"><a href="#batch">Batch</a><a href="#playground">Playground</a><a href="#accuracy">Accuracy</a></div>
+</nav>
+<main id="top">
+<header class="intro">
+  <div><h1>Find a place, offline.</h1><p>Search by name or drop a pin. Your browser downloads the packs it needs and keeps your searches on this device.</p></div>
+  <div>
+    <div class="search">
+      <form id="ask">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
+        <input id="text" aria-label="Place to find" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" value="Tokyo" placeholder="City, postcode or sight" autocomplete="off" spellcheck="false">
+        <button>Find</button>
+      </form>
+      <div id="list" role="listbox" aria-label="Place suggestions" hidden></div>
     </div>
-    <div>
-      <form id="ask"><input id="text" aria-label="Place to find" value="San Fransisco CA" autocomplete="off" spellcheck="false"><button>Find</button></form>
-      <div id="tries"></div>
+    <div class="controls">
+      <select id="scope" aria-label="Country scope"><option value="">All countries</option><option>US</option><option>JP</option><option>FR</option><option>DE</option><option>GB</option></select>
+      <select id="kind" aria-label="Kind filter"><option value="">All kinds</option><option value="town">Towns</option><option value="sight">Sights</option><option value="postcode">Postcodes</option></select>
+      <button>Eiffel Tower</button><button>California</button>
     </div>
-  </div>
-  <div class="map" id="map">
-    <canvas id="world" aria-label="World map. Click a spot to ask where it is."></canvas>
-    <svg id="pin" viewBox="0 0 26 36" hidden><path d="M13 35C9 25 1 21 1 12.500a12 12 0 0 1 24 0C25 21 17 25 13 35Z"/><circle cx="13" cy="12.500" r="4.200" fill="#fff"/></svg>
-    <div id="card" role="status"><small>Loading the map, about 2 MB</small><b>One moment</b></div>
-    <div class="zoom"><button id="closer" aria-label="Zoom in">+</button><button id="wider" aria-label="Zoom out">−</button><button id="all" aria-label="Show the whole world"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></button></div>
   </div>
 </header>
-
-<section class="band"><div class="in">
-  <h2>What it’s useful for</h2>
-  <ul class="uses">
-    <li><h3>Cleaning up a messy location column</h3><p>Sign-up forms, profiles and spreadsheets hold whatever people typed. One pass gives each row a standard name and a point.</p>
-      <dl><dt>NYC</dt><dd>New York, US</dd><dt>Muenchen</dt><dd>Munich, DE</dd><dt>sao paolo brasil</dt><dd>São Paulo, BR</dd></dl></li>
-    <li><h3>Saying where someone is, privately</h3><p>An app can show which town someone is in, from the phone’s position, without sending that position to anyone.</p>
-      <dl><dt>35.6595, 139.7005</dt><dd>Shibuya, Tokyo, JP</dd><dt>−22.95, −43.21</dt><dd>Rio de Janeiro, BR</dd></dl></li>
-    <li><h3>Working in bulk, or with no connection</h3><p>There’s no quota or rate limit, so a million rows cost only computing time. Once the files are loaded, it works offline too.</p></li>
-    <li><h3>Adding a location inside a Worker</h3><p>A Cloudflare Worker can place a request or a record on the map by itself, with no second service to call, pay for or wait on.</p></li>
-  </ul>
-  <p style="margin-top:34px"><b>Use something else</b> for street-level addresses, directions or search-as-you-type. geocodelm finds the town, so “17 rue de la banque, 75002 paris” gives Paris, not the building.</p>
-</div></section>
-
-<section class="band sun"><div class="in split">
-  <div><h2>It keeps up with free map servers</h2>
-    <p>We asked geocodelm, Photon and Nominatim the same two sets of real searches. The other two run on servers with full OpenStreetMap data. This runs on your device.</p>
-    <p style="margin-top:12px">In the web searches, the gaps between the three totals could be chance. Sights, stations and other single places are still where geocodelm is behind: it finds 55 of 99, Photon 76 and Nominatim 66.</p></div>
-  <div><h3>500 places typed into Bing, worldwide</h3><div id="rivals-web"></div>
-    <h3 style="margin-top:26px">1,393 addresses, towns, stations and airports, many of them French</h3><div id="rivals"></div>
-    <p class="note" style="margin-top:12px">Answers within 25 km of the right place, or within its own size, on searches kept out of our tuning.</p></div>
-</div></section>
-
-<section class="band"><div class="in">
-  <h2>Next to the paid services</h2>
-  <p>Google, Mapbox and OpenCage can find the exact building, which geocodelm can’t. It’s the better fit when the town is enough and you want to keep the results, work in bulk or stay offline.</p>
-  <div class="versus" tabindex="0" role="region" aria-label="Comparison with geocoding services"><table><thead><tr><td></td><th scope="col">geocodelm</th><th scope="col">OpenStreetMap geocoders</th><th scope="col">Google</th><th scope="col">Mapbox</th><th scope="col">OpenCage</th></tr></thead><tbody>
-      <tr><th scope="row">Right place, 500 web searches</th><td>83%</td><td>Photon 82%, <b>Nominatim 84%</b></td><td>not tested</td><td>not tested</td><td>not tested</td></tr>
-      <tr><th scope="row">Finds the building</th><td>No, the town or postcode</td><td>Yes, where mapped</td><td>Yes</td><td>Yes</td><td>Yes, where mapped</td></tr>
-      <tr><th scope="row">100,000 lookups in a month</th><td><b>$0</b></td><td>$0, plus your own server</td><td>$450</td><td>$0, or $500 to keep results</td><td>$50 plan</td></tr>
-      <tr><th scope="row">Keeping the results</th><td>Yes, with credit</td><td>Yes, with credit</td><td>Coordinates for 30 days</td><td>Only at the higher price</td><td>Yes, on paid plans</td></tr>
-      <tr><th scope="row">Big batches</th><td>No limit</td><td>Public servers are for light use</td><td>Pay per lookup</td><td>Pay per lookup</td><td>Daily cap</td></tr>
-      <tr><th scope="row">Works offline</th><td><b>Yes</b></td><td>Only if you host it</td><td>No</td><td>No</td><td>No</td></tr>
-    </tbody></table></div>
-  <p class="note" style="margin-top:14px">Prices and rules from each company’s own pages on 24 December 2026: <a href="https://developers.google.com/maps/billing-and-pricing/pricing">Google</a> (<a href="https://developers.google.com/maps/documentation/geocoding/policies">storage</a>), <a href="https://www.mapbox.com/pricing">Mapbox</a>, <a href="https://opencagedata.com/pricing">OpenCage</a>, <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a>.</p>
-</div></section>
-
-<section class="band"><div class="in">
-  <h2>One small file per country beats one big file for the world</h2>
-  <div class="split">
-    <div><p>We first squeezed the whole world into 10 MB. Splitting it by country leaves room for villages, postcodes, local spellings and the way people write addresses in each place.</p>
-      <p class="note" style="margin-top:14px">Right within the place’s own distance (25 km for a town, more for a region), on searches kept out of tuning, with no country named. Most of these answers come from the same public lists the files are built from, so they show how well it reads and chooses. The street addresses below are the harder test. They were scored once, just before the last small repairs.</p></div>
-    <div><div id="regions"></div></div>
+<div class="map" id="map">
+  <canvas id="world" aria-label="World map. Click to reverse geocode or drag to pan."></canvas>
+  <div id="pin" hidden title="Drag to reverse geocode"><span></span><svg viewBox="0 0 32 42"><path d="M16 41C13 34 1 25 1 16a15 15 0 0 1 30 0C31 25 19 34 16 41Z"/><circle cx="16" cy="16" r="5" fill="white"/></svg></div>
+  <svg class="compass" viewBox="-36 -48 72 84" fill="none" stroke="currentColor" aria-hidden="true">
+    <text x="0" y="-35" font-size="12" font-weight="800" fill="currentColor" stroke="none" text-anchor="middle">N</text>
+    <circle r="22"/><circle r="25" stroke-dasharray="1 3"/>
+    <path fill="#fffdf6" d="M0-32 5-5 30 0 5 5 0 30 -5 5 -30 0 -5-5Z"/>
+    <path fill="currentColor" d="M0 0 30 0 5 5ZM0 0 0 30 -5 5ZM0 0 -30 0 -5-5Z"/>
+    <path d="M0 0 0-32 5-5Z" fill="#c9202b"/><circle r="3" fill="#f7d358"/>
+  </svg>
+  <div id="scale" hidden></div>
+  <div id="card" role="status">Searching for Tokyo…</div>
+  <div class="zoom">
+    <button id="closer" aria-label="Zoom in">+</button><button id="wider" aria-label="Zoom out">−</button>
+    <button id="all" aria-label="Show the whole world"><svg class="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/></svg></button>
   </div>
-  <div class="facts" id="facts"></div>
-</div></section>
-
-<section class="band how"><div class="in">
-  <h2>How it works</h2>
-  <ol class="steps">
-    <li><h3>Pick the country</h3><p>A small model we trained reads the letters and says which country the text is probably about. It’s 1 MB, and it’s skipped if you name the country yourself.</p></li>
-    <li><h3>Ask that country</h3><p>Its file holds towns, districts, postcodes, spellings and well-known sights, with rules for how addresses are written there. If two or three countries are likely, it asks each.</p></li>
-    <li><h3>Get a second opinion</h3><p>When the answer looks shaky, a 2 MB file for the whole world is asked too. If nothing is likely enough, you get <code>null</code>.</p></li>
-  </ol>
-  <p style="margin-top:26px"><b>Coordinates work differently.</b> The world’s town, region and country borders are squeezed into one network of shared lines, and the answer is whichever shape holds the point. The map above has no image behind it once it loads: every pixel’s colour comes from asking that file “where is this?”</p>
-<div class="code">
-<pre><code><i>type</i> Place = {
-  name: <b>string</b>
-  region: <b>string</b> | <b>null</b> <u>// state</u>
-  country: <b>string</b>       <u>// "US"</u>
-  lat: <b>number</b>           <u>// its centre</u>
-  lng: <b>number</b>
-  confidence: <b>number</b>    <u>// 0 to 1</u>
-}
-
-geocode(
-  text: <b>string</b>,
-  options?: {
-    country?: <b>string</b>     <u>// if known</u>
-    near?: { lat, lng }  <u>// nearby</u>
-  }
-): Promise&lt;Place | <b>null</b>&gt;
-
-reverseGeocode(
-  lat: <b>number</b>,
-  lng: <b>number</b>
-): Promise&lt;Nearby | <b>null</b>&gt;
-
-<i>type</i> Nearby = {        <u>// like Place</u>
-  name, region, country, lat, lng
-  match: <span>"inside"</span> | <span>"near"</span> | <span>"region"</span>
-}</code></pre>
-<pre><code><i>import</i> { geocode, reverseGeocode }
-  <i>from</i> <span>"geocodelm"</span>
-
-<i>await</i> geocode(<span>"San Fransisco CA"</span>)
-{
-  name: <span>"San Francisco"</span>,
-  region: <span>"California"</span>,
-  country: <span>"US"</span>,
-  lat: 37.77,
-  lng: -122.4139,
-  confidence: 0.99
-}
-
-<i>await</i> reverseGeocode(35.6595, 139.7005)
-{
-  name: <span>"Shibuya"</span>,
-  region: <span>"Tokyo"</span>,
-  country: <span>"JP"</span>,
-  lat: 35.6595,
-  lng: 139.704,
-  match: <span>"inside"</span>
-}</code></pre>
 </div>
-</div></section>
-
-<section class="band"><div class="in">
-  <h2>Where it falls short</h2>
-  <div class="two">
-    <div><ul>
-      <li><b>98% isn’t true everywhere yet.</b> With the country named, unseen street addresses are right 99% of the time or more in Japan, Australia and France, about 98% in Germany, Canada and the USA, 96% in Mexico and 94% in Brazil.</li>
-      <li><b>It misses many sights.</b> Of the landmarks, stations and single addresses people typed into Bing, 54% came out right. Famous sights are in the files, and most small ones aren’t.</li>
-      <li><b>It can mix up neighbours.</b> Serbia shares many town names with the countries around it, so its addresses fall from 93% to 74% if you don’t name the country.</li>
-      <li><b>It still answers some nonsense.</b> About one in five texts that name no place gets an answer. Check the confidence if your input is messy.</li></ul></div>
-    <div><ul>
-      <li><b>China, India, Indonesia, Mexico, Russia and the USA don’t fit whole</b> in 1 MB, so their smallest villages are missing.</li>
-      <li><b>A postcode alone is a guess.</b> The same digits exist in many countries, so name the country.</li>
-      <li><b>Most small countries are barely tested.</b> We had real addresses for 37 countries, and none for China, India or the UK.</li>
-      <li><b>It hasn’t run on Cloudflare itself,</b> only in the open-source engine behind Workers.</li></ul></div>
+<div class="telemetry">
+  <div class="readout">
+    <div><small>Elapsed</small><output id="elapsed">—</output></div>
+    <div><small>Downloaded</small><output id="bytes">—</output></div>
+    <div class="files"><small>Loaded packs</small><div id="packs"></div></div>
+    <span id="badge" hidden>Offline mode active — 0 bytes sent</span>
+    <button id="offline" aria-pressed="false">Disconnect network</button>
   </div>
-</div></section>
-
-<footer><p class="note">Built and tested on 24 and 25 December 2026. Not on npm yet. Place names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Sights and other names: <a href="https://www.wikidata.org/">Wikidata</a>, CC0. Borders: <a href="https://overturemaps.org/">Overture Maps Foundation</a>, including © OpenStreetMap contributors, ODbL.</p></footer>
-
+  <div class="annotation">
+    <span id="mapStatus">Loading the 2 MB reverse map. The npm package defaults to 5 MB.</span>
+    <details><summary>Download details</summary><div id="ledger"></div></details>
+  </div>
+</div>
+<section class="band" id="batch">
+  <div class="headline">
+    <div><h2>Geocode a spreadsheet</h2><p>Choose a location column and, if you have one, a two-letter country code. Your rows stay in this tab.</p>
+      <button id="sample" class="primary">Load sample 250-row messy dataset</button></div>
+    <label id="drop"><b id="fileName">Drop a CSV or JSONL file here</b><span class="pick">Choose file</span><input id="file" type="file" accept=".csv,.jsonl,.ndjson" aria-label="Choose CSV or JSONL"></label>
+  </div>
+  <div id="settings" hidden>
+    <div class="row">
+      <label>Location<select id="location"></select></label>
+      <label>Country (optional)<select id="country"></select></label>
+      <label><span>Min. confidence <output id="threshold">0.20</output></span><input id="minimum" type="range" min="0.05" max="0.90" step="0.01" value="0.20"></label>
+      <button class="primary" id="run">Run batch</button><button id="cancel" hidden>Cancel</button>
+    </div>
+    <progress id="progress" value="0" max="1" aria-label="Rows geocoded"></progress>
+  </div>
+  <p id="report" role="status"></p>
+  <div id="results" hidden>
+    <div class="row"><select id="filter" aria-label="Preview filter"><option>All</option><option>Matched</option><option>Unmatched</option></select>
+      <small id="showing"></small><button id="download" disabled>Download enriched CSV</button></div>
+    <div id="preview" tabindex="0"><table><thead><tr><th>Input</th><th>Result</th><th>Lat, lng</th><th>Confidence</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+<section class="band" id="playground">
+  <h2>Developer playground</h2>
+  <p>Try a search above, then copy the call or inspect the response. The map examples assume you already have a <code>map</code> instance.</p>
+  <div class="tabs" role="tablist" aria-label="Code examples"></div>
+  <div class="code">
+    <article><div class="row"><b id="example"></b><button id="copy">Copy code</button></div><pre id="snippet" role="tabpanel"></pre></article>
+    <article><div class="row"><b id="response">Response</b><button id="copyJSON">Copy JSON</button></div><pre id="json">null</pre></article>
+  </div>
+  <p class="api">Use <code>candidates()</code> for ranked alternatives or <code>suggest()</code> for prefixes. Create an isolated cache with <code>createGeocoder()</code> and call <code>preload()</code> before going offline. The MapLibre and Leaflet adapters here translate the returned viewport into map bounds. Run the Node CLI snippet from the repository root.</p>
+</section>
+<section class="band sun split" id="accuracy">
+  <div><h2>How often is it right?</h2>
+    <p>On 500 web searches, geocodelm got 413 right, Photon 411 and Nominatim 422. The differences could be chance. For sights and stations the gap was wider. Of 99 queries, geocodelm got 55 right, Photon 76 and Nominatim 66.</p>
+    <p class="note" style="margin-top:16px">These historical tests counted a result within 25 km of the answer, or within the place’s own size if larger. They measure locality accuracy. Google and Mapbox weren’t tested.</p>
+  </div>
+  <div><h3>500 Bing searches worldwide</h3><div id="rivals-web"></div>
+    <h3 style="margin-top:26px">1,393 real searches, many in France</h3><div id="rivals"></div></div>
+</section>
+<section class="band">
+  <h2>Where it fits</h2>
+  <div class="two">
+    <ul>
+      <li><b>Search and autocomplete.</b> Replace a Google, Mapbox or Photon lookup when a town, region, postcode or known sight is enough. You’ll need to map the response fields. A street address resolves to a locality.</li>
+      <li><b>Private batches.</b> There’s no per-query service or API key. The host sees requests for data files, which can reveal the country. The search text and coordinates stay local.</li>
+      <li><b>Offline use.</b> This demo keeps downloaded files until you reload. The SDK also supports persistent browser caching. Locations outside the loaded packs may need a connection.</li>
+    </ul>
+    <ul>
+      <li><b>Ambiguous names.</b> Add a country hint, especially for postcodes. A previous test of unseen street addresses across 37 countries averaged 98.0% with a hint and 96.2% without, before sights were added.</li>
+      <li><b>Junk input.</b> The calibrated model still answered 12 of 527 non-places (2.3%) on the tuning set without a country hint. Raise <code>minConfidence</code> to reject more uncertain matches.</li>
+      <li><b>Map detail.</b> The canvas draws borders from the reverse model. Town coverage is approximate, and the suggested viewport estimates scale. Use a street map for buildings, roads and directions.</li>
+    </ul>
+  </div>
+</section>
+</main>
+<footer><p class="note">Place names from GeoNames (CC BY 4.0). Sights and other names from Wikidata (CC0). Borders from Overture Maps Foundation, including © OpenStreetMap contributors (ODbL).</p></footer>
 <script type="module">
-{
+import * as sdk from './geocodelm.js'
 const $ = id => document.getElementById(id)
-const bars = (rows, max, row) => rows.map(row).join('')
-const FACTS = [
-  ['98.0%', 'of unseen street addresses land within 25 km of the right spot when you name the country, averaged over 37 countries'],
-  ['96.2%', 'when you don’t, and the router has to work the country out'],
-  ['90.7%', 'of company and hospital addresses from 225 countries and territories, with the country named and each country weighted by its internet users. Unweighted, 95.5%'],
-  ['99.4%', 'is the score for coordinates to place, on points used while tuning: the right country, region and town, weighted by where people live'],
-]
-const REGIONS = [
-  ['Germany', 99.7, 77.0], ['Brazil', 99.2, 81.5], ['Japan', 98.4, 51.5], ['France', 98.0, 43.4], ['UK', 97.0, 49.6],
-  ['Australia', 96.9, 39.3], ['China', 96.8, 25.1], ['Mexico', 96.5, 58.2], ['Canada', 96.4, 66.0], ['USA', 91.3, 61.6],
-]
-for (const [id, right, of] of [['rivals-web', [413, 411, 422], 500], ['rivals', [1302, 1198, 1015], 1393]]) $(id).innerHTML = bars([['geocodelm','on your device',right[0]],['Photon','public server',right[1]],['Nominatim','public server',right[2]]], of, ([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${100*v/of}%">${v.toLocaleString('en')}</i></div>`)
-$('regions').innerHTML = '<div class="key"><span>A file per country</span><span class="old">One 10 MB file</span></div>' + REGIONS.map(([name, now, old]) => `<div class="pair"><b>${name}</b><i style="width:${now}%">${now}%</i><i class="old" style="width:${old}%">${old}%</i></div>`).join('')
-$('facts').innerHTML = FACTS.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')
+function element(tag, text, style) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  if (style) node.className = style
+  return node
+}
+const capitalize = s => s[0].toUpperCase() + s.slice(1)
+const number = n => n.toLocaleString('en-US')
+const pretty = value => JSON.stringify(value, null, 2)
+for (const [id, right, of] of [['rivals-web', [413, 411, 422], 500], ['rivals', [1302, 1198, 1015], 1393]]) $(id).innerHTML = [['geocodelm','on your device',right[0]],['Photon','public server',right[1]],['Nominatim','public server',right[2]]].map(([n,w,v],k) => `<div class="bar"><div><b>${n}</b><small>${w}</small></div><i class="${k?'them':''}" style="width:${100*v/of}%">${v.toLocaleString('en')}</i></div>`).join('')
 
-const tries = ['東京都渋谷区神南1-2-3','10 Downing Street, London SW1A 2AA','北京市朝阳区建国路88号','Rua Augusta 100, Lisboa','NYC','Taj Mahal','故宫','Av. Corrientes 1234, Buenos Aires','Wewak','asdfgh']
-for (const t of tries) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dir = 'auto'; b.onclick = () => { $('text').value = t; find(t) }; $('tries').append(b) }
+const input = $('text'), list = $('list'), pin = $('pin'), canvas = $('world'), pen = canvas.getContext('2d')
+const options = () => ({
+  ...($('scope').value && {country: $('scope').value}),
+  ...($('kind').value && {kinds: [$('kind').value]}),
+})
+const offline = () => sdk.getNetworkStats().offline
+const bytes = n => number(n) + ' B'
+function inventory() {
+  const files = sdk.getLoadedFiles()
+  const packs = files.map(f => f.name).filter(n => /^[A-Z]{2}(-sights)?$|^suggest$/.test(n))
+  if (reverse) packs.unshift('reverse')
+  $('packs').replaceChildren(...packs.slice(0, 8).map(n => element('span', n)))
+  if (packs.length > 8) $('packs').append(element('span', '+' + (packs.length - 8)))
+  $('ledger').textContent = [
+    'Elapsed covers one SDK call. Downloaded counts data bodies received during it, including concurrent work.',
+    'The map and suggestions index load separately. Page assets and HTTP headers are excluded.',
+    ...files.map(f => f.name + '  ' + bytes(f.bytes)),
+    'Total  ' + bytes(sdk.getNetworkStats().bytes),
+  ].join('\n')
+}
+window.addEventListener('packload', inventory)
+const lookupBytes = () => {
+  const {bytes, backgroundBytes} = sdk.getNetworkStats()
+  return bytes - backgroundBytes
+}
+function measure(start, before) {
+  const ms = performance.now() - start, delta = lookupBytes() - before
+  $('elapsed').textContent = (delta ? 'Cold' : 'Warm') + ' · ' + (ms === 0 ? '<0.1' : ms.toFixed(2)) + ' ms'
+  $('bytes').textContent = bytes(delta)
+}
+$('offline').onclick = () => {
+  sdk.setOffline(!offline())
+  $('offline').setAttribute('aria-pressed', offline())
+  $('offline').textContent = offline() ? 'Reconnect network' : 'Disconnect network'
+  $('badge').hidden = !offline()
+  if (!offline() && !reverse) loadMap()
+  if (lastPoint) updateCode()
+}
 
 const LAND = [[247,211,88],[241,160,178],[164,205,116],[244,168,98],[184,163,214],[250,232,160],[226,126,112]]
 const COLOURS = '012345601234562124506023546021234610123466012345611234563133456012345601234560123456024345601234503143506012345601254601234566012345601234500123456012545602234500123656012445601234560123456012345601234560123456112345601234560123456012345611234560123456012345601'
-const canvas = $('world'), pen = canvas.getContext('2d'), pin = $('pin')
-const HOME = { lat: 22, lng: 6, zoom: 1 }
-let view = { ...HOME }, geocode, reverseGeocode, loaded, reverse, at, drawn, asked = 0
-const countries = new Intl.DisplayNames('en', { type: 'region' })
-const country = code => { try { return countries.of(code) } catch { return code } }
-
-// CSS pixels for a degree of longitude at the middle of the view. Latitude is stretched to keep shapes true there.
-const scale = () => Math.max(canvas.clientWidth / 360, canvas.clientHeight / 150) * view.zoom
-const stretch = () => 1 / Math.cos(view.zoom > 1.5 ? view.lat * Math.PI / 180 : .3)
-const toXY = (lat, lng) => { let d = lng - view.lng; d -= 360 * Math.round(d / 360); return [canvas.clientWidth / 2 + d * scale(), canvas.clientHeight / 2 - (lat - view.lat) * scale() * stretch()] }
-const toPlace = (x, y) => { const lng = view.lng + (x - canvas.clientWidth / 2) / scale(); return [view.lat - (y - canvas.clientHeight / 2) / scale() / stretch(), lng - 360 * Math.round(lng / 360)] }
-
+const home = () => ({ lat: 17, lng: canvas.clientWidth >= 1000 ? 0 : 140 - canvas.clientWidth * .27 / baseScale(), zoom: 1 })
+let reverse, view = home(), at, frame, revision = 0
+const wrap = lng => lng - 360 * Math.round(lng / 360)
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
+function baseScale() { return Math.max(canvas.clientWidth / 360, canvas.clientHeight / 150) }
+const scale = () => baseScale() * view.zoom
+const cosine = lat => Math.cos(clamp(lat, -85, 85) * Math.PI / 180)
+const stretch = () => view.zoom > 1.5 ? 1 / cosine(view.lat) : 1
+const centerY = () => canvas.clientHeight * (canvas.clientWidth < 660 && view.zoom > 1 ? .36 : .5)
+const toXY = (lat, lng) => [canvas.clientWidth / 2 + wrap(lng - view.lng) * scale(), centerY() - (lat - view.lat) * scale() * stretch()]
+const toPlace = (x, y) => [view.lat - (y - centerY()) / scale() / stretch(), wrap(view.lng + (x - canvas.clientWidth / 2) / scale())]
 function placePin() {
-  if (!at) return pin.setAttribute('hidden', '')
+  pin.hidden = !at || !reverse
+  if (pin.hidden) return
   const [x, y] = toXY(...at)
-  pin.removeAttribute('hidden'); pin.style.left = x + 'px'; pin.style.top = y + 'px'
+  pin.style.left = x + 'px'
+  pin.style.top = y + 'px'
 }
-function draw() {
+function fit(place) {
+  const [west, south, east, north] = place.viewport
+  const dx = east < west ? east - west + 360 : east - west
+  const dy = (north - south) / cosine(place.lat)
+  const pixels = Math.min(canvas.clientWidth * .72 / dx, canvas.clientHeight * (canvas.clientWidth < 660 ? .47 : .74) / dy)
+  return {lat: place.lat, lng: place.lng, zoom: clamp(pixels / baseScale(), 1, 1e5)}
+}
+const night = matchMedia('(prefers-color-scheme: dark)')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+function move(next, animate = true) {
+  cancelAnimationFrame(frame)
+  const from = view, start = performance.now()
+  if (from.lat === next.lat && from.lng === next.lng && from.zoom === next.zoom) {
+    placePin()
+    return
+  }
+  if (!reverse || !animate || reduced.matches) { view = next; draw(); return }
+  // Render small intermediate frames, then a sharp final view.
+  function step(now) {
+    const t = 1 - (1 - clamp((now - start) / 300, 0, 1)) ** 3
+    if (t === 1) { view = next; draw(); return }
+    view = {lat: from.lat + (next.lat - from.lat) * t, lng: from.lng + wrap(next.lng - from.lng) * t,
+      zoom: from.zoom * (next.zoom / from.zoom) ** t}
+    draw(true)
+    frame = requestAnimationFrame(step)
+  }
+  frame = requestAnimationFrame(step)
+}
+function grid(w, h) {
+  const color = night.matches ? '#e8faff' : '#0f4358'
+  pen.strokeStyle = color
+  pen.fillStyle = color
+  pen.font = '11px ui-monospace,monospace'
+  const spacing = [0.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5,10,15,30,45,60,90].find(n => n * scale() >= 86) ?? 90
+  const [lat, lng] = toPlace(0, 0)
+  const first = Math.ceil(lng / spacing) * spacing
+  pen.lineWidth = 1
+  pen.beginPath()
+  for (let x = (first - lng) * scale(); x < w; x += spacing * scale()) {
+    pen.moveTo(x, 0); pen.lineTo(x, h)
+    const l = wrap(lng + x / scale())
+    pen.globalAlpha = .7
+    pen.fillText(+Math.abs(l).toFixed(3) + '°' + (Math.abs(l) < .0001 ? '' : l < 0 ? 'W' : 'E'), x + 5, 16)
+  }
+  for (let y = (lat % spacing + spacing) % spacing * scale() * stretch(); y < h; y += spacing * scale() * stretch()) {
+    pen.moveTo(0, y); pen.lineTo(w, y)
+  }
+  pen.globalAlpha = .16
+  pen.stroke()
+  pen.globalAlpha = 1
+  const bar = $('scale')
+  bar.hidden = view.zoom === 1
+  if (!bar.hidden) {
+    const px = scale() / (111.2 * cosine(view.lat))
+    const goal = (w < 660 ? 60 : 110) / px
+    const power = 10 ** Math.floor(Math.log10(goal))
+    const km = [5, 2, 1].find(n => n * power <= goal) * power
+    bar.style.width = km * px + 'px'
+    bar.textContent = km >= 1 ? km + ' km' : Math.round(km * 1000) + ' m'
+  }
+}
+function labels(w, h, towns) {
+  const taken = []
+  const overlays = [$('card'),document.querySelector('.zoom'),document.querySelector('.compass')].map(node => ({
+    x:node.offsetLeft, y:node.offsetTop, width:node.offsetWidth, height:node.offsetHeight,
+  }))
+  if (at) taken.push([...toXY(...at), 96])
+  pen.textAlign = 'center'
+  pen.lineJoin = 'round'
+  pen.lineWidth = 3
+  pen.strokeStyle = '#fffdf6cc'
+  pen.fillStyle = '#102e3b'
+  pen.font = '600 12px system-ui'
+  const places = view.zoom < 3 ? [
+    [51.5,-.12,'London'],[40.71,-74,'New York'],[-23.55,-46.63,'São Paulo'],[30.04,31.24,'Cairo'],
+    [-1.29,36.82,'Nairobi'],[28.61,77.21,'Delhi'],[-33.87,151.21,'Sydney'],[35.68,139.7,'Tokyo'],[37.77,-122.41,'San Francisco'],
+  ] : Array.from(towns).map(id => reverse.town(id)).sort((a,b) => b.population - a.population).map(t => [t.lat,t.lng,t.name])
+  for (const [lat,lng,name] of places) {
+    const [x,y] = toXY(lat,lng), r = pen.measureText(name).width / 2 + 9
+    if (overlays.some(box => x+r > box.x && x-r < box.x+box.width && y+24 > box.y && y-8 < box.y+box.height)) continue
+    if (x < r || x > w - r || y < 34 || y > h - 25 || taken.some(([a,b,s]) => Math.abs(a-x) < r+s && Math.abs(b-y) < 48)) continue
+    pen.beginPath(); pen.arc(x,y,3,0,Math.PI*2); pen.stroke(); pen.fill()
+    pen.strokeText(name,x,y+17); pen.fillText(name,x,y+17)
+    taken.push([x,y,r])
+    if (taken.length > 24) break
+  }
+  pen.textAlign = 'start'
+}
+// Draw into an offscreen image in short slices, so a keypress never waits for a whole atlas.
+async function draw(moving = false) {
   placePin()
   if (!reverse || !canvas.clientWidth) return
-  // At most about 900,000 questions for one picture.
-  const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(9e5 / canvas.clientWidth / canvas.clientHeight))
-  const w = canvas.width = Math.round(canvas.clientWidth * ratio), h = canvas.height = Math.round(canvas.clientHeight * ratio)
-  const lats = new Float64Array(w * h), lngs = new Float64Array(w * h)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const p = toPlace((x + .5) / ratio, (y + .5) / ratio)
-    lats[y * w + x] = Math.max(-90, Math.min(90, p[0])); lngs[y * w + x] = p[1]
+  const turn = ++revision, cw = canvas.clientWidth, ch = canvas.clientHeight
+  const ratio = Math.min(devicePixelRatio, 2, Math.sqrt((moving ? 60000 : 950000) / cw / ch))
+  const w = Math.round(cw * ratio), h = Math.round(ch * ratio)
+  const image = pen.createImageData(w, h), out = image.data, towns = new Set()
+  const light = night.matches ? .72 : 1, detail = view.zoom > 25
+  const [top,left] = toPlace(0,0), sx = 1 / (ratio * scale()), sy = sx / stretch()
+  const rows = Math.max(1, Math.floor(16000 / w))
+  const lats = new Float64Array(w * (rows + 1)), lngs = new Float64Array(lats.length)
+  for (let x = 0; x < w; x++) lngs[x] = wrap(left + (x + .5) * sx)
+  for (let y = 1; y <= rows; y++) lngs.copyWithin(y * w, 0, w)
+  let start = performance.now()
+  for (let row = 0; row < h; row += rows) {
+    for (let y = 0; y <= rows; y++) lats.fill(clamp(top - (row + y + .5) * sy, -90, 90), y*w, (y+1)*w)
+    const {country:c, region:r, town:t} = reverse.label(lats,lngs)
+    if (!moving && view.zoom >= 3) for (let i = 0; i < t.length; i += 37) if (t[i] >= 0) towns.add(t[i])
+    for (let i = 0; i < w * Math.min(rows,h-row); i++) {
+      if (c[i] < 0 || lats[i] > 84 || lats[i] < -89.9) continue
+      const right = i % w < w-1 ? i+1 : i
+      const edge = a => a[i] !== a[right] || a[i] !== a[i+w]
+      const border = edge(c)
+      const base = border ? [58,52,66] : LAND[COLOURS[c[i]] ?? c[i] % LAND.length]
+      const shade = ((Math.imul(t[i]+1,2654435761) >>> 24) / 255 - .5) * 28
+      const shift = border ? 0 : view.zoom > 4 && edge(r) ? -75 : detail && edge(t) ? -44 : detail && t[i]>=0 ? shade : 0
+      const j = (row * w + i) * 4
+      for (let k = 0; k < 3; k++) out[j+k] = (base[k] + shift) * light
+      out[j+3] = 255
+    }
+    if (!moving && performance.now() - start > 9) {
+      await new Promise(resolve => setTimeout(resolve, 0))
+      if (turn !== revision) return
+      start = performance.now()
+    }
   }
-  const { country: c, region: r, town: t } = reverse.label(lats, lngs)
-  const image = pen.createImageData(w, h), out = image.data, towns = view.zoom > 25, regions = view.zoom > 4
-  const night = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'
-  const light = night ? .72 : 1
-  const shade = id => ((Math.imul(id + 1, 2654435761) >>> 24) / 255 - .5) * 22
-  for (let i = 0; i < w * h; i++) {
-    if (c[i] < 0 || lats[i] > 84 || lats[i] < -89.900) continue
-    const right = i % w < w - 1 ? i + 1 : i, below = i + w < w * h ? i + w : i
-    const edge = a => a[i] !== a[right] || a[i] !== a[below]
-    const base = edge(c) ? [58,52,66] : LAND[COLOURS[c[i]] ?? c[i] % LAND.length]
-    const move = edge(c) ? 0 : regions && edge(r) ? -75 : towns && edge(t) ? -38 : towns && t[i] >= 0 ? shade(t[i]) : 0
-    out[i * 4] = (base[0] + move) * light; out[i * 4 + 1] = (base[1] + move) * light; out[i * 4 + 2] = (base[2] + move) * light; out[i * 4 + 3] = 255
-  }
-  pen.putImageData(image, 0, 0)
+  canvas.width = w; canvas.height = h
+  pen.putImageData(image,0,0)
+  pen.scale(w/cw,h/ch)
+  if (!moving) { grid(cw,ch); labels(cw,ch,towns) }
   $('map').classList.add('live')
+  if (!moving) canvas.dataset.view = [view.lat,view.lng,view.zoom].join(',')
 }
-function say(small, big, last) {
-  const [a, b, c] = ['small', 'b', 'small'].map(x => document.createElement(x))
-  a.textContent = small; b.textContent = big; c.textContent = last
-  b.dir = 'auto'; $('card').replaceChildren(a, b, c)
+const spot = (lat,lng) => Math.abs(lat).toFixed(4) + '°' + (lat < 0 ? 'S' : 'N') + ' · ' + Math.abs(lng).toFixed(4) + '°' + (lng < 0 ? 'W' : 'E')
+const distance = km => km < 1 ? Math.round(km * 1000) + ' m' : +km.toFixed(1) + ' km'
+let search, serial = 0, lastPoint, committed
+function result(hit, point) {
+  const card = $('card')
+  card.dataset.turn = ++serial
+  card.dataset.mode = point ? 'reverse' : 'forward'
+  $('response').textContent = (point ? 'reverseGeocode' : hit?.matchedBy ? 'suggest' : 'geocode') + ' · JSON'
+  $('json').textContent = pretty(hit)
+  const row = element('div', '', 'row')
+  row.append(element('span', hit ? capitalize(hit.match || hit.kind) : point ? 'At sea' : 'No match', 'tag'))
+  if (hit?.confidence != null) row.append(element('span', Math.round(hit.confidence*100) + '% confidence'))
+  if (hit?.distanceKm != null) row.append(element('span', distance(hit.distanceKm) + ' from centre'))
+  card.replaceChildren(row, element('strong', hit?.name ?? (point ? 'Open water' : 'No place found')))
+  if (hit) card.append(element('small', hit.formatted))
+  if (at) card.append(element('div', spot(...at), 'coords'))
+  if (hit?.landmarks?.length) {
+    const ul = element('ul','')
+    ul.append(element('b','Nearby sights'))
+    for (const item of hit.landmarks) {
+      const li = element('li',item.name)
+      li.append(element('span',distance(item.distanceKm)))
+      ul.append(li)
+    }
+    card.append(ul)
+  }
+  pin.firstChild.textContent = hit?.name ?? ''
+  committed = {at, view: {...view}, label: pin.firstChild.textContent}
+  placePin()
 }
-const spot = (lat, lng) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lng).toFixed(3)}° ${lng < 0 ? 'W' : 'E'}`
-const full = h => [h.name, h.region !== h.name && h.region, country(h.country)].filter(Boolean).join(', ')
-const time = ms => ms < 1 ? 'under 1\u00a0ms' : `${Math.round(ms)}\u00a0ms`
-
-// Says what a search had to download, by country.
-const FILES = { router: 'the router', index: 'the name index', rare: 'the rare names', 'world-places.bin': 'the world file' }
-const fileName = name => FILES[name] ?? (/^[A-Z]{2}$/.test(name) ? country(name) : /^[A-Z]{2}-sights$/.test(name) ? `${country(name.slice(0, 2))} sights` : null)
-const fetched = files => { const names = files.map(f => fileName(f.name)).filter(Boolean), mb = files.reduce((n, f) => n + f.bytes, 0) / 1e6
-  return names.length ? `Downloaded ${new Intl.ListFormat('en').format(names)} (${mb.toFixed(1)}\u00a0MB), then answered in ` : 'Answered in ' }
-
-async function find(text, zoom = 60) {
-  text = text.trim()
-  if (!geocode || !text) return
-  const turn = ++asked, before = loaded.length
-  const slow = setTimeout(() => turn === asked && say(`“${text}”`, 'Looking', 'Downloading what this search needs'), 250)
-  let hit, took
+function errorCard(error) {
+  at = committed = null
+  placePin()
+  $('card').replaceChildren(element('strong',offline() ? 'Pack unavailable' : 'Lookup failed'), element('small',error.message))
+  $('card').dataset.mode = 'error'
+  $('card').dataset.turn = ++serial
+  $('response').textContent = 'Error · JSON'
+  $('json').textContent = pretty({error:error.message})
+}
+async function lookup({point, choice, initial = false} = {}) {
+  closeList(false)
+  search?.abort()
+  $('card').removeAttribute('aria-busy')
+  search = new AbortController()
+  const {signal} = search, query = input.value.trim()
+  if (!query && !point) {
+    at = null
+    result(null)
+    $('elapsed').textContent = $('bytes').textContent = '—'
+    return
+  }
+  lastPoint = point
+  updateCode()
+  const opts = options()
+  const landmarks = offline() ? 'loaded' : 'load'
+  const busy = setTimeout(() => $('card').setAttribute('aria-busy','true'), 160)
+  const before = lookupBytes(), start = performance.now()
   try {
-    hit = await geocode(text)
-    if (turn !== asked) return
-    const start = performance.now(); await geocode(text); took = time(performance.now() - start)
-  } catch (error) { if (turn === asked) { console.error(error); say(`“${text}”`, 'That didn’t load', 'Check your connection and try again') } return } finally { clearTimeout(slow) }
-  if (turn !== asked) return
-  const cost = fetched(loaded.slice(before)) + took
-  if (!hit) { at = null; draw(); return say(`“${text}”`, 'No place found', cost) }
-  at = [hit.lat, hit.lng]
-  view = zoom === 1 ? { ...HOME, ...(canvas.clientWidth < 700 && { lng: hit.lng + 25 }) } : { lat: hit.lat, lng: hit.lng, zoom }
-  draw()
-  say(`“${text}”, ${Math.round(hit.confidence * 100)}% sure`, full(hit), cost)
+    let hit = point ? await sdk.reverseGeocode(...point, {signal, landmarks}) : await sdk.geocode(query, {...opts,signal})
+    if (signal.aborted) return
+    measure(start,before)
+    // Name collisions must never move an explicit selection to a different town.
+    if (choice && !(hit?.country === choice.country && hit.kind === choice.kind && hit.name === choice.name &&
+        Math.abs(hit.lat - choice.lat) < .08 && Math.abs(hit.lng - choice.lng) < .08)) hit = choice
+    at = point ?? (hit && [hit.lat,hit.lng])
+    result(hit,point)
+    updateCode()
+    if (hit && !point && !initial) {
+      committed.view = fit(hit)
+      move(committed.view)
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      measure(start,before)
+      $('elapsed').textContent = 'Failed · ' + (performance.now()-start).toFixed(2) + ' ms'
+      errorCard(error)
+    }
+  } finally {
+    clearTimeout(busy)
+    if (!signal.aborted) $('card').removeAttribute('aria-busy')
+  }
 }
-async function where(x, y) {
-  if (!reverse) return
-  const [lat, lng] = toPlace(x, y), turn = ++asked
-  at = [lat, lng]; placePin()
-  if (Math.abs(lat) > 90) { at = null; placePin(); return }
-  const start = performance.now(), hit = await reverseGeocode(lat, lng), took = time(performance.now() - start)
-  if (turn === asked) say(spot(lat, lng), hit ? (hit.match === 'near' ? 'Near ' : '') + full(hit) : 'Open sea', `Answered in ${took}`)
-}
-function zoomTo(zoom) { view.zoom = Math.max(1, Math.min(600, zoom)); if (view.zoom === 1) view = { ...HOME, ...(canvas.clientWidth < 700 && at && { lng: at[1] }) }; draw() }
 
-$('ask').onsubmit = e => { e.preventDefault(); find($('text').value) }
-$('closer').onclick = () => { if (view.zoom === 1 && at) { view.lat = at[0]; view.lng = at[1] } zoomTo(view.zoom * 3) }
-$('wider').onclick = () => zoomTo(view.zoom / 3)
-$('all').onclick = () => zoomTo(1)
-let from
-canvas.onpointerdown = e => { from = { x: e.offsetX, y: e.offsetY, lat: view.lat, lng: view.lng, moved: false }; canvas.setPointerCapture(e.pointerId); drawn = null }
-canvas.onpointermove = e => {
-  if (!from || !reverse) return
-  const dx = e.offsetX - from.x, dy = e.offsetY - from.y
-  if (!from.moved && Math.hypot(dx, dy) < 6) return
-  if (!from.moved) { from.moved = true; drawn = document.createElement('canvas'); drawn.width = canvas.width; drawn.height = canvas.height; drawn.getContext('2d').drawImage(canvas, 0, 0) }
-  const ratio = canvas.width / canvas.clientWidth
-  pen.clearRect(0, 0, canvas.width, canvas.height); pen.drawImage(drawn, dx * ratio, dy * ratio)
-  view.lng = from.lng - dx / scale(); view.lat = Math.max(-60, Math.min(80, from.lat + dy / scale() / stretch())); placePin()
+let timer, suggesting, token = 0, composing = false, items = [], active = -1
+function closeList(restore = true) {
+  clearTimeout(timer)
+  token++
+  suggesting?.abort()
+  if (restore && active >= 0) {
+    at = committed?.at
+    pin.firstChild.textContent = committed?.label || ''
+    move(committed?.view ?? home())
+  }
+  active = -1
+  items = []
+  list.hidden = true
+  input.setAttribute('aria-expanded','false')
+  input.removeAttribute('aria-activedescendant')
 }
-canvas.onpointerup = e => { const f = from; from = null; if (!f) return; if (f.moved) draw(); else where(e.offsetX, e.offsetY) }
-canvas.onpointercancel = () => { if (from?.moved) draw(); from = null }
+function option(hit, i, q) {
+  const row = element('div',''), title = element('b',''), text = element('div','')
+  row.role = 'option'
+  row.id = 'choice-' + i
+  row.setAttribute('aria-selected','false')
+  const name = hit.postcode ?? hit.name
+  if (name.toLocaleLowerCase().startsWith(q.toLocaleLowerCase())) title.append(element('mark', name.slice(0,q.length)),name.slice(q.length))
+  else title.textContent = name
+  text.append(title,element('small',hit.formatted))
+  row.append(text,element('span',capitalize(hit.kind),'tag'),element('span',hit.country,'iso'))
+  row.onmousedown = e => e.preventDefault()
+  row.onclick = () => choose(hit)
+  return row
+}
+function choose(hit) {
+  input.value = hit.postcode || hit.name
+  lookup({choice:hit})
+}
+function complete() {
+  closeList()
+  if (serial) {
+    search?.abort()
+    $('card').removeAttribute('aria-busy')
+  }
+  lastPoint = undefined
+  updateCode()
+  const q = input.value.trim()
+  if (!q || composing) return
+  const turn = token
+  suggesting = new AbortController()
+  const {signal} = suggesting
+  timer = setTimeout(async () => {
+    try {
+      const hits = await sdk.suggest(q,{...options(),limit:6,signal})
+      if (turn !== token || !hits.length) return
+      items = hits
+      list.replaceChildren(...hits.map((h,i) => option(h,i,q)))
+    } catch (error) {
+      if (turn !== token) return
+      const hint = element('div',error.message)
+      hint.id = 'hint'
+      list.replaceChildren(hint)
+    }
+    list.hidden = false
+    input.setAttribute('aria-expanded','true')
+  }, 55)
+}
+input.addEventListener('compositionstart', () => { composing = true; closeList() })
+input.addEventListener('compositionend', () => { composing = false; complete() })
+input.oninput = e => { if (!composing && !e.isComposing) complete() }
+input.onkeydown = e => {
+  if (composing || e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Escape') { e.preventDefault(); closeList(); return }
+  if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(items[active]); return }
+  if (!items.length || !['ArrowUp','ArrowDown'].includes(e.key)) return
+  e.preventDefault()
+  if (active < 0) {
+    if (committed) committed.view = {...view}
+    active = e.key === 'ArrowDown' ? 0 : items.length-1
+  }
+  else active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+  for (const [i,row] of Array.from(list.children).entries()) row.setAttribute('aria-selected',i === active)
+  input.setAttribute('aria-activedescendant',list.children[active].id)
+  list.children[active].scrollIntoView({block:'nearest'})
+  const hit = items[active]
+  at = [hit.lat,hit.lng]
+  pin.firstChild.textContent = hit.name
+  move(fit(hit))
+}
+document.addEventListener('pointerdown',e => { if (!e.target.closest('.search')) closeList() })
+document.addEventListener('focusin',e => { if (!e.target.closest('.search,.controls')) closeList() })
+$('ask').onsubmit = e => { e.preventDefault(); if (!composing) lookup() }
+for (const id of ['scope','kind']) $(id).onchange = () => { input.focus(); complete() }
+for (const button of document.querySelectorAll('.controls button')) button.onclick = () => {
+  input.value = button.textContent
+  $('scope').value = $('kind').value = ''
+  lookup()
+}
 
-let wait
-const resized = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(draw, 80) })
-resized.observe(canvas)
-const themed = new MutationObserver(draw)
-themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+function zoom(factor) {
+  const zoom = clamp(view.zoom * factor,1,1e5)
+  const [lat,lng] = view.zoom === 1 && at ? at : [view.lat,view.lng]
+  move(zoom === 1 ? home() : {lat,lng,zoom})
+}
+$('closer').onclick = () => zoom(2)
+$('wider').onclick = () => zoom(.5)
+$('all').onclick = () => move(home())
+let drag
+for (const target of [canvas,pin]) {
+  target.onpointerdown = e => {
+    if (!reverse || drag || e.button !== 0) return
+    cancelAnimationFrame(frame)
+    target.setPointerCapture(e.pointerId)
+    drag = {id:e.pointerId,x:e.clientX,y:e.clientY,view,at,dy:scale()*stretch(),moved:false}
+  }
+  target.onpointermove = e => {
+    if (e.pointerId !== drag?.id) return
+    const dx = e.clientX-drag.x, dy = e.clientY-drag.y
+    if (!drag.moved && Math.hypot(dx,dy)<5) return
+    drag.moved = true
+    if (target === pin) {
+      at = [clamp(drag.at[0]-dy/drag.dy,-90,90),wrap(drag.at[1]+dx/scale())]
+      placePin()
+    } else {
+      view = {lat:clamp(drag.view.lat+dy/drag.dy,-85,85),lng:wrap(drag.view.lng-dx/scale()),zoom:view.zoom}
+      draw(true)
+    }
+  }
+  target.onpointerup = e => {
+    if (e.pointerId !== drag?.id) return
+    const moved = drag.moved
+    drag = null
+    if (target === canvas && moved) return draw()
+    if (canvas.dataset.view !== [view.lat,view.lng,view.zoom].join(',')) draw()
+    const point = target === pin ? at : toPlace(e.offsetX,e.offsetY)
+    if (Math.abs(point[0]) <= 90) lookup({point})
+  }
+  target.onpointercancel = () => {
+    if (!drag) return
+    ;({at,view} = drag)
+    drag = null
+    draw()
+  }
+}
+new ResizeObserver(() => { if (view.zoom === 1) view = home(); draw() }).observe(canvas)
+night.onchange = () => draw()
+async function loadMap() {
+  try {
+    reverse = await sdk.reverse()
+    await sdk.preload({reverse:true})
+    inventory()
+    await draw()
+    $('mapStatus').textContent = 'Drag the pin or click the map. This demo uses the 2 MB reverse map for speed. The npm default is 5 MB.'
+  } catch (error) {
+    $('mapStatus').textContent = 'Map unavailable. ' + error.message
+  }
+}
 
-try {
-  const it = await import(new URL('geocodelm.js', document.baseURI).href)
-  reverse = await it.map(); draw();
-  ({ geocode, reverseGeocode, loaded } = it); find($('text').value, 1)
-} catch (error) {
-  console.error(error)
-  say('This viewer blocked the files', 'The live map couldn’t start', 'Everything below still applies')
+// Generate executable examples from the current controls, keeping pasted text out of HTML.
+let tab = 'TypeScript'
+const tabs = ['TypeScript','Autocomplete','MapLibre','Leaflet','CLI','Batch']
+const shellQuote = s => "'" + s.replaceAll("'", "'\\''") + "'"
+function updateCode() {
+  const q = JSON.stringify(input.value.trim()), opts = options(), args = q + (Object.keys(opts).length ? ', ' + JSON.stringify(opts) : '')
+  const point = lastPoint?.join(', '), landmarks = offline() ? 'loaded' : 'load'
+  const call = point ? 'reverseGeocode(' + point + ', { landmarks: "' + landmarks + '" })' : 'geocode(' + args + ')'
+  const method = point ? 'reverseGeocode' : 'geocode'
+  const lines = (...rows) => rows.join('\n')
+  const sample = (name, body) => lines('import { ' + name + ' } from "geocodelm"', '',body)
+  const forward = sample('geocode','const place = await geocode(' + args + ')')
+  const cliArgs = point ? [...lastPoint, {landmarks}] : [input.value.trim(),opts]
+  const snippets = {
+    TypeScript: sample(method,'const result = await ' + call),
+    Autocomplete: sample('suggest','const results = await suggest(' + q + ', ' + JSON.stringify({...opts,limit:6}) + ')'),
+    MapLibre: lines(forward,'if (place) {','  const [w, s, e, n] = place.viewport','  map.fitBounds([w, s, e < w ? e + 360 : e, n], { padding: 36 })','}'),
+    Leaflet: lines(forward,'if (place) {','  const [w, s, e, n] = place.viewport','  map.fitBounds([[s, w], [n, e < w ? e + 360 : e]])','}'),
+    CLI: 'node --input-type=module -e ' + shellQuote('import { ' + method + ' } from "./packs/join/dist/index.js"; console.log(await ' + method + '(...JSON.parse(process.argv[1])))') + ' -- ' + shellQuote(JSON.stringify(cliArgs)),
+    Batch: sample('geocodeBatch, reverseGeocodeBatch',lines('const places = await geocodeBatch([',
+      '  { text: ' + q + ', options: ' + JSON.stringify(opts) + ' },','  "London" ','], { minConfidence: ' + $('minimum').value + ' })','',
+      'const nearby = await reverseGeocodeBatch([','  { lat: ' + (at?.[0] ?? 35.68) + ', lng: ' + (at?.[1] ?? 139.7) + ' }','])')),
+  }
+  $('example').textContent = tab
+  $('snippet').textContent = snippets[tab]
+  for (const button of document.querySelectorAll('[role=tab]')) {
+    button.setAttribute('aria-selected',button.textContent === tab)
+    button.tabIndex = button.textContent === tab ? 0 : -1
+  }
 }
+for (const [i,name] of tabs.entries()) {
+  const button = element('button',name)
+  button.role = 'tab'
+  button.setAttribute('aria-controls','snippet')
+  button.onclick = () => { tab = name; updateCode() }
+  button.onkeydown = e => {
+    if (!['ArrowLeft','ArrowRight'].includes(e.key)) return
+    const next = button.parentElement.children[(i+(e.key === 'ArrowRight' ? 1 : -1)+tabs.length)%tabs.length]
+    next.focus(); next.click()
+  }
+  document.querySelector('.tabs').append(button)
 }
+for (const [id,source] of [['copy','snippet'],['copyJSON','json']]) {
+  const button = $(id), label = button.textContent
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($(source).textContent)
+      button.textContent = 'Copied'
+    } catch {
+      window.getSelection().selectAllChildren($(source))
+      button.textContent = 'Selected for copying'
+    }
+    setTimeout(() => { button.textContent = label },1500)
+  }
+}
+
+function parseCSV(text) {
+  const rows = []
+  let row = [], field = '', quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quoted && ch === '"' && text[i+1] === '"') { field += '"'; i++; continue }
+    if (ch === '"') { quoted = !quoted; continue }
+    if (quoted || ![',','\r','\n'].includes(ch)) { field += ch; continue }
+    row.push(field); field = ''
+    if (ch === ',') continue
+    if (row.length > 1 || row[0]) rows.push(row)
+    row = []
+    if (ch === '\r' && text[i+1] === '\n') i++
+  }
+  if (quoted) throw new Error('Unclosed quote in CSV.')
+  if (row.length || field) rows.push([...row,field])
+  const keys = rows.shift()?.map(s => s.trim()) ?? []
+  if (keys.some(k => !k) || new Set(keys).size !== keys.length) throw new Error('Use unique, nonempty column names.')
+  return rows.map((r,i) => {
+    if (r.length !== keys.length) throw new Error('Wrong number of fields in CSV row ' + (i+2))
+    return Object.fromEntries(keys.map((k,j) => [k,r[j]]))
+  })
+}
+function parseJSONL(text) {
+  return text.split(/\r?\n/).filter(line => line.trim()).map((line,i) => {
+    const row = JSON.parse(line)
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Expected an object in row ' + (i+1))
+    return row
+  })
+}
+let rows = [], columns, matches, elapsed, job, fileTurn = 0
+function resetResults() {
+  matches = null
+  $('download').disabled = true
+  $('results').hidden = true
+  $('progress').value = 0
+  $('filter').value = 'All'
+  $('report').textContent = number(rows.length) + ' rows ready'
+}
+function loadRows(data,name) {
+  if (!data.length) throw new Error('The file contains no data rows.')
+  columns = [...new Set(data.flatMap(Object.keys))]
+  if (!columns.length) throw new Error('No columns found.')
+  rows = data
+  $('fileName').textContent = name
+  $('settings').hidden = false
+  $('location').replaceChildren(...columns.map(k => new Option(k,k)))
+  $('country').replaceChildren(new Option('None',''),...columns.map(k => new Option(k,k)))
+  $('location').value = columns.find(k => /^(location|address|city|query|place)$/i.test(k)) ?? columns[0]
+  $('country').value = columns.find(k => /^(country|country_code|iso2)$/i.test(k)) ?? ''
+  resetResults()
+}
+async function upload(file) {
+  if (!file || job) return
+  const turn = ++fileTurn
+  try {
+    const text = (await file.text()).replace(/^\uFEFF/,'')
+    if (turn !== fileTurn) return
+    loadRows(/\.(jsonl|ndjson)$/i.test(file.name) ? parseJSONL(text) : parseCSV(text),file.name)
+  } catch (error) {
+    if (turn !== fileTurn) return
+    $('settings').hidden = $('results').hidden = true
+    $('fileName').textContent = 'Choose another file'
+    $('report').textContent = error.message
+  }
+}
+$('file').onchange = e => { upload(e.target.files[0]); e.target.value = '' }
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over') }
+$('drop').ondragleave = () => $('drop').classList.remove('over')
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); upload(e.dataTransfer.files[0]) }
+$('sample').onclick = () => {
+  fileTurn++
+  const places = {
+    US:'San Fransisco CA|NYC|Boston, MA|Seattle|Los Angeles|Chicago IL|Austin, TX|Portland OR|Denver|Miami|Philadelphia|Washington DC|San Diego|Phoenix, AZ|Las Vegas|Houston|Baltimore|New Orleans|Atlanta|Detroit|Oakland|Sacramento|Boise|Pittsburgh|Saint Paul|Cleveland|Boston Harbor|San Jose CA|Columbus OH|Cincinnati|Minneapolis|Dallas|Tucson|Boulder CO|Durham NC|Madison WI|Milwaukee|Charlotte|Raleigh|Spokane|Salt Lake City|Orlando|Tampa|Albany NY|Buffalo NY|Anchorage|Honolulu|Nashville',
+    FR:'Paris|Lyon|Marseille|75008|Bordeaux|Nice|Toulouse|Nantes|Lille|Strasbourg|Eiffel Tower|Montpellier|Rennes|Rouen|Toulon|Le Havre|Grenoble|Dijon|Angers|Saint-Étienne|Brest|Reims|Metz|Clermont-Ferrand|Tours|Perpignan|Orleans|Annecy|Saint-Denis|Cannes|Caen|Avignon|Pau|Aix-en-Provence|Biarritz|Versailles|La Rochelle|Besançon|Limoges|Nîmes|Chambéry|Nancy|Calais|Dunkerque|Poitiers|Lorient|Lens|Ajaccio',
+    DE:'Muenchen|Berlin|Hamburg|Köln|Frankfurt am Main|Stuttgart|Leipzig|Dresden|Bremen|Düsseldorf|Bonn|Hannover|Nürnberg|Dortmund|Essen|Duisburg|Freiburg im Breisgau|Kiel|Karlsruhe|Mannheim|Wiesbaden|Augsburg|Braunschweig|Aachen|Bielefeld|Wuppertal|Chemnitz|Erfurt|Regensburg|Lübeck|Kassel|Rostock|Heidelberg|Bochum|Magdeburg|Darmstadt|Mainz|Potsdam|Würzburg|Koblenz|Ulm|Trier|Oldenburg|Wolfsburg|Passau|Saarbrücken|Konstanz|Göttingen',
+    JP:'東京|Osaka|Kyoto|Yokohama|渋谷区|Sapporo|Fukuoka|Nagoya|Kobe|Hiroshima|Nara|Sendai|奈良市|Kawasaki|Saitama|Kitakyushu|Chiba|Sakai|Kumamoto|Okayama|Shizuoka|Niigata|Hamamatsu|Himeji|Kanazawa|Nagasaki|Kagoshima|Nagano|Takamatsu|高知市|岡山市|松山市|Oita|岐阜市|大津市|那覇市|Hakodate|Akita|Aomori|Morioka|Yamagata|福島市|水戸市|Toyama|Fukui|Kofu|Matsumoto|旭川市',
+    GB:'London|Manchester|Liverpool|Edinburgh|Leeds|Bristol|Cardiff|Brighton|Glasgow|Oxford|Cambridge|Birmingham|Sheffield|Nottingham|Belfast|Bournemouth|Southampton|Leicester|Plymouth|Reading|Derby|York|Portsmouth|Swansea|Coventry|Hull|Norwich|Newcastle upon Tyne|Aberdeen|Dundee|Perth|Stirling|Inverness|Bradford|Durham|Exeter|Bath|Cheltenham|Lincoln|Belfast City Airport|Leicester Square|Salisbury|Chester|Blackpool|Southend-on-Sea|Wolverhampton|Bolton|Luton',
+  }
+  const data = Object.entries(places).flatMap(([country,names]) =>
+    names.split('|').map((name,i) => {
+      const location = i%7 === 2 ? name.toUpperCase() : i%7 === 4 ? name.toLowerCase() : i%7 === 6 ? '  '+name+'  ' : name
+      return {location,country}
+    }))
+  for (let i = 0; i < 10; i++) data.splice(12+i*24,0,{location:['','???','---','xxxxx','n/a'][i%5],country:'US'})
+  loadRows(data.map((row,i) => ({id:i+1,...row})),'Sample · 5 countries, mixed scripts, typos and missing values')
+}
+for (const id of ['location','country']) $(id).onchange = resetResults
+const cell = (row,key) => Object.hasOwn(row,key) ? row[key] ?? '' : ''
+const locationOf = row => String(cell(row,$('location').value))
+const accepted = i => matches[i]?.confidence >= Number($('minimum').value) ? matches[i] : null
+function preview() {
+  if (!matches) return
+  const body = document.querySelector('#preview tbody')
+  body.replaceChildren()
+  let count = 0, visible = 0
+  for (const [i,row] of rows.entries()) {
+    const hit = accepted(i)
+    if (hit) count++
+    if ($('filter').value === (hit ? 'Unmatched' : 'Matched')) continue
+    if (++visible > 100) continue
+    const tr = element('tr','')
+    const cells = [locationOf(row),hit?.formatted ?? 'Unmatched',hit ? hit.lat + ', ' + hit.lng : '—',hit?.confidence ?? '—']
+    tr.append(...cells.map(v => element('td',v)))
+    body.append(tr)
+  }
+  $('report').textContent = [number(rows.length)+' rows',number(count)+' matched',number(rows.length-count)+' unmatched',elapsed+' ms','0 rows sent to any server'].join(' · ')
+  $('showing').textContent = 'Showing ' + Math.min(100,visible) + ' of ' + number(visible)
+  $('results').hidden = $('download').disabled = false
+}
+$('filter').onchange = preview
+$('minimum').oninput = () => { $('threshold').value = Number($('minimum').value).toFixed(2); preview(); updateCode() }
+$('cancel').onclick = () => job?.abort()
+$('run').onclick = async () => {
+  if (job) return
+  fileTurn++
+  job = new AbortController()
+  const {signal} = job, results = [], start = performance.now()
+  resetResults()
+  $('progress').max = rows.length
+  const controls = ['run','location','country','sample','file']
+  for (const id of controls) $(id).disabled = true
+  $('cancel').hidden = false
+  try {
+    for (let i = 0; i < rows.length; i += 20) {
+      const queries = rows.slice(i,i+20).map((row,j) => {
+        const country = $('country').value && String(cell(row,$('country').value)).trim()
+        if (country && !/^[a-z]{2}$/i.test(country)) throw new Error('Expected a two-letter country code in data row ' + (i+j+1))
+        return {text:locationOf(row),options:country ? {country} : {}}
+      })
+      // Retain low-confidence answers so sliding the cutoff never reruns a lookup.
+      results.push(...await sdk.geocodeBatch(queries,{minConfidence:.05,signal}))
+      $('progress').value = results.length
+      $('report').textContent = results.length + ' of ' + rows.length + ' rows'
+      await new Promise(resolve => setTimeout(resolve,0))
+      signal.throwIfAborted()
+    }
+    elapsed = (performance.now()-start).toFixed(1)
+    matches = results
+    preview()
+  } catch (error) {
+    $('report').textContent = signal.aborted ? 'Cancelled after ' + results.length + ' rows.' : error.message
+    job.abort()
+  } finally {
+    job = null
+    $('cancel').hidden = true
+    for (const id of controls) $(id).disabled = false
+  }
+}
+function csvValue(value) {
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  const safe = typeof value === 'string' && /^[\s]*[=+@-]/.test(text) ? "'" + text : text
+  return '"' + safe.replaceAll('"','""') + '"'
+}
+$('download').onclick = () => {
+  const keys = ['formatted','country','kind','lat','lng','confidence']
+  const headers = keys.map(key => {
+    let name = 'geo_' + key
+    while (columns.includes(name)) name = '_' + name
+    return name
+  })
+  const lines = [[...columns,...headers].map(csvValue).join(',')]
+  for (const [i,row] of rows.entries()) {
+    const hit = accepted(i)
+    lines.push([...columns.map(k => cell(row,k)),...keys.map(k => hit?.[k] ?? '')].map(csvValue).join(','))
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+  link.download = 'geocodelm.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href),1000)
+}
+
+performance.mark('search-ready')
+sdk.preload({suggest:true}).then(() => performance.mark('suggest-ready')).catch(error => { $('mapStatus').textContent = error.message })
+lookup({initial:true})
+loadMap()
 </script>
 </body>
 </html>
