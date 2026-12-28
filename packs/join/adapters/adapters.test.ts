@@ -52,7 +52,10 @@ for (const query of ["San Fr", "Springfield"]) {
   assert.deepEqual(place?.center, [hit.lng, hit.lat])
   assert.deepEqual(place?.properties, placeToFeature(hit).properties)
 }
-assert.deepEqual((await map.searchByPlaceId({ query: "San Francisco" })).place, forward.features[0])
+const missouri = (await sdk.suggest("Springfield")).find(hit => hit.region === "Missouri")
+assert.ok(missouri)
+assert.equal((await createMapLibreGeocoder(sdk).searchByPlaceId({ query: missouri.id })).place, undefined)
+assert.equal((await map.searchByPlaceId({ query: "San Francisco" })).place, undefined)
 for (const query of [[2.2945, 48.8584], "48.8584, 2.2945"]) {
   assert.equal((await map.reverseGeocode({ query })).features[0].text, "Paris")
 }
@@ -77,13 +80,12 @@ assert.deepEqual((await map.getSuggestions({ query: "San Fr", types: ["poi"], pr
 const bounded = createMapLibreGeocoder({
   ...sdk,
   async suggest(id) { return [{ ...suggestion, id }] },
-  async candidates(query) { return [{ ...sf, id: "fallback-" + query }] },
 })
 for (let i = 0; i < 256; i++) await bounded.getSuggestions({ query: String(i) })
 const lookup = async (query: string) => (await bounded.searchByPlaceId({ query })).place?.id
 assert.equal(await lookup("0"), "0")
 await bounded.getSuggestions({ query: "256" })
-assert.equal(await lookup("1"), "fallback-1")
+assert.equal(await lookup("1"), undefined)
 assert.equal(await lookup("0"), "0")
 
 const L = {

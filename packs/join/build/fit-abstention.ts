@@ -1,24 +1,30 @@
-// node packs/join/build/fit-abstention.ts [write]
+// [DIST=/path/to/build] node packs/join/build/fit-abstention.ts [write]
 // All examples are tuning searches. Report acceptance at the SDK's actual cutoffs, before rounding.
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { cases, moreCases, isHeld as outsideHeld } from "../../../bench/cases.ts"
 import { fold, random } from "../../../bench/noise.ts"
+import { EVERYDAY, FIRST, LAST, PRODUCTS } from "../../router/build/words.ts"
 import { rows, isHeld } from "../../test/rows.ts"
-import { abstentionFeatures, calibrate, kilometres, type GateAnswer } from "../choose.ts"
-import { open } from "../index.ts"
+import { abstentionFeatures, kilometres, type GateAnswer } from "../choose.ts"
+import { confidenceFor } from "../geocoder.ts"
+import type { open } from "../index.ts"
 import { ABSTENTION } from "../weights.ts"
 
 if (process.argv.slice(2).some((arg) => arg !== "write")) throw new Error("Usage: node packs/join/build/fit-abstention.ts [write]")
 
 type Truth = { lat: number; lng: number; km?: number }
-type Search = { query: string; country: string } & Truth
-type Sample = { group: string; text: string; positive: boolean; answer?: GateAnswer; right: boolean }
+type Search = { query: string; country: string; kind: string } & Truth
+type Sample = { key: string; fold: number; group: string; text: string; positive: boolean; answer?: GateAnswer; right: boolean }
 type Blank = { text: string }
 // The same split as bench/blanks.ts, including its punctuation-only fallback.
-function tuningBlank({ text }: Blank) {
-  const digest = createHash("sha256").update(`blanks:${fold(text) || text}`).digest()
-  return digest[0] % 2 === 0
+const normalized = (text: string) => fold(text) || text
+const identity = (text: string) => createHash("sha256").update(normalized(text)).digest("hex")
+function blankHeld({ text }: Blank) {
+  const digest = createHash("sha256").update(`blanks:${normalized(text)}`).digest()
+  return digest[0] % 2 === 1
 }
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8")
 const examples = (path: string): Search[] =>
@@ -31,33 +37,73 @@ function synthetic() {
   const rand = random("join:nonplaces")
   const digits = (n: number) => String(Math.floor(rand() * 10 ** n)).padStart(n, "0")
   const words = ["client", "order", "invoice", "model", "receipt", "product", "ticket", "password", "serial"]
-  const result: string[] = []
+  const result = [...PRODUCTS, ...EVERYDAY]
+  const pick = (list: string[]) => list[Math.floor(rand() * list.length)]
   for (let i = 0; i < 100; i++) {
     const date = `${digits(2)}${String(1 + (i % 12)).padStart(2, "0")}${String(1 + (i % 28)).padStart(2, "0")}`
     result.push(date, `${digits(3)}-${digits(3)}-${digits(4)}`, `${words[i % words.length]} ${digits(5)}`, `M${digits(2)} ${digits(5)}`)
     result.push(Array.from({ length: 5 + (i % 5) }, () => String.fromCharCode(97 + Math.floor(rand() * 26))).join(""))
   }
+  // A familiar place inside a person or product name is weak evidence.
+  // Vary the case of labels too, including before an otherwise valid postcode.
+  for (let i = 0; i < 300; i++) {
+    const label = pick(words)
+    result.push(pick(FIRST) + " " + pick(LAST), label[0].toUpperCase() + label.slice(1) + " " + digits(5))
+    result.push(Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(rand() * 26))).join(""))
+  }
   return result
 }
 
+// Only split membership and a digest of the input enter the exclusion pass. Never
+// inspect an answer or use a label from the other half, even via a different corpus.
+function split() {
+  const excluded = new Set<string>()
+  function tuning<T>(source: T[], text: (row: T) => string, held: (row: T) => boolean) {
+    return source.filter((row) => {
+      if (!held(row)) return true
+      excluded.add(identity(text(row)))
+      return false
+    })
+  }
+  const blanks = ["blanks", "blanks-more"].map((name) => {
+    const set: { nonplaces: Blank[]; places: (Blank & Truth)[] } = JSON.parse(read(`bench/${name}.json`))
+    return {
+      name,
+      negatives: tuning(set.nonplaces, b => b.text, blankHeld),
+      positives: tuning(set.places, b => b.text, blankHeld),
+    }
+  })
+  const regional = tuning(rows, r => r.query, isHeld)
+  const outside = tuning([...cases, ...moreCases()], r => r.query, r => outsideHeld(r.query))
+  return { excluded, blanks, regional, outside }
+}
+
 async function collect() {
-  const { inspect } = await open()
+  const { excluded, blanks, regional, outside } = split()
+  const entry = process.env.DIST ? pathToFileURL(resolve(process.env.DIST, "index.js")) : new URL("../index.ts", import.meta.url)
+  const sdk: { open: typeof open } = await import(entry.href)
+  const { inspect } = await sdk.open()
   const samples: Sample[] = []
-  function add(group: string, text: string, truth?: Truth, country?: string) {
+  let skipped = 0
+  function add(group: string, text: string, truth?: Truth | string, country?: string) {
+    const key = identity(text)
+    if (excluded.has(key)) {
+      skipped++
+      return
+    }
     const answer = inspect(text, { country })[0]
-    const right = !!truth && !!answer && kilometres(truth, answer) <= (truth.km ?? 25)
-    samples.push({ group, text, positive: !!truth, answer, right })
+    const right = !!answer && !!truth && (typeof truth === "string" ? answer.country === truth : kilometres(truth, answer) <= (truth.km ?? 25))
+    samples.push({ group, text, key, fold: parseInt(key.slice(0, 8), 16) % 5, positive: !!truth, answer, right })
     return answer
   }
-  for (const name of ["blanks", "blanks-more"]) {
-    const set: { nonplaces: Blank[]; places: (Blank & Truth)[] } = JSON.parse(read(`bench/${name}.json`))
-    for (const { text } of set.nonplaces.filter(tuningBlank)) add(name, text)
-    for (const row of set.places.filter(tuningBlank)) add(`${name} real`, row.text, row)
+  for (const { name, negatives, positives } of blanks) {
+    for (const { text } of negatives) add("blanks", text)
+    for (const row of positives) add("blanks real", row.text, row)
     console.log(name, samples.length)
   }
   for (const text of synthetic()) {
     const hit = add("synthetic", text)
-    if (hit) add("synthetic given", text, undefined, hit.country)
+    if (hit && /\d/.test(text)) add("synthetic given", text, undefined, hit.country)
   }
   const positives = (group: string, source: Search[], every: number, given = false) => {
     for (let i = 0; i < source.length; i += every) {
@@ -68,16 +114,40 @@ async function collect() {
     console.log(group, samples.length)
   }
   positives("addresses", examples("data/addresses/tuning.jsonl"), 8, true)
-  const regional = rows.filter((row) => !isHeld(row))
-  positives("regional", regional, 8, true)
+  const region = (r: typeof regional[number]) => r.kind === "state alone" || r.kind === "region"
+  positives("regional", regional.filter(r => !region(r)), 8, true)
+  positives("regions", regional.filter(region), 1, true)
   positives("world", examples("data/world/addresses-tuning.jsonl"), 5)
   positives("sights", examples("data/world/sights-tuning.jsonl"), 5)
-  const outside = [...cases, ...moreCases()].filter((row) => !outsideHeld(row.query) && !row.kind.startsWith("reverse"))
-  for (let i = 0; i < outside.length; i += 6) add("outside", outside[i].query, outside[i].truth)
+  // Canonical GeoNames spellings alone miss translated and transliterated names.
+  const lookups = examples("data/world/lookups-tuning.jsonl")
+  positives("area names", lookups.filter(r => r.kind === "area"), 2)
+  positives("town names", lookups.filter(r => r.kind === "town"), 2)
+  const forward = outside.filter(r => !r.kind.startsWith("reverse"))
+  for (let i = 0; i < forward.length; i += 6) add("outside", forward[i].query, forward[i].truth)
+
+  // GeoNames supplies no centre for admin1. Check the country separately from
+  // whether the gate kept the answer. Use the coordinate labels where available.
+  for (const line of read("data/geonames/admin1CodesASCII.txt").trimEnd().split("\n")) {
+    const [code, name] = line.split("\t")
+    add("admin1", name, code.slice(0, 2))
+  }
+  for (const line of read("data/geonames/countryInfo.txt").trimEnd().split("\n")) {
+    if (line.startsWith("#")) continue
+    const [code, , , , name] = line.split("\t")
+    if (code !== "AN" && code !== "CS") add("countries", name, code)
+  }
+  for (const line of read("data/geonames/cities500.txt").trimEnd().split("\n")) {
+    const c = line.split("\t")
+    if (+c[14] >= 250_000 && c[7] !== "PPLX") add("towns", c[1], { lat: +c[4], lng: +c[5] })
+  }
+  const overlap = new Set(samples.map(r => r.key)).intersection(excluded).size
+  console.log(`Cross-corpus held overlap: ${overlap}, skipped ${skipped} candidates`)
+  if (overlap) throw Error("Split isolation failed")
   return samples
 }
 
-const hidden = 8
+const hidden = 4, l2 = 0.0001
 const cutoff = (a: GateAnswer) => (a.isGivenCountry ? 0.05 : 0.2)
 const samples = await collect()
 
@@ -87,9 +157,9 @@ function fit(samples: Sample[]) {
   // correctly located positives, giving the small lookalike sets extra weight.
   const train = samples.flatMap(({ answer, positive, right, text, group }) => {
     if (!answer || answer.confidence < cutoff(answer) || (positive && !right)) return []
-    // Sights and outside searches often name a place indirectly, much like the hard negatives.
-    const weight = group.startsWith("blanks") ? (positive ? 15 : 4) :
-      group === "sights" || group === "outside" ? 3 : positive ? 1 : 2
+    // Translations, sights and addresses can look like partial name matches.
+    const indirect = group === "sights" || group === "outside" || group.endsWith(" names") || group.startsWith("addresses")
+    const weight = group.startsWith("blanks") ? (positive ? 15 : 12) : !positive ? 3 : indirect ? 4 : 1
     return [{ x: abstentionFeatures(text, answer), y: +positive, weight }]
   })
   // Each unit stores input weights (including bias) followed by its output weight.
@@ -99,7 +169,7 @@ function fit(samples: Sample[]) {
   const w = Float64Array.from({ length: hidden * (width + 1) }, () => 0.5 * (rand() - 0.5))
   const m = new Float64Array(w.length), v = m.slice(), g = m.slice(), h = new Float64Array(hidden)
   let step = 0
-  for (let epoch = 0; epoch < 100; epoch++) {
+  for (let epoch = 0; epoch < 50; epoch++) {
     for (let i = train.length - 1; i; i--) {
       const j = Math.floor(rand() * (i + 1)), prev = train[i]
       train[i] = train[j]
@@ -127,6 +197,9 @@ function fit(samples: Sample[]) {
       step++
       const rate = (0.022 * Math.sqrt(1 - 0.999 ** step)) / (1 - 0.9 ** step)
       for (let j = 0; j < w.length; j++) {
+        // Gradient of mean weighted log likelihood minus L2, excluding input biases.
+        g[j] /= Math.min(128, train.length - at)
+        if (j % (width + 1)) g[j] -= l2 * w[j]
         m[j] = 0.9 * m[j] + 0.1 * g[j]
         v[j] = 0.999 * v[j] + 0.001 * g[j] * g[j]
         w[j] += (rate * m[j]) / (Math.sqrt(v[j]) + 1e-8)
@@ -136,14 +209,30 @@ function fit(samples: Sample[]) {
   return [...w].map((n) => +n.toFixed(4))
 }
 
+// Keep duplicate spellings, countries and all appearances across sources together.
+const folds = Array.from({ length: 5 }, (_, i) => {
+  const train = samples.filter(r => r.fold !== i)
+  const test = samples.filter(r => r.fold === i)
+  const keys = new Set(train.map(r => r.key))
+  if (!test.length || test.some(r => keys.has(r.key))) throw Error("Invalid validation fold")
+  console.log(`Fold ${i + 1}: ${train.length} train, ${test.length} validation, zero shared query keys`)
+  return fit(train)
+})
 const weights = fit(samples)
 const same = weights.length === ABSTENTION.length && weights.every((w, i) => w === ABSTENTION[i])
 console.log(`${samples.length} tuning examples. Fitted weights ${same ? "match" : "differ from"} weights.ts.`)
 for (const [group, of] of Map.groupBy(samples, (row) => row.group)) {
   const before = of.filter(({ right, answer, positive }) => (!positive || right) && answer && answer.confidence >= cutoff(answer))
-  const after = before.filter(({ text, answer }) => answer && calibrate(text, answer, weights) >= cutoff(answer))
+  const accepted = (r: Sample, w: number[]) => r.answer && confidenceFor(r.text, r.answer, w) >= cutoff(r.answer)
+  const after = before.filter(r => accepted(r, weights))
+  const cv = before.filter(r => accepted(r, folds[r.fold]))
   const count = (n: number) => `${n}/${of.length} (${((100 * n) / of.length).toFixed(2)}%)`
-  console.log(group, count(before.length), "->", count(after.length))
+  const measure = !of[0].positive ? "false positives" : group === "admin1" || group === "countries" ? "correct country" : "within radius"
+  console.log(group, measure, "before", count(before.length), "fit", count(after.length), "5-fold CV", count(cv.length))
+  if (group === "admin1" || group === "regions") {
+    console.log(group, "answered", count(of.filter(r => accepted(r, weights)).length), "5-fold CV", count(of.filter(r => accepted(r, folds[r.fold])).length))
+    console.log(group, "correct answers retained", `${after.length}/${before.length}`, "5-fold CV", `${cv.length}/${before.length}`)
+  }
 }
 if (process.argv.includes("write")) {
   const path = new URL("../weights.ts", import.meta.url)

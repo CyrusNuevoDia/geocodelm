@@ -21,7 +21,7 @@ export type MatchEvidence = {
 
 export type SuggestOptions = {
   near?: { lat: number; lng: number }
-  kinds?: readonly ("town" | "area" | "postcode")[]
+  kinds?: readonly ("country" | "town" | "area" | "postcode")[]
 }
 
 export type SuggestHit = {
@@ -30,7 +30,7 @@ export type SuggestHit = {
   country: string
   lat: number
   lng: number
-  kind: "town" | "area" | "postcode"
+  kind: "country" | "town" | "area" | "postcode"
   size?: number
   postcode?: string
   /** Comparable relevance score (higher is better). */
@@ -532,6 +532,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     if (!query || !(limit > 0)) return []
     const { kinds, near } = options
     const wantTowns = !kinds || kinds.includes("town"), wantAreas = !kinds || kinds.includes("area")
+    const wantCountry = !kinds || kinds.includes("country")
     const best = suggestions(limit, near)
     const lat = (id: number) => header.lat + (id >= places ? codeLats[id - places] : lats[id]) * 0.01
     const lng = (id: number) => ((header.lng + (id >= places ? codeLngs[id - places] : lngs[id]) * step + 540) % 360) - 180
@@ -558,7 +559,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
         for (const { id, score } of top) best.add(id, score, lat(id), lng(id))
       } else for (let k = lo; k < hi; k++) names(k, best)
     }
-    if (wantTowns || wantAreas) {
+    if (wantTowns || wantAreas || wantCountry) {
       const count = areas + codeKeys - altKeys
       const width = count > 8192 ? 32 : 1
       const { starts: offsets, order } = otherKeys ??= groupBy(count, 256 * width, (i) => {
@@ -569,7 +570,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       const last = offsets[first + (length === 1 ? width : 1)]
       outer: for (let i = offsets[first]; i < last; i++) {
         const key = otherKey(order[i]), start = starts[key]
-        if (starts[key + 1] - start < length || !(owners[key] < areas ? wantAreas : wantTowns)) continue
+        if (starts[key + 1] - start < length || !(owners[key] === 0 ? wantCountry : owners[key] < areas ? wantAreas : wantTowns)) continue
         for (let j = 1; j < length; j++) if (chars[start + j] !== bytes[j]) continue outer
         names(key, best)
       }
@@ -593,7 +594,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     }
     return best.top.map(({ id, score }) => ({
       ...describe(id >= places ? townOf(id - places, true) : id), lat: +lat(id).toFixed(4), lng: +lng(id).toFixed(4), score,
-      kind: id >= places ? "postcode" : id < areas ? "area" : "town",
+      kind: id === 0 ? "country" : id >= places ? "postcode" : id < areas ? "area" : "town",
       ...(id >= places && { postcode: postcode(id - places) }),
     }))
   }

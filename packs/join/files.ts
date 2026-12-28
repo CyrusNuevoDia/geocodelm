@@ -24,7 +24,7 @@ async function decode(response: Response, opaque: boolean) {
 }
 
 /** The host resolves package assets (including bundler rewrites) or supplies a Worker binding. */
-export function assetReader(config: GeocoderConfig, buildId: string, locate: (path: string) => URL, hostFetch?: (url: URL) => Promise<Response>) {
+export function assetReader(config: GeocoderConfig, buildId: string, sizes: Record<string, number>, locate: (path: string) => URL, hostFetch?: (url: URL) => Promise<Response>) {
   const bucket = "geocodelm:" + buildId
   const persistent = config.cache === "persistent"
   const opaque = config.transport !== "http"
@@ -32,24 +32,38 @@ export function assetReader(config: GeocoderConfig, buildId: string, locate: (pa
   const request = config.fetch ?? (base ? undefined : hostFetch)
   let generation = 0
 
-  async function load(path: string, compressed = false) {
+  async function load(path: string, expected?: number, compressed = false) {
     const url = base ? new URL(path, base) : locate(path)
+    // The build embeds the manifest's raw sizes. HTTP may already have decoded
+    // Content-Encoding, so Content-Length is not a check on the bytes we use.
+    async function validated(response: Response) {
+      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+      const bytes = await decode(response, compressed)
+      if (!bytes.byteLength || (expected === undefined ? !WebAssembly.validate(bytes) : bytes.byteLength !== expected))
+        throw new Error(`Invalid asset ${url} (${bytes.byteLength} bytes)`)
+      return bytes
+    }
     const started = generation
     let cache: Cache | undefined
     if (persistent) {
       try {
         cache = await globalThis.caches?.open(bucket)
         const cached = await cache?.match(url.href)
-        if (cached?.ok) return await decode(cached, compressed)
+        if (cached) {
+          try {
+            return await validated(cached)
+          } catch {
+            await cache!.delete(url.href)
+          }
+        }
       } catch {
         // CacheStorage may be disabled, or the cached body damaged. Fetch a fresh copy.
       }
     }
 
     const response = await (request ? request(url) : url.protocol === "file:" ? local(url) : fetch(url))
-    if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-    const copy = cache && response.clone()
-    const bytes = await decode(response, compressed)
+    const copy = cache && response.ok && response.clone()
+    const bytes = await validated(response)
     if (cache && copy && generation === started) {
       try {
         await cache.put(url.href, copy)
@@ -61,7 +75,7 @@ export function assetReader(config: GeocoderConfig, buildId: string, locate: (pa
   }
 
   return {
-    read: (name: string) => load(opaque ? `${packedAs()}/${name}.bin` : `${name}.bin`, opaque),
+    read: (name: string) => load(opaque ? `${packedAs()}/${name}.bin` : `${name}.bin`, sizes[name], opaque),
     wasm: (file: string) => load("wasm/" + file),
     async clear() {
       generation++

@@ -1,21 +1,26 @@
-// node packs/join/sdk.test.ts — exercise only the published entry point and its assets.
+// [DIST=/path/to/build] node packs/join/sdk.test.ts — exercise only the published entry point and its assets.
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
+import { resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { brotliDecompressSync } from "node:zlib"
-import {
+import type { CandidateOptions, GeocoderConfig, SuggestOptions } from "./types.d.ts"
+
+const dist = process.env.DIST ?? resolve(import.meta.dirname, "dist")
+const sdk: typeof import("./types.d.ts") = await import(pathToFileURL(resolve(dist, "index.js")).href)
+const {
   candidates, createGeocoder, geocode, geocodeBatch, preload, reverseGeocode, reverseGeocodeBatch, suggest,
-  type CandidateOptions, type GeocoderConfig, type SuggestOptions,
-} from "./dist/index.js"
+} = sdk
 
 const eiffel = { lat: 48.8584, lng: 2.2945 }
 const maine = { lat: 43.66, lng: -70.25 }
 const acrossPacific = [170, -50, -170, 0] as const
-const asset = (name: string) => readFile(new URL(`./dist/${name}`, import.meta.url))
+const asset = (name: string) => readFile(resolve(dist, name))
 const manifest = JSON.parse((await asset("manifest.json")).toString())
 assert.ok(manifest.files.suggest.br <= 350_000)
 
 // Simulate a CDN that has already decoded Content-Encoding. Use the real bytes for every engine.
-function cdn(beforeRead?: (name: string) => Promise<void>) {
+function cdn(beforeRead?: (name: string) => Promise<Response | void>) {
   const paths: string[] = []
   const baseUrl = "https://assets.example.test/sdk"
   const config: GeocoderConfig = {
@@ -25,7 +30,8 @@ function cdn(beforeRead?: (name: string) => Promise<void>) {
       assert.ok(url.startsWith(baseUrl + "/"), url)
       const path = url.slice(baseUrl.length + 1)
       paths.push(path)
-      await beforeRead?.(path)
+      const override = await beforeRead?.(path)
+      if (override) return override
       if (path.startsWith("wasm/")) return new Response(Uint8Array.from(await asset("files/" + path)))
       assert.match(path, /^[\w.-]+\.bin$/)
       return new Response(Uint8Array.from(brotliDecompressSync(await asset("files/br/" + path))))
@@ -47,8 +53,20 @@ const statue = await geocode("Statue of Liberty")
 assert.ok(statue && statue.kind === "sight" && statue.country === "US" && statue.name === "Statue of Liberty")
 assert.equal((await geocode("1600 Pennsylvania Ave NW, Washington DC 20500"))?.region, "District of Columbia")
 assert.equal((await geocode("Germany"))?.kind, "country")
-assert.equal((await geocode("California"))?.kind, "area")
+for (const [name, country] of [
+  ["California", "US"], ["Bavaria", "DE"], ["Tuscany", "IT"], ["Quebec", "CA"], ["Ontario", "CA"],
+  ["Hokkaido", "JP"], ["Scotland", "GB"], ["Andalusia", "ES"], ["Guangdong", "CN"], ["Île-de-France", "FR"],
+]) {
+  const hit = await geocode(name)
+  assert.ok(hit && hit.country === country && hit.confidence >= 0.6, `${name}: ${JSON.stringify(hit)}`)
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  assert.equal(fold(hit.name), fold(name))
+  if (name === "California") assert.equal(hit.kind, "area")
+}
+assert.equal((await geocode("Barth Airport"))?.country, "DE")
 assert.equal((await geocode("Portland", { country: "us", near: maine }))?.region, "Maine")
+assert.equal((await geocode("962 12 Krné", { country: "SK" }))?.postcode, "96212")
+assert.equal((await geocode("Hamilton 08610", { country: "US" }))?.region, "New Jersey")
 const zip = await geocode("75008", { country: "FR" })
 assert.ok(zip && zip.confidence > 0.5)
 assert.deepEqual([zip.name, zip.kind, zip.postcode], ["Paris", "postcode", "75008"])
@@ -63,7 +81,7 @@ assert.equal(await geocode("New York", { country: "US", kinds: ["postcode"] }), 
 
 for (const text of ["Audi 80331", "Password 90210", "Client 75008", "asdfgh", "241105", "1024 MB"])
   assert.equal(await geocode(text), null, text)
-for (const [text, country] of [["Audi 80331", "DE"], ["Password 90210", "US"], ["Client 75008", "FR"], ["asdfgh", "DE"]])
+for (const [text, country] of [["Audi 80331", "DE"], ["Password 90210", "US"], ["Client 75008", "FR"], ["model 23577", "PK"], ["asdfgh", "DE"]])
   assert.equal(await geocode(text, { country }), null, `${text} (${country})`)
 
 for (const options of [
@@ -100,6 +118,7 @@ const nearby = await reverseGeocode(eiffel.lat, eiffel.lng, { landmarks: "load",
 assert.equal(nearby?.formatted, "Paris, Île-de-France, France")
 assert.equal(nearby.distanceKm, 3.55)
 assert.deepEqual(nearby.landmarks?.map(h => h.name), ["Eiffel Tower"])
+assert.equal((await reverseGeocode(41.9033, 12.4533))?.formatted, "Vatican City")
 const reverse = await reverseGeocodeBatch([{ lat: 70, lng: -108 }, { lat: 0, lng: -140 }, eiffel])
 assert.deepEqual(reverse.map(h => h?.name ?? null), ["Nunavut", null, "Paris"])
 assert.equal(reverse[0]?.distanceKm, null)
@@ -127,6 +146,14 @@ async function autocomplete() {
   }
   for (const [prefix, country, pattern] of [["東京", "JP", /^Tokyo/], ["渋谷", "JP", /^Shibuya/], ["München", "DE", /^(München|Munich)$/]] as const)
     assert.ok((await sdk.suggest(prefix, { country })).some(h => h.country === country && pattern.test(h.name)), prefix)
+  for (const [prefix, country] of [["9410", "US"], ["150000", "JP"]]) {
+    const hits = await sdk.suggest(prefix, { country, kinds: ["postcode"], limit: 20 })
+    assert.ok(hits.every(h => h.postcode?.startsWith(prefix)))
+    assert.equal(new Set(hits.map(h => h.postcode)).size, hits.length)
+    assert.equal(hits.length, country === "JP" ? 3 : 7)
+  }
+  const us = await sdk.suggest("United States", { country: "US", limit: 20 })
+  assert.deepEqual(us.filter(h => h.name === "United States").map(h => h.kind), ["country"])
   const scoped = await sdk.suggest("Port", { countries: ["US", "CA"], bbox: [-71, 43, -70, 44], kinds: ["town"], limit: 1, near: maine })
   assert.equal(scoped[0]?.region, "Maine")
   assert.ok(scoped[0].distanceKm! < 2)
@@ -211,16 +238,44 @@ async function lifecycle() {
   assert.deepEqual(await isolated.geocode("San Juan"), city)
 }
 
+async function degraded() {
+  const unavailable = () => new Response(null, { status: 503 })
+  const failed = cdn(async path => path === "US.bin" ? unavailable() : undefined)
+  const sdk = createGeocoder(failed.config)
+  for (const [name, region] of [["San Francisco", "California"], ["Chicago", "Illinois"], ["Boston", "Massachusetts"]]) {
+    const hit = await sdk.geocode(name, { country: "US" })
+    assert.deepEqual([hit?.country, hit?.region], ["US", region], name)
+  }
+  assert.ok(failed.paths.includes("PR.bin") && failed.paths.some(p => p.startsWith("world-")))
+
+  let attempts = 0
+  const flaky = cdn(async path => path === "US.bin" && ++attempts === 2 ? unavailable() : undefined)
+  const cold = createGeocoder({ ...flaky.config, cacheBytes: 0 })
+  const sights = await cold.suggest("Tour Eiffel", { country: "FR", kinds: ["sight"] })
+  assert.ok(sights.some(h => h.name === "Eiffel Tower"))
+  assert.equal((await cold.geocode("Empire State Building", { country: "US" }))?.name, "Empire State Building")
+  assert.equal(attempts, 1)
+  assert.equal((await cold.geocode("San Francisco", { country: "US" }))?.region, "California")
+  assert.equal(attempts, 2)
+
+  const small = createGeocoder({ ...flaky.config, cacheBytes: 20e6 })
+  await small.reverseGeocode(eiffel.lat, eiffel.lng)
+  await small.reverseGeocode(eiffel.lat, eiffel.lng)
+  assert.equal(flaky.paths.filter(p => p === "reverse-map.bin.bin").length, 2)
+}
+
 async function persistence() {
   const { config, paths } = cdn()
   const original = Object.getOwnPropertyDescriptor(globalThis, "caches")
   const bucket = "geocodelm:" + manifest.buildId
   const entries = new Map<string, Response>()
+  const deleted: string[] = []
   const storage = {
     async open(name: string) {
       assert.equal(name, bucket)
       return {
         async match(key: string) { return entries.get(String(key))?.clone() },
+        async delete(key: string) { deleted.push(key); return entries.delete(key) },
         async put(key: string, value: Response) { entries.set(String(key), value.clone()) },
       }
     },
@@ -233,15 +288,23 @@ async function persistence() {
   try {
     Object.defineProperty(globalThis, "caches", { value: storage, configurable: true })
     const persistent = () => createGeocoder({ ...config, cache: "persistent" })
+    const key = config.baseUrl + "/suggest.bin"
+    const broken = createGeocoder({ ...config, cache: "persistent", fetch: async () => new Response(new Uint8Array(8)) })
+    await assert.rejects(broken.preload({ suggest: true }), /Invalid asset/)
+    assert.ok(!entries.has(key))
     await persistent().preload({ suggest: true })
-    assert.ok(entries.has(config.baseUrl + "/suggest.bin"))
+    assert.ok(entries.has(key))
     const another = persistent()
     await another.suggest("Par")
     assert.deepEqual(paths, ["suggest.bin"])
+    entries.set(key, new Response(new Uint8Array(8)))
+    assert.equal((await persistent().suggest("Par"))[0]?.name, "Paris")
+    assert.deepEqual(deleted, [key])
+    assert.equal((await entries.get(key)!.clone().arrayBuffer()).byteLength, manifest.files.suggest.raw)
     await another.clearCache()
     assert.equal(entries.size, 0)
     await another.suggest("Par")
-    assert.equal(paths.length, 2)
+    assert.equal(paths.length, 3)
     Object.defineProperty(globalThis, "caches", { get() { throw new Error("Private browsing") }, configurable: true })
     assert.ok((await persistent().suggest("Par")).some(h => h.name === "Paris"))
   } finally {
@@ -252,6 +315,7 @@ async function persistence() {
 
 await autocomplete()
 await lifecycle()
+await degraded()
 await persistence()
 const { config, paths } = cdn()
 assert.equal(await createGeocoder({ ...config, fallback: "none" }).geocode("asdfgh"), null)

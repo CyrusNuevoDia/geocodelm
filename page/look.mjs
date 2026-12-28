@@ -175,6 +175,16 @@ async function verify(origin, config) {
     assert.match(await text("card"),/San Francisco/)
     const offlineForward = await metrics()
     assert.equal(offlineForward.bytes,0)
+    const concurrent = await page.evaluate(async () => {
+      const api = await import("./geocodelm.js")
+      const [batch, suggestion] = await Promise.allSettled([
+        api.geocodeBatch(["San Francisco"]),
+        api.suggest("Ber",{country:"DE"}),
+      ])
+      return [batch.value?.[0]?.name, suggestion.reason?.message]
+    })
+    assert.equal(concurrent[0],"San Francisco")
+    assert.match(concurrent[1],/Offline.*DE/)
     await input.fill("San Fr")
     await el("list").getByRole("option").first().waitFor()
     assert.match(await text("list"),/San Francisco/)
@@ -303,6 +313,13 @@ async function verify(origin, config) {
       await wait(() => !document.querySelector("#download").disabled)
       assert.match(await text("report"),/2 rows · 2 matched/)
     }
+    await el("file").setInputFiles({name:"empty.csv",mimeType:"text/csv",buffer:Buffer.from('location\n""\nParis\n""')})
+    await wait(() => document.querySelector("#fileName").textContent === "empty.csv")
+    await el("run").click()
+    await wait(() => !document.querySelector("#download").disabled)
+    assert.match(await text("report"),/3 rows · 1 matched · 2 unmatched/)
+    assert.deepEqual(await page.locator("#preview tbody td:nth-child(2)").allTextContents(),
+      ["Unmatched","Paris, Île-de-France, France","Unmatched"])
     await submit("z".repeat(1600))
     assert.match(await text("card"),/No place found/)
     await submit(" ")
@@ -318,6 +335,23 @@ async function verify(origin, config) {
     assert.equal(proof[2],proof[3])
     assert.equal(proof[2],bodies.reduce((n,b) => n+b.bytes,0))
     await layout()
+    if (name === "1440-light") {
+      let attempts = 0
+      await page.route("**/files/suggest.bin", route => {
+        attempts++
+        if (attempts > 2) return route.continue()
+        return route.fulfill({status:200,body:attempts === 1 ? Buffer.alloc(0) : Buffer.from([31,139,8])})
+      })
+      const recovery = await page.evaluate(async () => {
+        const api = await import("./geocodelm.js?retry")
+        const failed = await api.preload({suggest:true}).then(() => false, () => true)
+        const cached = api.getLoadedFiles()
+        const hits = await api.suggest("San Fr")
+        return [failed,cached,hits[0]?.name]
+      })
+      assert.deepEqual(recovery,[true,[],"San Francisco"])
+      assert.equal(attempts,3)
+    }
     await rm(join(out,name+"-failure.png"), {force:true})
     console.log(name,{ready,startup,cold,warm,offlineForward,offlineReverse,summary},"PASS")
   } catch (error) {

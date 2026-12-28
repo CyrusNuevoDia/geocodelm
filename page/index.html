@@ -813,7 +813,7 @@ for (const [id,source] of [['copy','snippet'],['copyJSON','json']]) {
 
 function parseCSV(text) {
   const rows = []
-  let row = [], field = '', quoted = false
+  let row = [], field = '', quoted = false, start = 0
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
     if (quoted && ch === '"' && text[i+1] === '"') { field += '"'; i++; continue }
@@ -821,12 +821,13 @@ function parseCSV(text) {
     if (quoted || ![',','\r','\n'].includes(ch)) { field += ch; continue }
     row.push(field); field = ''
     if (ch === ',') continue
-    if (row.length > 1 || row[0]) rows.push(row)
+    if (i > start) rows.push(row)
     row = []
     if (ch === '\r' && text[i+1] === '\n') i++
+    start = i + 1
   }
   if (quoted) throw new Error('Unclosed quote in CSV.')
-  if (row.length || field) rows.push([...row,field])
+  if (start < text.length) rows.push([...row,field])
   const keys = rows.shift()?.map(s => s.trim()) ?? []
   if (keys.some(k => !k) || new Set(keys).size !== keys.length) throw new Error('Use unique, nonempty column names.')
   return rows.map((r,i) => {
@@ -901,7 +902,10 @@ $('sample').onclick = () => {
 for (const id of ['location','country']) $(id).onchange = resetResults
 const cell = (row,key) => Object.hasOwn(row,key) ? row[key] ?? '' : ''
 const locationOf = row => String(cell(row,$('location').value))
-const accepted = i => matches[i]?.confidence >= Number($('minimum').value) ? matches[i] : null
+function accepted(i) {
+  const match = matches[i]
+  return match && match.cutoff >= Number($('minimum').value) ? match.hit : null
+}
 function preview() {
   if (!matches) return
   const body = document.querySelector('#preview tbody')
@@ -941,8 +945,18 @@ $('run').onclick = async () => {
         if (country && !/^[a-z]{2}$/i.test(country)) throw new Error('Expected a two-letter country code in data row ' + (i+j+1))
         return {text:locationOf(row),options:country ? {country} : {}}
       })
-      // Retain low-confidence answers so sliding the cutoff never reruns a lookup.
-      results.push(...await sdk.geocodeBatch(queries,{minConfidence:.05,signal}))
+      const hits = await sdk.geocodeBatch(queries,{minConfidence:.05,signal})
+      // Only the tick equal to the rounded score is ambiguous. Ask the SDK before caching it.
+      const chunk = hits.map(hit => hit && {hit,cutoff:hit.confidence})
+      const indices = chunk.flatMap((match,j) => match && match.cutoff > .05 && match.cutoff <= .90 ? [j] : [])
+      const checks = indices.map(j => ({
+        text:queries[j].text, options:{...queries[j].options,minConfidence:chunk[j].cutoff},
+      }))
+      const verified = await sdk.geocodeBatch(checks,{signal})
+      indices.forEach((j,k) => {
+        if (!verified[k]) chunk[j].cutoff = (Math.round(chunk[j].cutoff*100)-1)/100
+      })
+      results.push(...chunk)
       $('progress').value = results.length
       $('report').textContent = results.length + ' of ' + rows.length + ' rows'
       await new Promise(resolve => setTimeout(resolve,0))

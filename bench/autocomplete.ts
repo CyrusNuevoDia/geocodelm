@@ -175,7 +175,11 @@ function duplicate(hits) {
   return hits.some((a, i) =>
     hits
       .slice(0, i)
-      .some((b) => a.country === b.country && a.kind === b.kind && fold(a.name) === fold(b.name) && distanceKm(a.lat, a.lng, b.lat, b.lng) <= 2),
+      .some((b) => {
+        if (a.country !== b.country || a.kind !== b.kind) return false
+        if (a.kind === "postcode") return !!a.postcode && a.postcode === b.postcode
+        return fold(a.name) === fold(b.name) && distanceKm(a.lat, a.lng, b.lat, b.lng) <= 2
+      }),
   )
 }
 

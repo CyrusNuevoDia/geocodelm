@@ -74,6 +74,25 @@ assert.match(three, /^3,75008,FR,é,Paris,"Paris, Île-de-France, France",Île-d
 assert.equal(end, "")
 assert.deepEqual(extra, [])
 
+const empty = run(["batch"], 'location\n""\nParis\n""')
+summary(empty.stderr, "3 rows · 1 matched · 2 unmatched")
+const [, blank, city, last, trailing] = empty.stdout.split("\r\n")
+assert.equal(blank, ",".repeat(8))
+assert.match(city, /^Paris,Paris,/)
+assert.equal(last, blank)
+assert.equal(trailing, "")
+
+const collision = run(["batch"], "location,geocodelm_name,geocodelm_name_2\nParis,old,older")
+const [names, values] = collision.stdout.split("\r\n")
+assert.equal(new Set(names.split(",")).size, 11)
+assert.match(names, /^location,geocodelm_name,geocodelm_name_2,geocodelm_name_3,geocodelm_formatted,/)
+assert.match(values, /^Paris,old,older,Paris,"Paris, Île-de-France, France",/)
+
+const original = { query: "Paris", geocodelm: { old: true }, geocodelm_result: null }
+const { geocodelm_result_2: result, ...preserved } = JSON.parse(run(["batch"], JSON.stringify(original)).stdout)
+assert.deepEqual(preserved, original)
+assert.equal(result.name, "Paris")
+
 const forward = run(["batch", "--country-field=cc", "--country=US"],
   '\n{"query":"75008","cc":"FR","meta":{"id":1}}\n{"text":"asdfgh"}\n{"location":"San Francisco"}')
 summary(forward.stderr, "3 rows · 2 matched · 1 unmatched")

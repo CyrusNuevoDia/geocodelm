@@ -16,7 +16,7 @@ export function suggestions(limit: number, near?: SuggestOptions["near"]) {
       score += 3 / (1 + km / 50)
     }
     if (top.length >= limit && score <= top[top.length - 1].score) return
-    const old = top.findIndex((hit) => hit.id === id)
+    const old = top.findIndex((hit) => hit.id === id && hit.postcode === postcode)
     if (old >= 0) {
       if (top[old].score >= score) return
       top.splice(old, 1)

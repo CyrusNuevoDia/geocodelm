@@ -99,7 +99,7 @@ export const reverseGeocode: Geocoder["reverseGeocode"]
 export const reverseGeocodeBatch: Geocoder["reverseGeocodeBatch"]
 export const preload: Geocoder["preload"]
 /** Node scorer interface. Loads every country up front for synchronous lookups. */
-export function open(): Promise<{
+export type Scorer = {
   forward(text: string, options?: Options): Place | null
   candidates(text: string, options?: CandidateOptions): Place[]
-}>
+}

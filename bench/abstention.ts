@@ -118,12 +118,12 @@ console.log("Recall excluding shared GeoNames IDs (0 overlap)", share(isolatedFo
 
 if (!held) {
   const spots = ["Audi 80331", "Password 90210", "Client 75008", "1024 MB", "241105", "asdfgh", "N/A", "2024-11-05", "555-0199"]
-  // Some requested probes also occur in the sealed half. Never identify those results.
+    .filter(text => !sealed.has(key(text)))
   let answered = 0
   for (const text of spots) {
     const hit = await ask(text, "US")
     if (hit) answered++
-    if (misses && hit && !sealed.has(key(text))) console.log("spot", JSON.stringify(text), "->", hit)
+    if (misses && hit) console.log("spot", JSON.stringify(text), "->", hit)
   }
   console.log(`Hard negatives answered (separate) ${answered}/${spots.length}`)
 }

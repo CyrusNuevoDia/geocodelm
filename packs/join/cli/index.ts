@@ -203,6 +203,12 @@ async function* csvRows(input: AsyncIterable<string>) {
   if (quoted) invalid("Unterminated quoted CSV field")
 }
 
+function resultField(name: string, taken: Set<string>) {
+  let field = name
+  for (let n = 2; taken.has(field); n++) field = name + "_" + n
+  return field
+}
+
 function csv(values: unknown[]) {
   return values.map(value => {
     const s = String(value ?? "")
@@ -260,8 +266,9 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
         for (const key of reverse ? [lat, lng] : [field, ...(country ? [country] : [])]) {
           if (!key || !headers.includes(key)) invalid(`Missing ${key ?? "query"} column. Available headers: ${headers.join(", ")}`)
         }
-        if (new Set(headers).size !== headers.length) invalid("Duplicate CSV headers")
-        await write(csv([...headers, ...keys.map(k => "geocodelm_" + k)]))
+        const taken = new Set(headers)
+        if (taken.size !== headers.length) invalid("Duplicate CSV headers")
+        await write(csv([...headers, ...keys.map(k => resultField("geocodelm_" + k, taken))]))
         continue
       }
       if (cells.length !== headers.length) invalid(`Expected ${headers.length} CSV fields, got ${cells.length}`)
@@ -296,8 +303,10 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
     for (const [i, row] of rows.entries()) {
       const hit = results[i]
       if (hit) matched++
-      if (json) await write(JSON.stringify({ ...row, geocodelm: hit }) + "\n")
-      else await write(csv([...headers.map(h => row[h]), hit?.name, hit?.formatted, hit?.region, hit?.country,
+      if (json) {
+        const key = Object.hasOwn(row, "geocodelm") ? resultField("geocodelm_result", new Set(Object.keys(row))) : "geocodelm"
+        await write(JSON.stringify({ ...row, [key]: hit }) + "\n")
+      } else await write(csv([...headers.map(h => row[h]), hit?.name, hit?.formatted, hit?.region, hit?.country,
         hit && ("match" in hit ? hit.match : hit.kind), hit?.lat, hit?.lng,
         hit && ("match" in hit ? hit.distanceKm : hit.confidence)]))
     }
@@ -351,7 +360,7 @@ async function main() {
 }
 
 process.stdout.on("error", error => {
-  if (error.code === "EPIPE") process.exit(0)
+  if ("code" in error && error.code === "EPIPE") process.exit(0)
   throw error
 })
 main().catch(error => {

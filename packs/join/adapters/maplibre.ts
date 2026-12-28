@@ -59,7 +59,7 @@ export function createMapLibreGeocoder(source?: Geocoder | GeocoderConfig, optio
     },
     async searchByPlaceId(config) {
       const hit = typeof config.query === "string" && cache.get(config.query)
-      if (!hit) return { place: (await forwardGeocode(config)).features[0] }
+      if (!hit) return { place: undefined }
       remember(hit)
       return { place: carmen(placeToFeature(hit)) }
     },

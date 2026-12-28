@@ -46,6 +46,7 @@ const languages = new Map<string, Intl.DisplayNames | null>()
 function countryName(code: string, language = "en") {
   try {
     if (!languages.has(language)) {
+      if (languages.size >= 32) languages.clear()
       const supported = Intl.DisplayNames?.supportedLocalesOf(language).length
       languages.set(language, supported ? new Intl.DisplayNames(language, { type: "region", fallback: "none" }) : null)
     }
@@ -104,9 +105,10 @@ export function connectReverse(open: () => Promise<ReverseMap>, hooks?: Hooks) {
     const { name, region, country, match } = hit
     // Missing centres are stored at 0,0 or the South Pole.
     const lost = (!hit.lat && !hit.lng) || hit.lat <= -90
+    const land = countryName(country, options.language)
     const result: Nearby = {
       name,
-      formatted: [name, region !== name && region, countryName(country, options.language)].filter(Boolean).join(", "),
+      formatted: [name, region !== name && region, land.toLowerCase() !== name.toLowerCase() && land].filter(Boolean).join(", "),
       region: region || null,
       country,
       match,

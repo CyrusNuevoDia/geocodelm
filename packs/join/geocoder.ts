@@ -194,10 +194,13 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
     }))
   }
   if (given) {
-    if (useWorld && !given.some((r) => found.get(r.country))) {
-      const code = given[0].country
-      const hit = ((yield "world") as WorldPackage).forward(`${text}, ${displayName(code)}`)
-      if (hit && given.some((r) => r.country === hit.country)) best = [hit]
+    // A supplementary territory can answer even when the requested pack failed.
+    // An empty array means the pack loaded and found nothing, null means it failed.
+    const primary = options.country
+    const missing = primary && found.has(primary) ? found.get(primary) === null : given.every(r => found.get(r.country) === null)
+    if (useWorld && missing) {
+      const hit = ((yield "world") as WorldPackage).forward(`${text}, ${displayName(given[0].country)}`)
+      best = hit && given.some(r => r.country === hit.country) ? [hit] : []
     }
     return finish()
   }
@@ -240,7 +243,7 @@ const sightKind = (kind: string) => kind === "town" || kind === "area" ? kind : 
 type Entity = Omit<Answer, "confidence"> & { postcode?: string }
 function duplicate(a: Entity, b: Entity) {
   if (a.country !== b.country || a.kind !== b.kind) return false
-  if (a.kind === "postcode" && a.postcode && b.postcode) return a.postcode === b.postcode
+  if (a.kind === "postcode") return (a.postcode ?? a.evidence?.postcode) === (b.postcode ?? b.evidence?.postcode)
   const km = kilometres(a, b)
   return km <= 0.25 || (km <= 2 && plain(a.name) === plain(b.name))
 }
@@ -281,13 +284,39 @@ function threshold(options: Options, config: GeocoderConfig) {
   return options.minConfidence ?? config.minConfidence ?? (options.country ? LEAST_GIVEN : LEAST)
 }
 
+// Keep the pack's own uncertainty when we can account for the whole name.
+// Coverage alone can match a person's first and last names to two places.
+export function confidenceFor(text: string, answer: GateAnswer, weights?: number[]) {
+  const { kind, evidence, confidence, covered, isGivenCountry } = answer
+  if (isGivenCountry && evidence?.codeOnly && evidence.exact && evidence.postcode) {
+    // A formatted leading postal code is stronger evidence than an arbitrary
+    // number after a label like "Client". Require the actual stored code.
+    const leading = /^(\d+[- ]\d+)\s+\p{L}/u.exec(text.trim())
+    if (leading && leading[1].replace(/[- ]/, "") === evidence.postcode) return confidence
+  }
+  if (covered === 1 && evidence?.edits === 0 && (kind === "area" || kind === "town")) {
+    const query = plain(text), name = plain(answer.name)
+    if (kind === "area") {
+      if (evidence.exact && query === name) return confidence
+      // Packs expand municipal names (e.g. Township). Extending this to towns
+      // would let product numbers beginning with "model" match Model Town.
+      const municipality = isGivenCountry && confidence >= UNSURE && /^(.+) \d{4,6}$/.exec(query)
+      if (municipality && name.startsWith(municipality[1] + " ")) return confidence
+    }
+    // Transport suffixes may have been stripped from the settlement name.
+    if (evidence.exact && query.startsWith(name + " ") && /^(?:international airport|airport|airfield|airpark|heliport|station|hauptbahnhof)$/.test(query.slice(name.length + 1)))
+      return confidence
+  }
+  return calibrate(text, answer, weights)
+}
+
 function select(text: string, list: Answer[], options: CandidateOptions, config: GeocoderConfig) {
   const kept: Place[] = []
   const cutoff = threshold(options, config)
   const filters = options.country === "US" ? { ...options, country: undefined } : options
   for (const a of list) {
     if (!matchesFilters({ ...a, kind: a.kind ?? "town" }, filters)) continue
-    const confidence = calibrate(text, a)
+    const confidence = confidenceFor(text, a)
     // Abstention is a decision about the query. A weak runner-up shouldn't reverse it.
     if (confidence < cutoff) {
       if (!kept.length) break
@@ -453,7 +482,25 @@ function cache(files: Files, room: number) {
     if (name.endsWith("-nearby")) return (sizes?.[name.slice(0, 2)] ?? 2e6) * 3
     return (sizes?.[name] ?? 2e6) * (/^(CN|JP|KR|HK|MO|TW)$/.test(name) ? HELD_ASIA : 8)
   }
-  function load(name: string): Promise<Part | null> {
+  // A request can revisit a pack after another load evicted it, even with no shared cache.
+  async function load(name: string, mine?: Map<string, Part | null>): Promise<Part | null> {
+    if (mine?.has(name)) return mine.get(name)!
+    const part = await shared(name, mine)
+    mine?.set(name, part)
+    return part
+  }
+  function retain(name: string, entry: Decoded) {
+    if (!room || entry.bytes > room) return
+    // Sight readers close over the words dictionary. If it couldn't fit, don't
+    // keep an unaccounted copy alive through a smaller pack.
+    if (entry.part && ("sights" in entry.part || "nearby" in entry.part) && !held.has("words")) return
+    reserve(entry.bytes)
+    // The shared key reader may still occupy space after all other evictions.
+    if (total + entry.bytes > room) return
+    held.set(name, entry)
+    total += entry.bytes
+  }
+  function shared(name: string, mine?: Map<string, Part | null>): Promise<Part | null> {
     const known = peek(name)
     if (known !== undefined) return Promise.resolve(known)
     const old = evicted.get(name)
@@ -461,9 +508,7 @@ function cache(files: Files, room: number) {
       evicted.delete(name)
       const part = old.ref.deref()
       if (part) {
-        reserve(old.bytes)
-        held.set(name, { part, bytes: old.bytes })
-        total += old.bytes
+        retain(name, { part, bytes: old.bytes })
         return Promise.resolve(part)
       }
     }
@@ -471,16 +516,12 @@ function cache(files: Files, room: number) {
     const current = pending.get(name)
     if (current) return current
     const country = /^[A-Z]{2}(-(sights|nearby))?$/.test(name)
-    const keys = country ? load("words") : undefined
+    const keys = country ? load("words", mine) : undefined
     async function run() {
       const words = await keys as Reader | undefined
       reserve(estimate(name))
       const entry = await decode(files, name, words)
-      if (pending.get(name) === work) {
-        reserve(entry.bytes)
-        held.set(name, entry)
-        total += entry.bytes
-      }
+      if (pending.get(name) === work) retain(name, entry)
       return entry.part
     }
     // Queue the fetch too, so no decompressed buffers pile up behind the decoder.
@@ -511,7 +552,8 @@ const suggestionName = (name: string) => plain(name).replaceAll(" ", "")
 
 function sameSuggestion(a: Suggestion, b: Ranked) {
   if (a.country !== b.country) return false
-  if (a.kind === "postcode" && b.kind === "postcode" && a.postcode === b.postcode) return true
+  if (a.kind === "postcode" && b.kind === "postcode") return a.postcode === b.postcode
+  if (a.kind === "country" && b.kind === "country") return true
   const locality = (a.kind === "town" || a.kind === "area") && (b.kind === "town" || b.kind === "area")
   if (a.kind !== b.kind && !locality) return false
   return kilometres(a, b) <= (locality ? 15 : 2) && suggestionName(a.name) === suggestionName(b.name)
@@ -520,7 +562,7 @@ function sameSuggestion(a: Suggestion, b: Ranked) {
 function suggestIn(prefix: string, options: SuggestOptions, pack: Country, sights: Sights | undefined, span: Span | undefined, hits: Ranked[]) {
   const { near, kinds, limit = 5 } = options
   const depth = options.bbox ? 128 : Math.max(kinds?.includes("postcode") ? 20 : 10, 2 * limit)
-  const wanted = kinds?.filter((k) => k === "area" || k === "town" || k === "postcode")
+  const wanted = kinds?.filter((k) => k !== "sight")
   if (!wanted || wanted.length) {
     for (const hit of pack.suggest(prefix, depth, { near, kinds: wanted })) {
       if (!matchesFilters(hit, options)) continue
@@ -549,19 +591,21 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
   if (!Number.isFinite(room) || room < 0) throw new TypeError("cacheBytes must be nonnegative")
   const { load, peek, loadedSights, clear } = cache(files, room)
   async function lookup(text: string, options: CandidateOptions) {
+    const mine = new Map<string, Part | null>()
     const work = search(text, options, !config.fallback || config.fallback === "world", files.watch)
     let step = work.next()
     while (!step.done) {
       const name = step.value
       let part
       try {
-        part = await wait(load(name), options.signal)
+        part = await wait(load(name, mine), options.signal)
       } catch (error) {
         options.signal?.throwIfAborted()
         // A missing country still allows the world model to answer. Failed downloads never
         // enter the cache, so the next request retries the country.
         if (!/^[A-Z]{2}(-sights)?$/.test(name) || config.fallback === "none") throw error
         part = null
+        mine.set(name, part)
       }
       step = work.next(part)
     }
@@ -621,7 +665,8 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       const opts = clean(options)
       if (!prefix || prefix.length > LONGEST) return []
       const { country, countries, limit = 5, signal, loadPacks } = opts
-      const global = await wait(load("suggest"), signal) as Suggestions
+      const mine = new Map<string, Part | null>()
+      const global = await wait(load("suggest", mine), signal) as Suggestions
       const key = plain(prefix)
       const boundary = /\s$/u.test(input)
       // Retrieve enough candidates to rerank short prefixes and word boundaries.
@@ -631,7 +676,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       if (!codes && loadPacks) {
         const top = new Set(hits.map((h) => h.country))
         if (!top.size) {
-          const { router } = await wait(load("router"), signal) as Routes
+          const { router } = await wait(load("router", mine), signal) as Routes
           for (const r of router.inspect(prefix, 252, opts).routes) {
             if (!countries || countries.includes(r.country)) top.add(r.country)
             if (top.size === 3) break
@@ -642,12 +687,12 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       let span: Span | null | undefined
       for (const code of codes ?? files.countries) {
         if (countries && !countries.includes(code)) continue
-        const pack = (codes ? await wait(load(code), signal) : peek(code)) as Country | null | undefined
+        const pack = (codes ? await wait(load(code, mine), signal) : peek(code)) as Country | null | undefined
         if (!pack) continue
         const apart = code + "-sights"
-        const sights = pack.sights ?? (codes ? await wait(load(apart), signal) : peek(apart)) as Sights | undefined
+        const sights = pack.sights ?? (codes ? await wait(load(apart, mine), signal) : peek(apart)) as Sights | undefined
         if (span === undefined) {
-          const words = peek("words") as Reader | undefined
+          const words = (codes ? await wait(load("words", mine), signal) : peek("words")) as Reader | undefined
           // Multi-word misses build a fuzzy index, so only try them in requested packs.
           span = words?.spans(prefix).find((s) => s.covered === 1 && !s.short && !s.common && (codes || s.words === 1)) ?? null
         }

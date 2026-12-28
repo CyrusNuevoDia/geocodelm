@@ -157,7 +157,7 @@ const countries = ${JSON.stringify(packs)}
 const apart = ${JSON.stringify(apart)}
 const sizes = ${JSON.stringify(Object.fromEntries(names.map((n) => [n, files[n].raw])))}
 function instance(config) {
-  const reader = assetReader(config, "${buildId}", locate${isWorker ? ", hostFetch" : ""})
+  const reader = assetReader(config, "${buildId}", sizes, locate${isWorker ? ", hostFetch" : ""})
   const read = (name) => keep(reader.read(name))
   async function engine(module, prefix, data, wasm) {
     const [code, entries] = await Promise.all([module, Promise.all([...data, ...wasm].map(async (name) =>
@@ -190,12 +190,14 @@ ${isWorker ? "" : "export const open = () => joined.open(countries)"}
 function metadata() {
   const reverseTypes = readFileSync(join(here, "reverse.ts"), "utf8").split("\ntype Point =")[0]
   const sdk = readFileSync(join(here, "types.d.ts"), "utf8").replace(/^(?:import|export) type .* from "\.\/reverse\.ts"\n/gm, "")
-  writeFileSync(join(stage, "index.d.ts"), reverseTypes + "\n" + sdk)
+  const shared = reverseTypes + "\n" + sdk
+  writeFileSync(join(stage, "worker.d.ts"), shared)
+  writeFileSync(join(stage, "index.d.ts"), shared + "\nexport function open(): Promise<Scorer>\n")
   const pkg = {
     name: "geocodelm", version, type: "module", description: "Local geocoding, autocomplete and reverse geocoding for browsers, Node and Workers",
-    license: "UNLICENSED", types: "./index.d.ts", sideEffects: false,
+    types: "./index.d.ts", sideEffects: false,
     exports: {
-      ".": { types: "./index.d.ts", workerd: "./worker.js", default: "./index.js" },
+      ".": { workerd: { types: "./worker.d.ts", default: "./worker.js" }, types: "./index.d.ts", default: "./index.js" },
       "./files/*": "./files/*", "./manifest.json": "./manifest.json",
     },
   }
@@ -219,10 +221,19 @@ async function verify() {
     if (!bytes.equals(readFileSync(wasmPath(file))) || !WebAssembly.validate(bytes)) throw new Error(`Failed to verify ${file}`)
   }
   if (manifest.files.suggest.br > 350_000) throw new Error(`suggest.bin exceeds 350 KB (${manifest.files.suggest.br} bytes)`)
+  const pkg = JSON.parse(readFileSync(join(stage, "package.json"), "utf8"))
+  if (pkg.bin?.geocodelm !== "./cli.js" || !(statSync(join(stage, "cli.js")).mode & 0o111)) throw new Error("Missing CLI")
+  for (const name of ["geojson", "maplibre", "leaflet"]) {
+    const entry = pkg.exports["./" + name]
+    if (entry?.default !== `./${name}.js` || entry.types !== `./${name}.d.ts` ||
+        !statSync(join(stage, entry.types)).size) throw new Error("Missing adapter: " + name)
+    await import(pathToFileURL(join(stage, entry.default)).href)
+  }
   const sdk = await import(pathToFileURL(join(stage, "index.js")).href)
   if (typeof sdk.open !== "function" || (await sdk.geocode("Eiffel Tower"))?.country !== "FR" ||
       !(await sdk.suggest("San Fr")).some((s: { name: string }) => s.name === "San Francisco") ||
-      (await sdk.reverseGeocode(48.8584, 2.2945))?.country !== "FR") throw new Error("Staged SDK smoke check failed")
+      (await sdk.reverseGeocode(48.8584, 2.2945))?.country !== "FR" ||
+      (await sdk.reverseGeocodeBatch([{ lat: 48.8584, lng: 2.2945 }]))[0]?.country !== "FR") throw new Error("Staged SDK smoke check failed")
 }
 
 // A pair of ordinary renames leaves a gap for readers and can lose dist on interruption.
@@ -256,6 +267,7 @@ try {
   // The world scorer always appends dist/index.js, including when given the built directory.
   mkdirSync(join(stage, "dist"))
   writeFileSync(join(stage, "dist/index.js"), 'export * from "../index.js"\n')
+  execFileSync(process.execPath, [join(here, "build/package-extras.ts"), stage], { stdio: "inherit" })
   await verify()
   publish()
   const sum = (field: "raw" | "br" | "gz") => Object.values(files).reduce((total, f) => total + f[field], 0)
