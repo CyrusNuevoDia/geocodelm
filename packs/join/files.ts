@@ -1,7 +1,7 @@
-// Reads the files of a built package. Each comes packed twice, in br/ and gz/, because hosts don't compress .bin files by themselves, and
-// Chromium's DecompressionStream has no brotli. The folder says how a file is packed and its name doesn't: some servers unpack .gz on the way.
+// Workers can't create streams at startup. Probe the first time an opaque asset is requested.
+import type { GeocoderConfig } from "./types.d.ts"
+
 let format: "br" | "gz" | undefined
-/** Asked on the first load and not before: a Worker refuses to make streams while it starts. */
 function packedAs() {
   if (format) return format
   try {
@@ -11,17 +11,66 @@ function packedAs() {
     return (format = "gz")
   }
 }
-/** Where a file is, below the folder files/. */
-export const pathOf = (name: string) => `${packedAs()}/${name}.bin`
-export const pick = <T>(br: T, gz: T) => (packedAs() === "br" ? br : gz)
 
-export async function unpack(response: Response, name: string | URL) {
-  if (!response.ok) throw new Error(`${name} answered ${response.status}`)
-  return new Response(response.body!.pipeThrough(new DecompressionStream((packedAs() === "br" ? "brotli" : "gzip") as CompressionFormat))).arrayBuffer()
+async function local(url: URL) {
+  const { readFile } = await import("node:fs/promises")
+  return new Response(await readFile(url))
 }
 
-export async function read(url: URL) {
-  if (url.protocol !== "file:") return unpack(await fetch(url), url)
-  const { readFile } = await import("node:fs/promises")
-  return unpack(new Response(await readFile(url)), url)
+async function decode(response: Response, opaque: boolean) {
+  if (!opaque) return response.arrayBuffer()
+  const codec = packedAs() === "br" ? "brotli" : "gzip"
+  return new Response(response.body!.pipeThrough(new DecompressionStream(codec as CompressionFormat))).arrayBuffer()
+}
+
+/** The host resolves package assets (including bundler rewrites) or supplies a Worker binding. */
+export function assetReader(config: GeocoderConfig, buildId: string, locate: (path: string) => URL, hostFetch?: (url: URL) => Promise<Response>) {
+  const bucket = "geocodelm:" + buildId
+  const persistent = config.cache === "persistent"
+  const opaque = config.transport !== "http"
+  const base = config.baseUrl && new URL(config.baseUrl.replace(/\/?$/, "/"), globalThis.location?.href ?? import.meta.url)
+  const request = config.fetch ?? (base ? undefined : hostFetch)
+  let generation = 0
+
+  async function load(path: string, compressed = false) {
+    const url = base ? new URL(path, base) : locate(path)
+    const started = generation
+    let cache: Cache | undefined
+    if (persistent) {
+      try {
+        cache = await globalThis.caches?.open(bucket)
+        const cached = await cache?.match(url.href)
+        if (cached?.ok) return await decode(cached, compressed)
+      } catch {
+        // CacheStorage may be disabled, or the cached body damaged. Fetch a fresh copy.
+      }
+    }
+
+    const response = await (request ? request(url) : url.protocol === "file:" ? local(url) : fetch(url))
+    if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+    const copy = cache && response.clone()
+    const bytes = await decode(response, compressed)
+    if (cache && copy && generation === started) {
+      try {
+        await cache.put(url.href, copy)
+      } catch {
+        // A quota error must not discard a successful download.
+      }
+    }
+    return bytes
+  }
+
+  return {
+    read: (name: string) => load(opaque ? `${packedAs()}/${name}.bin` : `${name}.bin`, opaque),
+    wasm: (file: string) => load("wasm/" + file),
+    async clear() {
+      generation++
+      if (!persistent) return
+      try {
+        await globalThis.caches?.delete(bucket)
+      } catch {
+        // Private browsing and some Workers have no writable CacheStorage.
+      }
+    },
+  }
 }

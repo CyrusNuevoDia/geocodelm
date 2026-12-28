@@ -1,25 +1,105 @@
+import type { Nearby, ReverseOptions } from "./reverse.ts"
+export type { Nearby, NearbyLandmark, ReverseOptions } from "./reverse.ts"
+
+/** Degrees. A west edge greater than east crosses the antimeridian. */
+export type BBox = readonly [west: number, south: number, east: number, north: number]
+export type PlaceKind = "country" | "area" | "town" | "postcode" | "sight"
+
 export type Place = {
+  /** Stable for this build. */
+  id: string
   name: string
+  formatted: string
   region: string | null
-  /** ISO code. */
+  /** Two-letter ISO country code. */
   country: string
-  /** The middle of the place, 4 decimals. */
+  kind: PlaceKind
   lat: number
   lng: number
-  /** The chance that this is right, 0 to 1. */
+  /** Estimated probability of a correct match, from 0 to 1. */
   confidence: number
+  /** Estimated map framing, not an administrative boundary. */
+  viewport: BBox
+  postcode?: string
+  /** Great-circle distance from near, in kilometres. */
+  distanceKm?: number
 }
+export type Suggestion = Omit<Place, "confidence"> & {
+  /** Higher scores rank first. */
+  score: number
+  matchedBy: "global" | "pack" | "sight"
+}
+
 export type Options = {
-  /** The ISO code of the country the place is in. Only that country's pack is loaded then. */
+  /** A two-letter country code. US also searches Puerto Rico. */
   country?: string
-  /** A point the place is likely to be near. */
+  /** Strict allowlist. Up to three countries bypass routing. */
+  countries?: readonly string[]
+  /** Bias ranking towards this point without excluding distant matches. */
   near?: { lat: number; lng: number }
+  bbox?: BBox
+  kinds?: readonly PlaceKind[]
+  /** Defaults to 0.05 with country and 0.2 otherwise. */
+  minConfidence?: number
+  /** BCP-47 locale for country names, English by default. */
+  language?: string
+  /** Cancels this caller's wait. Other callers can still use the shared download. */
+  signal?: AbortSignal
 }
-/** The place a text names, or null when it names none. */
-export function geocode(text: string, options?: Options): Promise<Place | null>
-export type Nearby = Omit<Place, "confidence"> & {
-  /** Whether the point is inside the place, near it (within 30 km), or only in its region. */
-  match: "inside" | "near" | "region"
+export type CandidateOptions = Options & {
+  /** From 1 to 20, default 5. */
+  limit?: number
 }
-/** The place at a point, or null at sea. */
-export function reverseGeocode(lat: number, lng: number): Promise<Nearby | null>
+export type SuggestOptions = Omit<CandidateOptions, "minConfidence"> & {
+  /** Also fetch relevant country packs for unscoped prefixes. */
+  loadPacks?: boolean
+}
+export type BatchOptions = Options & {
+  /** Maximum simultaneous lookups, default 8. */
+  concurrency?: number
+}
+export type PreloadOptions = Pick<Options, "country" | "countries" | "signal"> & {
+  router?: boolean
+  suggest?: boolean
+  reverse?: boolean
+}
+export type GeocoderConfig = {
+  /** Root of the files directory, including the br, gz and wasm subdirectories. */
+  baseUrl?: string
+  /** Opaque streams are decompressed locally. HTTP delegates Content-Encoding to fetch. */
+  transport?: "opaque" | "http"
+  /** Persistent caching uses the browser Cache API when available. */
+  cache?: "memory" | "persistent"
+  fetch?: typeof fetch
+  /** The world model is the default. A callback runs when local lookup has no answer. */
+  fallback?: "world" | "none" | ((text: string, options: Options) => Promise<Place | null>)
+  minConfidence?: number
+  /** Budget in bytes for decoded assets in this instance. */
+  cacheBytes?: number
+}
+
+export type Geocoder = {
+  geocode(text: string, options?: Options): Promise<Place | null>
+  candidates(text: string, options?: CandidateOptions): Promise<Place[]>
+  suggest(prefix: string, options?: SuggestOptions): Promise<Suggestion[]>
+  geocodeBatch(queries: readonly (string | { text: string; options?: Options })[], options?: BatchOptions): Promise<(Place | null)[]>
+  reverseGeocode(lat: number, lng: number, options?: ReverseOptions): Promise<Nearby | null>
+  reverseGeocodeBatch(points: readonly { lat: number; lng: number }[], options?: ReverseOptions): Promise<(Nearby | null)[]>
+  preload(options?: PreloadOptions): Promise<void>
+  clearCache(): Promise<void>
+}
+
+/** Create an independent decoded cache and configure the asset source. */
+export function createGeocoder(config?: GeocoderConfig): Geocoder
+export const geocode: Geocoder["geocode"]
+export const candidates: Geocoder["candidates"]
+export const suggest: Geocoder["suggest"]
+export const geocodeBatch: Geocoder["geocodeBatch"]
+export const reverseGeocode: Geocoder["reverseGeocode"]
+export const reverseGeocodeBatch: Geocoder["reverseGeocodeBatch"]
+export const preload: Geocoder["preload"]
+/** Node scorer interface. Loads every country up front for synchronous lookups. */
+export function open(): Promise<{
+  forward(text: string, options?: Options): Place | null
+  candidates(text: string, options?: CandidateOptions): Place[]
+}>

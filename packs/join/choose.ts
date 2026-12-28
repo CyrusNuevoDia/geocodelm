@@ -1,7 +1,8 @@
 // Which answer wins, and how sure it is. Pure, so that build/fit.ts can replay saved answers through it.
 import type { Found } from "../engine/index.ts"
 import type { Route } from "../router/src/index.ts"
-import { NEAR, type Weights } from "./weights.ts"
+import { plain } from "./marks.ts"
+import { ABSTENTION, NEAR, type Weights } from "./weights.ts"
 
 /** What the package for the whole world says. */
 export type World = { name: string; region?: string | null; country: string; lat: number; lng: number; confidence: number } | null
@@ -9,7 +10,7 @@ export type World = { name: string; region?: string | null; country: string; lat
 export type Asked = { country: string; probability: number; found: Found[] }
 /** Signs that the text may name no place: how many of the router's bars let it through (0 to 1), its letters and digits, and a silent world package. */
 export type Doubt = { passes: number; text: string; silent: boolean }
-type Choice = Omit<Found, "kind" | "covered"> & { kind?: Found["kind"] }
+type Choice = Omit<Found, "kind" | "covered" | "region"> & { kind?: Found["kind"]; region?: string | null }
 export type Scored = { place: Choice; score: number; features: number[]; sure: number[] }
 
 /** Open countries until the router's chances add up to this, three at most. */
@@ -79,4 +80,72 @@ const RADIANS = Math.PI / 180
 export function kilometres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const h = Math.sin(((b.lat - a.lat) * RADIANS) / 2) ** 2 + Math.cos(a.lat * RADIANS) * Math.cos(b.lat * RADIANS) * Math.sin(((b.lng - a.lng) * RADIANS) / 2) ** 2
   return 12742 * Math.asin(Math.sqrt(Math.min(1, h)))
+}
+
+/** Inputs retained while ranking, before formatting and rounding. A country hint bypasses the router. */
+export type GateAnswer = NonNullable<World> & {
+  kind?: Found["kind"] | "sight" | "country"
+  size?: number
+  covered?: number
+  evidence?: Found["evidence"]
+  nothing?: number
+  passes?: number
+  hasCountryMark?: boolean
+  hasStateMark?: boolean
+  hasCityMark?: boolean
+  worldAgrees?: boolean
+  isGivenCountry?: boolean
+}
+
+export function abstentionFeatures(text: string, answer: GateAnswer) {
+  const { nothing = 0, passes = 1, covered = 0, evidence, name, kind, size = 0 } = answer
+  const alphaLen = (text.match(/\p{L}/gu) ?? []).length
+  const digits = (text.match(/\p{Nd}/gu) ?? []).length
+  const query = plain(text)
+  const wordCount = query.split(" ").length
+  const match = plain(name)
+  const starts = query.startsWith(match + " ")
+  const ends = query.endsWith(" " + match)
+  const codeOnly = !!evidence?.codeOnly || (kind === "postcode" && !covered && alphaLen > 0)
+  return [
+    1, nothing, passes, logit(answer.confidence) / 7, covered, +!!evidence?.exact, (evidence?.edits ?? 0) / 2,
+    +!!evidence?.guessedCode, +!!evidence?.farCode, +codeOnly, +(kind === "postcode"), +(kind === "sight"),
+    +!!answer.hasCountryMark, +!!answer.hasStateMark, +!!answer.hasCityMark, +!!answer.worldAgrees,
+    Math.min(1, wordCount / 6), digits / Math.max(1, digits + alphaLen), Math.min(1, alphaLen / 20),
+    Math.min(1, text.length / 30), size / 8, +!!answer.isGivenCountry,
+    // A correct substring can still describe a person or product. A region, postcode or address separator changes that evidence.
+    +(query === match), +starts, +ends, +(wordCount === 1), +(wordCount === 2),
+    +(wordCount > 3), +!!digits, +!!alphaLen, +/[,،、，]/.test(text), +/\p{Lu}/u.test(text),
+    +/^[A-Z]{2,}$/.test(text), +/[^\p{L}\p{M}\p{N}\s',.‘’\-]/u.test(text),
+    +(kind === "area"), +!!answer.region, +!!evidence, +!!evidence?.postcode,
+    +/^\d{6}$/.test(query), +/^\d{5}(?: \d{4})?$/.test(query), +/\p{Script=Han}/u.test(text),
+    +/^[\p{L}\p{M}]+ [A-Z]{2,3}$/u.test(text), +(query.includes(" ") && !match.includes(" ")),
+    +(wordCount === 2 && !digits && !/[,،、，]/.test(text) && starts),
+    +(query === match && text.trim() === name), match.length / Math.max(query.length, match.length, 1),
+  ]
+}
+
+/** Preserve the pack's uncertainty even when the text is almost certainly a place. */
+export function calibrate(text: string, answer: GateAnswer, weights = ABSTENTION) {
+  // Asian packs may infer an area from a prefix of a valid postcode. With a country hint,
+  // trust their confidence when the entire input is the code, even for that prefix lookup.
+  const code = answer.evidence?.postcode
+  if (answer.isGivenCountry && code && plain(text).replaceAll(" ", "") === plain(code).replaceAll(" ", "")) return answer.confidence
+  // Full coverage alone can combine a personal name with an unrelated region.
+  // Require the whole folded name, or a corroborating postcode, as well.
+  if (answer.evidence?.exact && answer.covered === 1 && answer.confidence >= 0.9 && (code || plain(text) === plain(answer.name))) return answer.confidence
+  const x = abstentionFeatures(text, answer)
+  let score = 0
+  for (let base = 0; base < weights.length; base += x.length + 1) {
+    let z = 0
+    for (let j = 0; j < x.length; j++) z += weights[base + j] * x[j]
+    score += Math.tanh(z) * weights[base + x.length]
+  }
+  // The weighted classifier's even odds correspond to the automatic shipping cutoff (0.2).
+  // Keep the separate country-given calibration, which has no router evidence.
+  const place = 1 / (1 + (answer.isGivenCountry ? 1 : 4) * Math.exp(-score))
+  // A country hint skips the router. If only a postcode supports a mixed query,
+  // discount the pack by the chance the unexplained words belong to an address.
+  if (answer.isGivenCountry && answer.evidence?.codeOnly) return answer.confidence * place
+  return Math.min(answer.confidence, place)
 }
