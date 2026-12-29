@@ -48,14 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! -f packs/join/dist/index.js || ! -f reverse/final2/2mb/dist/index.js ]]; then
+          if [[ ! -f packs/join/dist/index.js || ! -f reverse/2mb/dist/index.js ]]; then
             gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/final2/2mb/dist
+            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/2mb/dist
           fi
           gh release download build-inputs -p fixtures.tar.gz -D "$RUNNER_TEMP"
           tar -xzf "$RUNNER_TEMP/fixtures.tar.gz" --skip-old-files \
             data/geonames data/geonames-all data/world/lookups-tuning.jsonl \
-            packs/dist packs/sights/dist packs/router/dist forward/final/2mb/dist reverse/final2/5mb/dist
+            packs/dist packs/sights/dist packs/router/dist \
+            forward/ribbon-2mb/dist reverse/5mb/dist
       # Keep the fixture maps and their calibration, but test this revision's reverse engine.
       - name: build[reverse]
         run: |
@@ -64,8 +65,8 @@ jobs:
             if [[ "$size" == 5mb ]]; then
               flags=(--define NAMES=true --define CITY_RIGHT=1 --define REGION_RIGHT=1)
             fi
-            bun build reverse/final2/src/index.ts --target=browser --external node:fs --minify \
-              "${flags[@]}" --outfile="reverse/final2/$size/dist/index.js"
+            bun build reverse/src/index.ts --target=browser --external node:fs --minify \
+              "${flags[@]}" --outfile="reverse/$size/dist/index.js"
           done
       - name: build[sdk]
         run: node packs/join/build/build.ts
@@ -108,13 +109,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/final2/2mb/dist/index.js ]]; then
+          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/2mb/dist/index.js ]]; then
             gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/final2/2mb/dist
+            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/2mb/dist
           fi
       - name: build[pages]
         run: |
-          node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
+          node page/build.ts packs/join/dist reverse/2mb/dist data/page/site
           cp page/index.html data/page/site/
           touch data/page/site/.nojekyll
 

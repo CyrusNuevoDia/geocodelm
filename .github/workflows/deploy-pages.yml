@@ -98,13 +98,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/final2/2mb/dist/index.js ]]; then
+          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/2mb/dist/index.js ]]; then
             gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/final2/2mb/dist
+            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/2mb/dist
           fi
       - name: build[pages]
         run: |
-          node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
+          node page/build.ts packs/join/dist reverse/2mb/dist data/page/site
           cp page/index.html data/page/site/
           touch data/page/site/.nojekyll
       - name: upload[pages]

@@ -55,7 +55,7 @@ await geocodeBatch([
 
 `geocode(string | StructuredQuery)` and `candidates` accept `street`, `city`, `locality`, `region`, `postcode` and `country`. Structured rows accept full country names, ISO-2 or ISO-3 codes and US ZIP+4 postcodes such as `94105-1234`. A conflicting region or postcode returns `null`, or `[]` from `candidates`. Structured candidates contain at most one validated hit. `matchCode` reports `exact`, `fuzzy`, `inferred` or `not_applicable` for each component and an edit count for the name.
 
-`geocodeBatch` looks up duplicate rows once and preserves input order. On a [5,000-row CRM export](bench/crm-batch.ts), the SDK and CLI processed **7,000–7,800 rows/s** and matched **98.6%** of the 4,250 valid rows. They returned no false positives on 500 junk rows (such as `Remote`) or 250 contradictory addresses.
+`geocodeBatch` looks up duplicate rows once and preserves input order. On a [5,000-row CRM export](bench/crm-batch.ts), it matched **98.61%** of valid rows (4,191/4,250) and returned **0/750** false positives across 500 junk rows and 250 contradictory addresses.
 
 Give bare postcodes a country hint and keep leading zeros by passing strings. The default confidence cutoff is 0.2, or 0.05 with a country hint. Set `minConfidence` to change it. The `country` option takes a two-letter code and includes Puerto Rico for the US. Use `countries: ["US"]` for a strict filter.
 
@@ -169,7 +169,9 @@ await sdk.geocode("Tokyo")
 
 For browsers without Brotli streams, run `node packs/join/build/cdn-export.ts packs/join/dist public/geocodelm-v1` in the repository. Serve the exported directory and set `transport: "http"`. The SDK requests plain `.bin` paths. A CDN can select the exported `.br` or `.gz` variant by `Accept-Encoding` and return the matching `Content-Encoding` and `Vary: Accept-Encoding`. Direct R2 bindings in HTTP mode need the raw objects.
 
-### Cloudflare Workers
+### Cloudflare Workers and R2
+
+The `@geocodelm/forward` tarball is **4.80 MB** and contains no WASM. Its [2 MB world engine](forward/ribbon-2mb/) reads ribbon filters directly from the model buffer and uses **9.5 MB** of memory. In the [local workerd benchmark](bench/runtime/workerd-isolate-mem.ts), a single Worker peaked at **63.2 MB** across 150 worldwide queries from 37 countries, within the 128 MiB isolate limit.
 
 Bind the bucket as `GEOCODELM_R2` to use it automatically from the forward and reverse Worker entries. With the files at the bucket root, the default client needs no configuration. For versioned keys, pass a prefix.
 
@@ -187,37 +189,52 @@ export default {
 
 To use a different binding, pass `createGeocoder({ r2: env.MY_BUCKET })`. An explicit `r2` takes precedence over `baseUrl`. Either disables automatic binding selection. With neither configured, Node and Bun look for `@geocodelm/data`. Set `fallback: "none"` to disable the world model. The forward SDK shares in-flight loads and evicts decoded assets by least recent use within `cacheBytes`. Persistent caching uses the Web Cache API when available and falls back to memory if storage is unavailable. No writable home directory is required.
 
-A Worker can also use a `GEOCODELM` assets binding or URL. For worldwide traffic, bind `WORLD` to a second Worker running `@geocodelm/forward/world-worker` so the world model has its own memory budget. Use the exported raw HTTP assets for both Workers in this layout. The [local memory probe](bench/runtime/workerd-isolate-mem.ts) exercises both layouts.
+A Worker can also use a `GEOCODELM` assets binding or URL. To give the world model its own memory budget, optionally bind `env.WORLD` to a second Worker running `@geocodelm/forward/world-worker`. Use the exported raw HTTP assets for both Workers in that layout.
+
+### Standalone zero-R2 Cloudflare Workers
+
+On Cloudflare Workers Paid, each standalone Worker bundles its model and the offline time zone resolver from [`timezone.ts`](packs/join/timezone.ts). Neither needs R2 or a network lookup.
+
+| Worker | Gzip | Peak RAM | [Reference benchmark](workers/README.md#local-verification) |
+| --- | ---: | ---: | --- |
+| [Forward](workers/forward/) · Astra-CFPro-9MB | 9.40 MB | 34.8 MB | Unfiltered (`minConfidence=0`), 87.36% on sealed Overture, 87.34% on held World and 72.49% on held Bing |
+| [Reverse](workers/reverse/) · 5 MB map | 5.10 MB | 69.9 MB including WASM | 99.7% held accuracy, 218k points/s over HTTP `/batch` |
+
+The deployed forward Worker defaults to `minConfidence=0.2`. At that cutoff it scored **84.34%** on held World and **63.00%** on held Bing.
+
+[Restore the binaries](workers/README.md) on a fresh clone, then deploy either Worker from the repository root.
+
+```sh
+(cd workers/forward && wrangler deploy)
+(cd workers/reverse && wrangler deploy)
+```
 
 ## Benchmarks
 
 A forward answer counts as right when it lands within 25 km of the true place, or within the place's own extent if larger.
 
-### Forward accuracy (sealed addresses & public lists)
+### Forward accuracy
 
-Measured on the frozen build of 24 December (before sights were added; tuning scores moved by ≤0.2 points after sights). Street addresses come from Overture Maps, which is excluded from all shipped files.
+These results come from frozen test sets for `packs/join/dist`. The sealed Overture results average across 37 countries. Counting each town once gives small towns the same weight as towns with many addresses.
 
-| Unseen searches | Country named | Not named |
+| Sealed Overture | Country given | Automatic |
 | --- | ---: | ---: |
-| Overture street addresses, mean of 37 countries | 98.0% | 96.2% |
-| Same, counting each town once | 95.9% | 92.1% |
-| Names, addresses, and postcodes (`packs/test`, 16,398) | 98.5% | 96.8% |
+| By address | 98.2% | 96.4% |
+| By town | 95.9% | 92.4% |
 
-Selected countries on Overture street addresses (country named): Japan **100%**, Australia **99.6%**, France **99.6%**, Germany **98.3%**, Canada **97.9%**, USA **97.7%**, Mexico **95.6%**, Brazil **93.5%** (Brazil postcodes were later repaired; China, India, and the UK had no Overture addresses in this set).
+The clear subset of the [World test](bench/world/README.md) excludes addresses with uncertain reference locations.
 
-### World test & public geocoder replay
-
-The [world test](bench/world/README.md) evaluates typed addresses across 225 countries and territories plus Bing search place queries across 136 countries (nothing tuned on Bing misses). "By users" weights each country by its online population, so India and China carry the largest weight.
-
-| Unseen searches (clear answers, with sights) | By users | Unweighted |
+| Held queries | Correct | Accuracy |
 | --- | ---: | ---: |
-| Addresses from 225 countries/territories, country named (5,200) | 90.7% | 95.5% |
-| Same, country not named | 89.7% | 92.3% |
-| Places in Bing searches from 136 countries (2,812) | 84.2% | 84.6% |
+| World addresses, clear | 4,815/5,200 | 92.6% |
+| World addresses, all | 4,913/5,420 | 90.6% |
+| Bing place searches (`data/world/searches-held.jsonl`), clear | 2,241/2,812 | 79.7% |
+| Bing place searches, all | 2,255/2,897 | 77.8% |
+| Real searches (`bench/outside.ts --held`) | 7,275/7,979 | 91.2% |
 
-By category across all 2,897 Bing searches: **92.5%** countries (373), **90.5%** towns (1,603), **80.5%** regions (400), and **53.6%** sights, stations, and addresses (521).
+Weighting each country by its number of internet users gives **81.2%** accuracy on the Bing searches.
 
-On a paired 500-query slice of those clear Bing searches against public APIs:
+An [earlier comparison](bench/world/README.md) replayed the same 500 Bing searches against three geocoders.
 
 | 500 Bing searches | geocodelm | Photon | Nominatim |
 | --- | ---: | ---: | ---: |
@@ -231,43 +248,25 @@ The overall differences on these 500 queries were within sampling noise. The lar
 
 ### Autocomplete (held, 2,500 queries)
 
-These are previously recorded **held** results from 28 December for the full SDK with country packs. The separate 2,500-query tuning split was used during development. Half and full measure recall after half the query and after the complete query. MRR@5 uses the full query.
+With the full query, the correct result ranked first **96.0%** of the time and appeared in the top five **97.5%** of the time. Mean reciprocal rank at five was **0.967**. Across half and full queries, **0/5,000** top-five lists contained duplicates.
 
-| Group | n | half@1 | half@5 | full@1 | full@5 | MRR@5 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| All | 2,500 | 67.6% | 83.3% | 95.6% | 97.4% | 0.965 |
-| Country towns | 920 | 87.8% | 99.0% | 98.2% | 100.0% | 0.991 |
-| Global cities | 700 | 75.1% | 97.6% | 98.6% | 100.0% | 0.993 |
-| Sights | 450 | 50.4% | 64.4% | 82.4% | 85.6% | 0.839 |
-| Postcodes | 400 | 28.0% | 42.8% | 99.5% | 100.0% | 0.997 |
-| Namesakes | 30 | 60.0% | 93.3% | 93.3% | 96.7% | 0.950 |
-| Non-Latin | 414 | 69.3% | 76.1% | 87.7% | 89.9% | 0.888 |
+### Abstention on non-place text
 
-There were no duplicates in 5,000 top-five lists, no filter violations across 200 queries and no API errors. Warm repeat latency was **0.422 ms p50 / 6.235 ms p95**.
+At the default `0.2` confidence cutoff, the SDK answered **6.6%** of held non-places (95% CI **4.8–9.1%**) and located **92.5%** of real places within 25 km.
 
-### Abstention on non-place text (held, shipping `0.2` cutoff)
-
-These previously recorded results have zero input overlap with tuning.
-
-| Held split | Non-places answered (lower is better) | Real places within 25 km |
+| Held split | Non-places answered | Real places within 25 km |
 | --- | ---: | ---: |
-| First set | 11 / 210 (5.2%, 95% CI 2.9–9.1%) | 111 / 114 (97.4%) |
-| Added set | 27 / 302 (8.9%, 95% CI 6.2–12.7%) | 185 / 191 (96.9%) |
-| Combined | 38 / 512 (7.4%, 95% CI 5.5–10.0%) | 296 / 305 (97.0%) |
-
-Excluding the 13 GeoNames IDs that appear under different texts across splits, real-place recall is **284 / 292 (97.3%)**.
+| First | 10/210 (4.8%) | 108/114 (94.7%) |
+| Added | 24/302 (7.9%) | 174/191 (91.1%) |
+| Combined | 34/512 (6.6%) | 282/305 (92.5%) |
 
 ### Reverse geocoding (5 MB map)
 
-Measured via `node bench/reverse.ts reverse/final2/5mb dev` and `node reverse/final2/test/batch.test.ts`:
-
-- **Accuracy (headline by population):** **99.7%** (country 100.0%, region 100.0%, town 99.2%); **99.5%** by land area; **94.4%** near borders.
-- **Latency:** **0.005 ms p50 / 0.012 ms p95** warm query (445 ms cold open).
-- **Rural batch speed:** the spatial grid resolves 500 rural points in **1.40 ms median** via `reverseGeocodeBatch`, compared to **105.33 ms** for a linear scan (**~75× faster**).
+The 5 MB map scored **99.7%** population-weighted accuracy on held points. Warm lookups took **0.008 ms p95**. Passing latitude and longitude as separate columns to `reverseGeocodeBatch` processed **1.02 million points/s**.
 
 ### Downloads & latency
 
-Every country pack is under 1,000,000 bytes compressed with brotli (250 packs total **45.2 MB brotli / 50.6 MB gzip**; all package assets together including router, sights, autocomplete, world fallback, and reverse map total **56.2 MB brotli / 62.2 MB gzip**). The following historical measurements used the unified workspace build with gzip support.
+Every country pack is under 1,000,000 bytes with Brotli. In an earlier workspace build, the 250 packs totaled **45.2 MB Brotli / 50.6 MB gzip**. Including the router, sights, autocomplete, world fallback and reverse map brought the total to **56.2 MB Brotli / 62.2 MB gzip**.
 
 | First call (Chromium, 20 Mbit/s, gzip) | Download | Cold time |
 | --- | ---: | ---: |
@@ -277,17 +276,17 @@ Every country pack is under 1,000,000 bytes compressed with brotli (250 packs to
 | `suggest` (global `suggest.bin`) | 699 KB gzip (617 KB Brotli) | once |
 | `reverseGeocode` (5 MB map + names) | 5.06 MB (4.97 MB br) | once |
 
-Once loaded in Node, warm lookups take **3 ms median / 23 ms p95** for `geocode`, **0.422 ms / 6.235 ms** for `suggest`, and **0.005 ms / 0.012 ms** for `reverseGeocode`.
+In Node, that build took **3 ms median / 23 ms p95** for warm `geocode` calls and **0.422 ms / 6.235 ms** for `suggest`.
 
 ## Limits
 
 - **Local precision.** Street addresses resolve to a town, district or postcode centroid. Enable hybrid escalation for individual house numbers.
 - **Bare postcodes without `country`.** Only 32% of bare ZIP/postal codes resolve to the right country without a hint because the same digit sequences exist worldwide. Always pass `{ country }` for bare postcodes.
-- **Non-place text is not zero-FP.** At the default `0.2` confidence threshold, 7.4% of held non-place strings still get an answer. Raise `minConfidence` when geocoding dirty free-text fields.
+- **Non-place text.** At the default `0.2` confidence threshold, 6.6% of held non-place strings still get an answer. Raise `minConfidence` when geocoding dirty free-text fields.
 - **Smaller sights are absent.** Only the highest-ranked sights per country fit in the budget; `geocodelm` finds 31.6% of Wikivoyage guide sights by name alone (57.6% when paired with their town).
 - **Large countries drop their smallest villages.** China, India, Indonesia, Mexico, Russia, and the US exceed 1 MB uncompressed with every settlement, so their tiniest villages are trimmed.
 - **Neighbours sharing place names** remain the hardest routing case (e.g. Serbian addresses without a country drop from 95.3% to 75.3%). Most small countries also have sparse or no address test coverage.
-- **Cloudflare Workers constraints.** Cold pack opens take 15–480 ms CPU (above the free-plan 10 ms limit), and mixed worldwide traffic without a country hint requires the split `env.WORLD` Worker to stay inside the 128 MB isolate cap.
+- **Cloudflare Workers.** Cold pack opens took 15–480 ms of CPU time, above the free plan’s 10 ms limit. Mixed worldwide traffic fit in a single 128 MiB isolate, so splitting out `env.WORLD` is optional.
 
 ## Data and licences
 
@@ -300,18 +299,22 @@ The code is **MIT** licensed (`LICENSE`). Bundled geographic data carries upstre
 
 ## Repository layout
 
-| Path | Contents |
+| Directory | Contents |
 | --- | --- |
-| [`packs/`](packs/NOTES.md) | Country packs, router, sights, SDK, adapters (`maplibre`, `leaflet`, `compat`), and CLI |
-| `reverse/final2/` | Reverse-geocoding WASM engine and maps (5 MB in the reverse package) |
-| `forward/final/` | Single-file worldwide fallback models (2 MB ships as fallback) |
-| [`bench/`](bench/README.md) | Sealed address, world, autocomplete, abstention, reverse, and `workerd` memory benchmarks |
-| `page/` | Interactive offline showcase |
-| [`PLAN.md`](PLAN.md) | Engineering decision log |
+| [`packs/`](packs/) | Country packs, router, sights, SDK, adapters and CLI |
+| [`forward/`](forward/) | 2 MB Ribbon fallback for the SDK and 9.4 MB standalone model for Cloudflare Workers Paid |
+| [`reverse/`](reverse/NOTES.md) | Reverse engine, map builds and batch tests. The SDK uses the 5 MB map and the demo uses 2 MB. |
+| [`workers/`](workers/README.md) | Standalone forward and reverse Cloudflare Workers |
+| [`page/`](page/) | Interactive demo and offline preview |
+| [`bench/`](bench/README.md) | Scorers, frozen dataset hashes and runtime benchmarks |
 
-To rebuild the private workspace SDK and the four publishable packages under `packs/join/dist/packages/` from compiled inputs:
+Use Node 24 and Bun from [`mise.toml`](mise.toml). The build needs the compiled models, packs and GeoNames inputs, which live outside Git.
 
-```sh
-node packs/join/build/build.ts
-node packs/join/build/pack-smoke.ts
-```
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Builds the SDK and four publishable packages under `packs/join/dist/`. |
+| `npm test` | Runs the SDK, adapter, CLI and workflow tests. |
+| `npm run smoke` | Packs and tests the packages as a consumer would install them. |
+| `npm run site` | Builds the demo in `data/page/site/`. |
+| `npm run verify:workers` | Exercises both standalone Workers in local workerd. |
+| `npm run verify:memory` | Measures SDK isolate memory in workerd. |

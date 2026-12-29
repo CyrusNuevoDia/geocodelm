@@ -353,7 +353,8 @@ test("change filters separate runtime inputs from tests and workflow checks", as
   }
   assert(matches("r2_checks", ".github/scripts/r2-sync.test.mjs"))
   assert(matches("checks", "packs/join/sdk.test.ts"))
-  for (const path of ["reverse/final2/src/index.ts", "reverse/final2/2mb/dist/index.js", "reverse/final2/5mb/dist/map.wasm"])
+  assert(matches("checks", "forward/ribbon-2mb/runtime.js"))
+  for (const path of ["reverse/src/index.ts", "reverse/2mb/dist/index.js", "reverse/5mb/dist/map.wasm"])
     assert.deepEqual(["checks", "pages", "pages_checks", "r2", "r2_checks"].filter(target => matches(target, path)),
       ["checks", "pages", "pages_checks"], path)
 })
@@ -361,7 +362,7 @@ test("change filters separate runtime inputs from tests and workflow checks", as
 function checkPagesBuild(job) {
   assert(step(job, "restore[inputs]").run.includes("gh release download build-inputs -p dist.tar.gz"))
   const build = step(job, "build[pages]").run
-  assert(build.includes("node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site"))
+  assert(build.includes("node page/build.ts packs/join/dist reverse/2mb/dist data/page/site"))
   assert(build.includes("cp page/index.html data/page/site/"))
   assert(build.includes("data/page/site/.nojekyll"))
 }

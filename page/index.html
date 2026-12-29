@@ -598,11 +598,11 @@ Remote</textarea>
       <thead><tr><th>Use case</th><th>@geocodelm · $0 locally</th><th>Google Maps Geocoding / Places</th><th>Mapbox Geocoding v6</th></tr></thead>
       <tbody>
         <tr><th scope="row">Telemetry, photos &amp; offline mobile apps</th>
-          <td><code>@geocodelm/reverse</code>4.9 MB for offline locality and timezone. 0.01 ms per lookup, 99.7% held accuracy.</td>
+          <td><code>@geocodelm/reverse</code>5.01 MB for offline locality and timezone. 0.008 ms p95, 99.7% held accuracy.</td>
           <td>Send coordinates for a street address. Time Zone is a separate API.</td>
           <td>Send coordinates for address and street detail.</td></tr>
         <tr><th scope="row">Location pickers &amp; “near me” filters</th>
-          <td><code>@geocodelm/autocomplete</code>640 KB, &lt;3 ms p95. Handles typos without sending keystrokes.</td>
+          <td><code>@geocodelm/autocomplete</code>659 KB, &lt;3 ms p95. Handles typos without sending keystrokes.</td>
           <td>Places covers businesses. Place Details Pro starts at $17 per 1,000 paid calls. Session costs depend on the fields requested.</td>
           <td>Autocomplete sends each prefix as a billable request.</td></tr>
         <tr><th scope="row">Batch CRM, analytics &amp; ETL</th>
@@ -626,27 +626,27 @@ Remote</textarea>
   <h2>Install what you need.</h2>
   <div class="bundles">
     <article class="bundle">
-      <h3>@geocodelm/autocomplete<span>640 KB</span></h3>
+      <h3>@geocodelm/autocomplete<span>659 KB</span></h3>
       <p>35,000 places and landmarks. Standalone, multilingual suggestions with IANA timezones. MapLibre and Leaflet adapters. Zero network calls.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/autocomplete"><span>npm install @geocodelm/autocomplete</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
-      <h3>@geocodelm/reverse<span>4.9 MB</span></h3>
+      <h3>@geocodelm/reverse<span>5.01 MB</span></h3>
       <p>Turn GPS coordinates into a locality and IANA timezone. Tag photos and telemetry offline with a standalone map. Zero network calls.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/reverse"><span>npm install @geocodelm/reverse</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
-      <h3>@geocodelm/forward<span>3.2 MB core</span></h3>
+      <h3>@geocodelm/forward<span>4.80 MB</span></h3>
       <p>Cities, regions and countries work offline. Fetch country packs on demand for finer detail. Use <code>geocode(string | StructuredQuery)</code> for both input formats.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/forward"><span>npm install @geocodelm/forward</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
-      <h3>@geocodelm/data<span>45 MB · optional</span></h3>
+      <h3>@geocodelm/data<span>46.7 MB · optional</span></h3>
       <p>All 250 Brotli-only (.br) packs for air-gapped Node, Docker and CLI jobs. The forward package detects them automatically.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/data"><span>npm install @geocodelm/data</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
   </div>
-  <p class="architecture">Each country pack is ≤976 KB in Brotli. Cloudflare R2 serves them with zero egress fees. Browsers and Workers use the Web Cache API, while Node and Vercel use an in-memory LRU. Workers can read <code>env.GEOCODELM_R2</code> directly. No <code>~/.cache</code> directory required.</p>
+  <p class="architecture">Each country pack is at most 976 KB with Brotli. Workers can read packs directly from <code>env.GEOCODELM_R2</code>. To run without R2 on Cloudflare Workers Paid, deploy a standalone Worker with its model and time zones bundled in. The forward Worker is 9.40 MB gzipped and the reverse Worker is 5.10 MB.</p>
 </section>
 <section class="band" id="pricing">
   <span class="kicker">03 / 2026 pricing</span>
@@ -685,12 +685,12 @@ Remote</textarea>
   <h2>Accuracy on held-out data</h2>
   <div class="metrics">
     <div class="metric"><span>Reverse · locality</span><b>99.7%</b><p>Population-weighted accuracy. This demo uses the lighter 2 MB map at 99.4%.</p></div>
-    <div class="metric"><span>IANA timezone</span><b>99.58%</b><p>Across 237k cities, or 99.73% weighted by population.</p></div>
+    <div class="metric"><span>IANA timezone</span><b>99.7%</b><p>Across 237,941 cities with the region supplied. Accuracy was 99.6% from coordinates alone.</p></div>
     <div class="metric"><span>Forward · sealed</span><b>98.2%</b><p>Overture address localities with a country supplied.</p></div>
     <div class="metric"><span>Ambiguous names</span><b>50 / 51</b><p>Namesake cases passed. Autocomplete returned 0% duplicate hits.</p></div>
   </div>
   <p class="note">Against Nominatim, @geocodelm resolved 413 vs 422 of 500 Bing queries, 1,302 vs 1,015 of 1,393 real searches, and 55 vs 66 of 99 landmarks and stations. Locality tests allow 25 km or the place’s own size, whichever is larger.</p>
-  <p class="note">The CSR grid sped up rural reverse batches by 81×. Split Workers peaked at 91.4 MB per isolate, below the 95 MB target.</p>
+  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>63.2 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.5 MB of memory and runs without WebAssembly.</p>
 </section>
 <section class="band" id="playground">
   <span class="kicker">05 / Playground</span>

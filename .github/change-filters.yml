@@ -6,9 +6,9 @@ shared: &shared
 checks:
   - *shared
   - packs/**/!(*.md)
-  - forward/final/2mb/dist/**
-  - reverse/final2/src/**
-  - reverse/final2/*/dist/**
+  - forward/ribbon-2mb/**
+  - reverse/src/**
+  - reverse/*/dist/**
   - page/build.ts
   - .github/workflows/ci.yml
 
@@ -17,8 +17,8 @@ pages: &pages
   - *shared
   - page/**
   - packs/{join,engine,names,router/src,rules/asia,sights}/!(*.test).ts
-  - reverse/final2/src/**
-  - reverse/final2/*/dist/**
+  - reverse/src/**
+  - reverse/*/dist/**
   - .github/workflows/deploy-pages.yml
 
 pages_checks:
