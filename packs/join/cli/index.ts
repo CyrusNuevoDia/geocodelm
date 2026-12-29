@@ -2,6 +2,7 @@
 import { once } from "node:events"
 import { createReadStream, readFileSync } from "node:fs"
 import { extname } from "node:path"
+import { structuredCountry } from "../geocoder.ts"
 import type { BBox, Geocoder, Nearby, Place, PlaceKind, StructuredQuery, Suggestion } from "../types.d.ts"
 
 const dist = new URL(import.meta.url.endsWith(".ts") ? "../dist/" : "./", import.meta.url)
@@ -19,6 +20,7 @@ Lookup and suggestions
   Use --language=en and --json with lookup, suggest or reverse. Radius is in metres.
 
 Batch reads stdin by default and writes the same format to stdout.
+  CSV detects city, state, postcode and country headers. Use --column to select free text.
   CSV     --column=location --country-column=country
           --street-column=address --city-column=city --region-column=state --postcode-column=zip
   JSONL   --field=query --country-field=country
@@ -243,10 +245,23 @@ async function write(data: string) {
   if (!process.stdout.write(data)) await once(process.stdout, "drain")
 }
 
+const aliases = {
+  street: ["street", "address"], city: ["city", "locality"], region: ["state", "region", "province"],
+  postcode: ["zip", "zipcode", "postcode", "postalcode"], country: ["country"],
+}
+
+function quality(hit: Place) {
+  const code = hit.matchCode
+  if (Object.values(code).includes("fuzzy")) return "fuzzy"
+  const primary = hit.kind === "country" ? code.country : hit.kind === "area" ? code.region : code.locality
+  return primary === "exact" || code.postcode === "exact" ? "exact" : "inferred"
+}
+
 async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
   const start = performance.now()
   const reverse = !!args.reverse
-  const options = { ...forwardOptions(args), concurrency: positiveInt(args.concurrency, 8, "concurrency") }
+  const { country: defaultCountry, minConfidence } = forwardOptions(args)
+  const options = { minConfidence, concurrency: positiveInt(args.concurrency, 8, "concurrency") }
   let format = args.format
   if (format && !["csv", "jsonl"].includes(format)) invalid("--format must be csv or jsonl")
   const ext = extname(file ?? "").toLowerCase()
@@ -263,23 +278,37 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
   const json = format === "jsonl"
   const keys = ["name", "formatted", "region", "country", reverse ? "match" : "kind",
     "lat", "lng", reverse ? "distance_km" : "confidence", "timezone"]
+  if (!reverse) keys.push("match")
   const lat = args["lat-column"] ?? "lat", lng = args["lng-column"] ?? "lng"
-  let field = json ? args.field : args.column
-  const country = json ? args["country-field"] : args["country-column"]
+  const field = json ? args.field : args.column
+  let fields = field ? [field] : []
+  let country = json ? args["country-field"] : args["country-column"]
   const mappings = components.flatMap(key => {
     const source = args[`${key}-${json ? "field" : "column"}`]
     return source ? [{ key, source }] : []
   })
-  // A row's country takes precedence over the default, including full country names.
-  if (mappings.length) options.country = undefined
+  function detect() {
+    const normalized = new Map(headers.map(h => [h.toLowerCase().replace(/[ _-]/g, ""), h]))
+    const source = (...names: string[]) => names.map(n => normalized.get(n)).find(Boolean)
+    const city = source(...aliases.city)
+    country ??= source(...aliases.country)
+    const count = [city, source(...aliases.region), source(...aliases.postcode), country].filter(Boolean).length
+    fields = ["location", "query", "place", "address", ...aliases.city]
+      .flatMap(name => normalized.get(name) ?? [])
+    if (count < 2 && fields.length) return
+    for (const key of components) {
+      const header = source(...aliases[key])
+      if (header) mappings.push({ key, source: header })
+    }
+  }
   let headers: string[] = []
   async function* records() {
     if (json) return yield* jsonRows(replay())
     for await (const cells of csvRows(replay())) {
       if (!headers.length) {
         headers = cells
-        if (!reverse && !mappings.length) field ??= headers.find(h => /^(location|address|city|place|query)$/i.test(h))
-        const required = reverse ? [lat, lng] : mappings.length ? mappings.map(m => m.source) : [field]
+        if (!reverse && !mappings.length && !field) detect()
+        const required = reverse ? [lat, lng] : mappings.length ? mappings.map(m => m.source) : [fields[0] ?? country]
         if (!reverse && country) required.push(country)
         for (const key of required) {
           if (!key || !headers.includes(key)) invalid(`Missing ${key ?? "query"} column. Available headers: ${headers.join(", ")}`)
@@ -293,7 +322,7 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
       yield Object.fromEntries(headers.map((h, i) => [h, cells[i]]))
     }
   }
-  let total = 0, matched = 0
+  let total = 0, matched = 0, exact = 0, fuzzy = 0
   const rows: Row[] = []
   async function flush() {
     const results: (Nearby | Place | null)[] = Array(rows.length).fill(null)
@@ -304,22 +333,27 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
         const p = point([row[lat], row[lng]])
         if (!p) continue
         points.push(p)
-      } else if (mappings.length) {
+      } else {
+        const land = country ? String(row[country] ?? "").trim() : ""
         const query: StructuredQuery = {}
         for (const { key, source } of mappings) {
           const value = String(row[source] ?? "").trim()
           if (value) query[key] = value
         }
-        if (!Object.keys(query).length) continue
-        query.country = (country && String(row[country] ?? "").trim()) || args.country
-        queries.push(query)
-      } else {
-        const value = field ? row[field] : row.query ?? row.text ?? row.location
-        const code = country ? String(row[country] ?? "").trim() : ""
-        if (code && !/^[a-z]{2}$/i.test(code)) continue
-        if (typeof value !== "string" && typeof value !== "number") continue
-        if (!String(value).trim()) continue
-        queries.push({ text: String(value), options: code ? { country: code } : undefined })
+        if (!json && !mappings.length && !fields.length && land) {
+          queries.push({ country: land })
+        } else if (Object.keys(query).length) {
+          query.country = land || defaultCountry
+          queries.push(query)
+        } else {
+          const source = json ? fields[0] : fields.find(key => String(row[key] ?? "").trim())
+          const value = source ? row[source] : json && !mappings.length ? row.query ?? row.text ?? row.location : undefined
+          if (typeof value !== "string" && typeof value !== "number") continue
+          if (!String(value).trim()) continue
+          const code = land ? structuredCountry(land) : defaultCountry
+          if (land && !code) continue
+          queries.push({ text: String(value), options: code ? { country: code } : undefined })
+        }
       }
       indices.push(i)
     }
@@ -327,25 +361,34 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
       const hits = reverse ? await sdk.reverseGeocodeBatch(points) : await sdk.geocodeBatch(queries, options)
       hits.forEach((hit, i) => { results[indices[i]] = hit })
     }
+    let output = ""
     for (const [i, row] of rows.entries()) {
       const hit = results[i]
+      const match = hit && !("match" in hit) ? quality(hit) : ""
       if (hit) matched++
+      if (match === "exact") exact++
+      if (match === "fuzzy") fuzzy++
       if (json) {
         const key = Object.hasOwn(row, "geocodelm") ? resultField("geocodelm_result", new Set(Object.keys(row))) : "geocodelm"
-        await write(JSON.stringify({ ...row, [key]: hit }) + "\n")
-      } else await write(csv([...headers.map(h => row[h]), hit?.name, hit?.formatted, hit?.region, hit?.country,
+        output += JSON.stringify({ ...row, [key]: hit }) + "\n"
+      } else output += csv([...headers.map(h => row[h]), hit?.name, hit?.formatted, hit?.region, hit?.country,
         hit && ("match" in hit ? hit.match : hit.kind), hit?.lat, hit?.lng,
-        hit && ("match" in hit ? hit.distanceKm : hit.confidence), hit?.timezone]))
+        hit && ("match" in hit ? hit.distanceKm : hit.confidence), hit?.timezone, ...(reverse ? [] : [match])])
     }
+    await write(output)
     total += rows.length
     rows.length = 0
   }
   for await (const row of records()) {
     rows.push(row)
-    if (rows.length === 1000) await flush()
+    if (rows.length === (reverse ? 1000 : 10000)) await flush()
   }
   if (rows.length) await flush()
-  if (!args.quiet) console.error(`${total} rows · ${matched} matched · ${total - matched} unmatched · ${((performance.now() - start) / 1000).toFixed(2)} s`)
+  if (!args.quiet) {
+    const details = reverse ? "" : ` (${exact} exact, ${fuzzy} fuzzy, ${matched - exact - fuzzy} inferred)`
+    const rate = Math.round(total * 1000 / (performance.now() - start))
+    console.error(`${total} rows · ${matched} matched${details} · ${total - matched} unmatched · ${rate} rows/s`)
+  }
 }
 
 async function main() {
