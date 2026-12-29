@@ -156,7 +156,7 @@ if (dirs.length > 1 || args.length !== dirs.length + Number(held) + Number(misse
   console.error("usage: node bench/precision-recall.ts [dist-dir] [--held | --misses]")
   process.exit(2)
 }
-const entry = pathToFileURL(resolve(dirs[0] ?? "packs/join/dist", "index.js")).href
+const entry = isMainThread ? pathToFileURL(resolve(dirs[0] ?? "packs/join/dist", "index.js")).href : workerData.entry
 const thresholds = Array.from({ length: 19 }, (_, i) => (i + 1) / 20)
 
 async function score(rows: Example[]) {
@@ -192,7 +192,7 @@ async function score(rows: Example[]) {
 async function run(rows: Example[]) {
   const workers = Math.min(14, availableParallelism())
   const batches = await Promise.all(Array.from({ length: workers }, (_, i) => new Promise<Score[]>((done, fail) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: rows.filter((_, j) => j % workers === i) })
+    const worker = new Worker(new URL(import.meta.url), { workerData: { rows: rows.filter((_, j) => j % workers === i), entry } })
     worker.once("message", done)
     worker.once("error", fail)
     worker.once("exit", code => { if (code) fail(Error("Scoring worker failed")) })
@@ -244,7 +244,7 @@ function report(rows: Result[]) {
 
 try {
   if (isMainThread) report(await run(dataset()[held ? "held" : "tuning"]))
-  else parentPort!.postMessage(await score(workerData))
+  else parentPort!.postMessage(await score(workerData.rows))
 } catch (error) {
   // Even parsing and SDK exceptions can include query text.
   console.error(held ? "Held benchmark failed. Discard this run." : error)
