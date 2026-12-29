@@ -28,7 +28,7 @@ const short = {
   DE: "ger deutschland",
   GB: "uk britain greatbritain england",
   TR: "turkey turkiye",
-  NL: "holland",
+  NL: "netherlands holland",
   FR: "france",
   KR: "korea southkorea",
   ZA: "rsa",

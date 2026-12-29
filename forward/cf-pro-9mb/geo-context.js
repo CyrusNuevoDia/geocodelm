@@ -11,3 +11,18 @@ for (const cc in adminCodes) {
   for (let i = 0; i < pairs.length; i += 2) codes.set(pairs[i], pairs[i + 1])
   adminCodes[cc] = codes
 }
+
+// Local administrative names absent from the English region labels.
+export const localRegions = {
+  DE: {
+    bavaria: "bayern",
+    northrhinewestphalia: "nordrheinwestfalen",
+    hesse: "hessen",
+    saxony: "sachsen",
+    lowersaxony: "niedersachsen",
+    saxonyanhalt: "sachsenanhalt",
+    thuringia: "thuringen",
+  },
+  CL: { loslagosregion: "lagos", santiagometropolitan: "santiago" },
+  IT: { piedmont: "piemonte", tuscany: "toscana", lombardy: "lombardia", sicily: "sicilia" },
+}

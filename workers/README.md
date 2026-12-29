@@ -29,14 +29,16 @@ Reverse accepts latitude within ±90° and longitude within ±180°. Send 1–10
 
 ## Local verification
 
-Run `node workers/verify.mjs` with Node 24 on Apple Silicon and a cached Bun installation of `@cloudflare/workerd-darwin-arm64`. Each Worker gets its own offline workerd process and 128 MiB isolate. Cold time covers the first loopback lookup, including lazy model initialization. Warm timings cover 2,000 sequential lookups. Batch timing includes JSON and HTTP in both directions.
+Run `just verify-workers` (or `bun run verify:workers`) on Apple Silicon with a cached Bun installation of `@cloudflare/workerd-darwin-arm64`. Each Worker gets its own offline workerd process and 128 MiB isolate. Cold time covers the first loopback lookup, including lazy model initialization. Warm timings cover 2,000 sequential lookups. Batch timing includes JSON and HTTP in both directions.
 
-In the reference run below, the 5 MB reverse Worker took **5.10 MB** gzipped, peaked at **69.9 MB** of RAM including WASM and processed **218k points/s** over HTTP `/batch`.
+On frozen held/sealed forward benchmarks (unfiltered `minConfidence=0`), `Astra-CFPro-9MB` scored **91.47%** on sealed Overture addresses, **87.71%** on held World addresses, **72.59%** on held Bing place searches, **86.89%** on held real places, and **6.84%** (`35/512`) false positives on held non-places (with **0/400** on real companies and **0/300** on SaaS/CRM junk).
+
+In the reference run below, the 5 MB reverse Worker took **5.10 MB** gzipped, peaked at **74.2 MB** of RAM including WASM, and processed **203k points/s** over HTTP `/batch`.
 
 | Model | gzip-9 combined / summed (B) | Cold (ms) | Warm p50 / p95 (ms) | Batch items/s | Peak (B) incl. WASM |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Astra-CFPro-9MB | 9,404,732 / 9,409,297 | 47.98 | 5.403 / 7.829 | 286 | 34,783,857 |
-| Reverse 5mb | 5,097,152 / 5,095,293 | 448.24 | 0.261 / 0.344 | 218,655 | 69,899,496 |
+| Astra-CFPro-9MB | 9,403,000 / 9,404,632 | 61.27 | 0.712 / 1.337 | 5,893 | 35,470,595 |
+| Reverse 5mb | 5,102,033 / 5,100,087 | 460.33 | 0.317 / 0.472 | 202,725 | 74,230,980 |
 | Reverse 10mb (rejected) | 9,489,098 / 9,487,546 | 801.79 | reset | — | 134,830,478 at termination |
 
 Measured on ARM64 workerd 2026-12-17. Sizes cover deployment modules concatenated and gzipped individually. For passing runs, the peak is the largest sampled allocated V8 heap plus embedder use and backing storage, with the full exported WASM memory added even to startup samples. The 5mb reader used 53,280,768 WASM bytes. Both map inputs detached after the copy. Sampling can miss transient allocations.

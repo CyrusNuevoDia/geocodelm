@@ -41,7 +41,6 @@ export function repair(s, spell, visit) {
       if (mask & (1 << y) && spell[mid] & (1 << x))
         search(i + 2, (mid * 27 + x) % contexts, word + s[i + 1] + s[i], left - 1)
     }
-    const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
     for (let bits = mask & ~1; bits; bits &= bits - 1) {
       const c = 31 - Math.clz32(bits & -bits)
       const ch = String.fromCharCode(c + 96)
@@ -64,4 +63,34 @@ export function possible(s, spell) {
     prefix = (prefix * 27 + c) % contexts
   }
   return (spell[prefix] & 1) !== 0
+}
+
+const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
+export function edits(s, spell, visit) {
+  const n = s.length
+  if (n < 3 || n > 34 || /[^a-z]/.test(s)) return
+  let prefix = 0
+  for (let i = 0; i <= n; i++) {
+    const mask = spell[prefix]
+    const l = s.slice(0, i),
+      r = s.slice(i)
+    if (i < n) {
+      if (s[i - 1] !== s[i]) visit(l + r.slice(1), s[i + 1] === s[i] ? 2 : 1)
+      if (i + 1 < n && s[i] !== s[i + 1]) visit(l + s[i + 1] + s[i] + r.slice(2), 3)
+    }
+    // Only emit letters that can follow this prefix in a canonical
+    // name. After the first impossible transition, later edits are futile.
+    for (let bits = mask & ~1; bits; bits &= bits - 1) {
+      const j = 96 + 31 - Math.clz32(bits & -bits)
+      const c = String.fromCharCode(j)
+      if (c !== s[i - 1]) visit(l + c + r, 4)
+      if (i < n && c !== s[i]) {
+        const neighbor = Math.abs(keyboard.indexOf(c) - keyboard.indexOf(s[i])) === 1
+        visit(l + c + r.slice(1), neighbor ? 5 : 6)
+      }
+    }
+    const next = s.charCodeAt(i) - 96
+    if (!(mask & (1 << next))) break
+    prefix = (prefix * 27 + next) % contexts
+  }
 }

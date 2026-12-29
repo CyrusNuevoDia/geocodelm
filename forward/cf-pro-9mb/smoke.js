@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { Worker } from "node:worker_threads"
 import { SourceTextModule, createContext } from "node:vm"
+import { gzipSync } from "node:zlib"
 import { open } from "./dist/index.js"
 const geo = await open()
 const cases = [
@@ -52,6 +53,12 @@ const cases = [
   "Empire State Building NYC",
   "Baker Street London",
   "SF",
+  "Aarau, AG",
+  "St. John's, AG",
+  "Pago Pago, AS",
+  "Northwind Ltd, 10 High Street, Oxford, UK",
+  "900 Main Street, 東京",
+  "テキサス",
 ]
 const results = cases.map((x) => geo.forward(x))
 for (const [i, hit] of results.entries()) {
@@ -77,6 +84,11 @@ for (const [i, cc] of [
   assert.equal(results[i]?.country, cc, cases[i])
 const source = readFileSync("dist/index.js", "utf8"),
   binary = readFileSync("dist/model.bin")
+const gzip = (data) => gzipSync(data, { level: 9 }).length
+const combined = gzip(Buffer.concat([Buffer.from(source), binary]))
+const summed = gzip(source) + gzip(binary)
+console.log(`Forward dist gzip-9 B: combined=${combined} summed=${summed}`)
+assert.ok(Math.max(combined, summed) <= 9_400_000)
 const direct = await open(new Uint8Array(binary.buffer, binary.byteOffset, binary.length))
 for (const [q, y, x] of [
   [7, 48.14, 11.58],
@@ -108,6 +120,12 @@ for (const [q, y, x] of [
   [43, 40.75, -73.99],
   [44, 51.52, -0.16],
   [45, 37.78, -122.42],
+  [46, 47.39, 8.05],
+  [47, 17.12, -61.85],
+  [48, -14.28, -170.7],
+  [49, 51.75, -1.25],
+  [50, 35.69, 139.69],
+  [51, 31, -100],
 ]) {
   const a = results[q]
   assert.ok(a && Math.hypot(a.lat - y, (a.lng - x) * Math.cos((y * Math.PI) / 180)) < 0.225, cases[q])
@@ -119,7 +137,10 @@ const mod = new SourceTextModule(source, { context })
 await mod.link(() => assert.fail("Unexpected import"))
 await mod.evaluate()
 assert.throws(() => mod.namespace.create({ "model.bin": binary.subarray(0, -1) }), /model.bin/)
-for (const q of ["123 Main Street", "home", "test", "12345", "unknown"])
+for (const q of [
+  "123 Main Street", "home", "test", "12345", "unknown",
+  "Northwind Ltd", "Paris Financial Advisors", "Invoice #89112", "Distributed - North America",
+])
   assert.ok((geo.forward(q)?.confidence ?? 0) < 0.2, q)
 for (const q of cases.slice(30)) assert.ok(geo.forward(q)?.confidence >= 0.2, q)
 const offline = mod.namespace.create({ "model.bin": binary })

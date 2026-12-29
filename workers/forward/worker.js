@@ -13,8 +13,9 @@ const MAX_BODY_BYTES = 1024 * 1024
 const tooLarge = () => json({ error: "Request body too large" }, 413)
 
 async function readBatch(request) {
-  if (Number(request.headers.get("Content-Length")) > MAX_BODY_BYTES) return tooLarge()
   if (!request.body) return null
+  // Read up to the byte limit even for fixed-length uploads. Closing the
+  // socket while the client is still writing can mask the 413 with EPIPE.
   const decoder = new TextDecoder()
   let bytes = 0, text = ""
   for await (const chunk of request.body) {

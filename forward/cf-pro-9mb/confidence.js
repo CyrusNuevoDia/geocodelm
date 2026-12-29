@@ -1,12 +1,44 @@
 import { ordinary, genericPhrase } from "./words.js"
 // A postcode or a two-letter ISO code in a sentence isn't enough to make
 // that sentence a location. Keep the rejection tests separate from ranking.
-const nonPlace =
+export const nonPlace =
   /^(?:a|an|the|and|or|of|in|it|to|for|from|at|me|my|we|you|us|is|as|be|on|off|no|yes|hi|ok|am|are|do|can|go|if|so|all|not|out|by|who|where|what|when|how|why|that|this|here|there|home|work|none|null|test|unknown|undefined|remote|office|online|world|worldwide|earth|mars|anywhere|somewhere|everywhere|nowhere|other|private|personal|default|city|town|country|state|location|address|street|road|place|region|airport|station|downtown|central|north|east|south|west|near me|new|old|main|park|neighborhood|hotel|restaurant|market|shop|store|bank|university|church|school|hospital|library|museum|coffee|bar|cafe|pub|building|house|company|business|football|music|food|water|river|ocean|sea|lake|mountain|beach|hill|garden|sun|king|queen|apple|orange|green|red|blue|white|black|brown|happy|love|hello|hello world|day|today|now|time|data|name|search|map|travel|google|facebook|amazon|microsoft|netflix|youtube|abc|xyz|n\/a)$/i
 const prose =
-  /\b(?:inc|ltd|llc|gmbh|corp|corporation|limited|team|group|studio|software|project|official|support|service|services|company|technologies|delivery|today|tomorrow|online|worldwide|here|there|anywhere|nowhere|near me|please|welcome|available|found|unknown|undefined|address|location|test|hello|thank|thanks|where|what|when|how|want|looking|live|best|very|just|call|meet|email|phone|click|visit|website|open now)\b/i
-export function confidence(text, f, evidence, top, second) {
-  const s = text.trim()
+  /\b(?:inc|ltd|llc|gmbh|corp|corporation|limited|team|group|studio|software|saas|project|official|support|service|services|company|technologies|delivery|today|tomorrow|online|worldwide|here|there|anywhere|nowhere|near me|please|welcome|available|found|unknown|undefined|address|location|test|hello|thank|thanks|where|what|when|how|want|looking|live|best|very|just|call|meet|email|phone|click|visit|website|open now)\b/i
+const legalStrip =
+  /\b(?:incorporated|inc|ltd|limited|corp(?:oration)?|gmbh|ll[cp]|plc|sarl|srl|s\.a|b\.v|sp\.? z o\.?o|holdings|partners|advis[eo]rs|technologies|logistics|consulting|ventures|capital management)\.?$/i
+const business =
+  /\b(?:incorporated|inc|ltd|limited|corp(?:oration)?|gmbh|ll[cp]|plc|sarl|srl|s\.?a|b\.?v|ag|ab|as|sp\.? z o\.?o|holdings|partners|advis[eo]rs|technologies|logistics|consulting|ventures|capital management)\.?$/i
+const commercial =
+  /\b(?:saas|company|solutions|enterprises|holdings|systems|partners|consulting|logistics|software|agency|ventures|capital|technologies|tech|digital|media|studios?|group|services|industries|foundation|association|productions?)\b/i
+const identifier =
+  /^(?:inv(?:oice)?|order|ticket|sku|acct|account|po|ref|id|vat|case|item|serial|tracking|customer|product|receipt|booking|reservation|sha\d*|bestellung|注文番号)[\s#.:/_-]+(?!box\b)(?=\w*\d)[\w#./ -]+$/i
+const workMode =
+  /^(?:remote|hybrid|distributed|wfh|work from home|sales team|virtual|flexible)(?:$|\s*[-–—(/]|\s+(?:in|only|team)\b)/i
+const quantity = /^\d+(?:\.\d+)?\s*(?:[kmgt]i?b|kg|lbs?|m²|cm|km|hz|mhz|ghz)$/i
+
+export function locationText(text) {
+  let s = text.trim()
+  // Drop a business recipient only if a house number or separate street
+  // and locality fields follow it.
+  const comma = s.indexOf(",")
+  if (comma > 0 && legalStrip.test(s.slice(0, comma)) && /[\d,]/.test(s.slice(comma + 1)))
+    s = s.slice(comma + 1).trim()
+  if (s.startsWith("<")) s = s.replace(/^<([a-z]+)>([^<>]+)<\/\1>$/i, "$2")
+  if (s.includes("&")) s = s.replace(/&([aeiouAEIOU])(?:uml|acute|grave|circ|tilde);/g, "$1")
+  if (s.includes("Ã")) s = s.replace(/Ã([\x80-\xbf])/g, (_, c) => String.fromCharCode(c.charCodeAt(0) + 64))
+
+  // Extract a proper name after a locative preposition in running prose.
+  // A lowercase lead-in avoids splitting names like San Casciano in Val di Pesa.
+  if (!/[@:/\d]/.test(s) && !business.test(s) && !workMode.test(s)) {
+    const place =
+      /(?:^|\s)\p{Ll}{2,}\s+(?:in|to|en|em|di|ở|в)\s+(\p{Lu}[\p{L}\p{M}’-]+(?: +\p{Lu}[\p{L}\p{M}’-]+)*)/u.exec(s)
+    if (place) return place[1]
+  }
+  return s.replace(/^(?:ex-|我住在|我来自|我來自|אני גר ב)/, "")
+}
+
+export function confidence(s, f, evidence, top, second) {
   const full = f[3],
     edit = f[21],
     rank = f[18],
@@ -29,19 +61,39 @@ export function confidence(text, f, evidence, top, second) {
   // Give administrative context priority over incidental matches in prose.
   // A postal token alone needs its original national format or an exact ZIP.
   if (/^(.)\1{3,}$|([a-z])\2{3}|@|https?:|www\.|\.(?:com|org|net)\b/i.test(s)) return 0.01
+  if (identifier.test(s) || workMode.test(s) || quantity.test(s)) return 0.01
+  // AG, AB, SA, BV and AS can also be region or country codes. Only accept
+  // these as qualifiers when the matched locality or postcode corroborates them.
+  if (
+    business.test(s) &&
+    !(/(?:,|\s)[a-z]{2}\.?$/i.test(s) && !edit && (aligned || (qualified && f[17] && (f[78] || f[15] || f[68] >= 1 || postal))))
+  )
+    return 0.02
+  if (!edit && f[47] && f[6] && f[7] && f[17] && f[32]) return 0.95
+  const standalone = full && !edit && !f[8]
+  if (standalone && !f[26] && !poi && ((rank && named && f[84]) || (f[2] && (rank >= 2 || f[84]))))
+    return 0.88
+  // The sight normalizer drops articles in many languages. In mixed
+  // scripts this can leave only a personal name matching a small town.
+  if (standalone && f[65] && f[64] < 1 && !f[84] && f[27] && /[a-z]/i.test(s))
+    return 0.06
+  // An exact major city can precede delivery instructions or a unit number,
+  // but reject commercial or SaaS labels unless corroborated as an address.
+  if (!standalone && !edit && rank >= 2 && f[4] && !f[26] && f[7] && !f[16] && !postal && !commercial.test(s)) return 0.72
+  if (!edit && f[27] && f[47] && f[4] && f[7] && letters >= 3) return 0.72
+  if (!edit && f[8] && (f[87] || (rank && f[42] && f[43]) || (f[69] && f[70] === 2))) return 0.91
+  if (f[86] && (full || f[42] || (f[5] && f[43]) || aligned)) return 0.73
   // A region or a comma-delimited country code can itself be an
   // ordinary word (East Java, Petaling Jaya, MY).
   if (full && !edit && !f[8] && f[13] && (f[38] || f[66]) && f[2]) return 0.94
-  if (qualified && !edit && f[32] && f[47] && f[72] && (rank || letters >= 4)) return 0.96
   if (aligned && !edit && rank && f[15] && f[32]) return 0.95
   if (/^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|n[./ ]?a|[a-z]+\d{1,3}|(\w+)\s+\1)$/i.test(s) && !f[83]) return 0.03
-  const standalone = full && !edit && !f[8]
   const airport = (f[67] || f[39]) && (f[40] || f[64] > 1 || /airport/i.test(s))
   const region = f[37] || f[38] || f[66]
   const major = rank >= 2 || (poi && f[64] >= 1.5)
   const strong = rank || region || airport || (poi && f[64] >= 1)
   if (
-    /\b(?:news|post|times|daily|maps|athletics|sports|league|players|game|media|banking|dollars?|stock|stocks|price|app|book|movies?|songs?|lyrics|football|basketball|soccer|flight|travel|food|pizza|cuisine|shopping|restaurants?|hotels?|united fc|fc|ltd|inc|llc|corp|group|systems|solutions|partners|consulting|insurance|finance|investments|industries|foundation|association|digital|agency|studio|studios|technologies|tech|production|productions|enterprises|online|incorporated)\b/i.test(
+    /\b(?:news|post|times|daily|maps|athletics|sports|league|players|game|media|banking|dollars?|stock|stocks|price|app|book|movies?|songs?|lyrics|football|basketball|soccer|flight|travel|food|pizza|cuisine|shopping|restaurants?|hotels?|united fc|fc|ltd|inc|llc|corp|group|systems|solutions|partners|consulting|insurance|finance|investments|industries|foundation|association|digital|agency|studio|studios|technologies|tech|production|productions|enterprises|online|incorporated|saas|company|software)\b/i.test(
       s,
     ) &&
     !(standalone && poi && f[2] && f[64] >= 1.5) &&
@@ -130,7 +182,7 @@ export function confidence(text, f, evidence, top, second) {
     if (letters <= 3) {
       if (/^([A-Z])\1+$/.test(s) && !f[37]) return 0.04
       if (/^[a-z]+$/.test(s) && f[26] && !f[84] && !region && !f[45]) return 0.06
-      if (rank >= 2 || (f[84] && (named || (f[40] && major)))) return 0.91
+      if ((rank && named && !f[26]) || rank >= 2 || (f[84] && (named || (f[40] && major)))) return 0.91
       return f[40] &&
         ((f[37] && letters > 2) ||
           (airport && major) ||
@@ -144,7 +196,7 @@ export function confidence(text, f, evidence, top, second) {
     // corroborated match, a proper name, or an explicit regional hint.
     if (evidence & 2 && !f[12] && (named || f[40] || f[13] || f[2] || letters >= 7)) return 0.86
     if (letters >= 5 && named && (strong || f[65])) return 0.64
-    if (f[26] && named && !f[20] && f[54]) return 0.65
+    if (f[26] && named && !f[20] && letters >= 6) return 0.65
     return 0.09
   }
   if (full && edit && !f[8]) {
@@ -160,7 +212,7 @@ export function confidence(text, f, evidence, top, second) {
   }
   if (f[82] || (airport && landmark)) return 0.94
   if (aligned && (f[47] || f[32] || rank || international)) return 0.88
-  if (!edit && (f[47] || international || f[11]) && (rank || letters >= 5) && !f[12] && !f[30]) return 0.76
+  if (!edit && (f[47] || (international && f[32]) || f[11]) && (rank || letters >= 5) && !f[12] && !f[30]) return 0.76
   // Matching just "park" or "station" says nothing about an
   // unrecognized name in front of it.
   if (!edit && strong && landmark && letters >= 4 && (rank || major) && (f[2] || f[4])) return 0.74

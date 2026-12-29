@@ -1,5 +1,6 @@
 import { openSights } from "./sights.js"
 import fs from "node:fs"
+import { openPack } from "../../../packs/engine/index.ts"
 import { makePrint } from "./sight-key.js"
 
 const path = "../../../packs/sights/dist/"
@@ -38,7 +39,7 @@ for (const dir of ["", "apart/"]) {
     for (let i = 0, j = 0; i < count; i++) {
       const a = lat(),
         b = lng()
-      if (views[i] >= 72) {
+      if (views[i] >= 94 || (kinds[i] === 3 && views[i] >= 80)) {
         const aliases = []
         for (let t = j; t < j + counts[i]; t++)
           aliases.push(prints.readUIntLE(3 * t, 3) | (((halves[t >> 1] >> (4 * (t & 1))) & 15) << 24))
@@ -52,13 +53,9 @@ all.sort((a, b) => b.v - a.v)
 const index = new Map(),
   points = [],
   countries = []
-// Retain the primary name of every sight. Then spend the remaining
-// print slots on aliases, preferring airports, landmarks and natural
-// features over city spellings already represented in GeoNames.
-const budget = 893500
-// Redundant city aliases cost the same as a new landmark. Only remove
-// an alias if the canonical GeoNames index already resolves its print
-// to the same urban area. Retain all primary names for precision.
+// Prioritize the most visited sights, then their highest-share aliases.
+// Save space on lesser-known towns already covered at city precision.
+const budget = 985000
 const existing = new Map(),
   airports = new Map()
 for (const line of fs.readFileSync("../../../data/geonames/cities500.txt", "utf8").trimEnd().split("\n")) {
@@ -90,13 +87,14 @@ for (let a = 65; a <= 90; a++)
 const bands = Array.from({ length: 256 }, () => [])
 for (const s of all) {
   s.primary = print(s.name)
-  if (s.name && !index.has(s.primary)) index.set(s.primary, s)
-  const boost = [6, -6, -1, 8, 6][s.kind]
+  const redundant = s.kind === 1 && s.v < 120 && duplicateCity(s, s.primary)
+  if (s.name && !redundant && !index.has(s.primary)) index.set(s.primary, s)
+  const boost = [0, 5, 4, 4, 4][s.kind]
   for (let j = 0; j < s.aliases.length; j++) {
     const k = s.aliases[j]
     if (s.kind === 1 && duplicateCity(s, k)) continue
     const priority =
-      s.kind === 3 && codes.has(k) ? 255 : Math.max(0, s.v + boost - Math.round(8 * Math.log2(1 + j)))
+      s.kind === 3 && codes.has(k) ? 255 : Math.max(0, s.v + boost - Math.round(11 * Math.log2(1 + j / 2)))
     bands[priority].push([k, s])
   }
 }
@@ -124,6 +122,32 @@ fill: for (const band of bands.reverse()) {
     if (index.size >= budget) break fill
   }
 }
+// The country packs also contain villages below the cities500 threshold.
+// Use only names missing from both general indexes, with low prior weight.
+const cells = new Map()
+const empty = print("")
+for (const cc of ["RS", "EE", "NZ", "SI", "HR", "LU", "NO"]) {
+  const bytes = fs.readFileSync("../../../packs/dist/" + cc + ".bin")
+  const pack = openPack(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+  for (const prefix of "abcdefghijklmnopqrstuvwxyz") {
+    for (const { name, lat, lng } of pack.suggest(prefix, Infinity, { kinds: ["town"] })) {
+      const k = print(name)
+      if (k === empty || name.length < 4 || existing.has(k) || index.has(k)) continue
+      // Village names share a 0.1° cell within a country. The maximum
+      // displacement is about 8 km, keeping the point ID within 18 bits.
+      const y = Math.round(lat * 10),
+        x = Math.round(lng * 10)
+      const cell = cc + ":" + y + ":" + x
+      let town = cells.get(cell)
+      if (!town) {
+        town = { country: cc, name, primary: k, v: 72, kind: 5, a: (y + 900) * 50, b: (x + 1800) * 50 }
+        cells.set(cell, town)
+        all.push(town)
+      }
+      index.set(k, town)
+    }
+  }
+}
 const retained = new Set(index.values())
 for (const s of all) {
   if (!retained.has(s)) continue
@@ -133,7 +157,7 @@ for (const s of all) {
   s.id = points.length
   points.push([Math.round(s.a / 4), Math.round(s.b / 4), cc, s.v, s.kind])
 }
-if (points.length > 524288) throw Error("Too many sights")
+if (points.length > 262144) throw Error("Too many sights: " + points.length)
 // Order by popularity band, country, then a Morton curve to give gzip
 // short coordinate deltas. Remap the sight IDs before packing the prints.
 function spread(x) {
@@ -144,7 +168,7 @@ function spread(x) {
 }
 const order = points.map(([a, b, cc, v, kind], id) => ({
   id,
-  key: (((v >> 3) * 256 + cc) * 5 + kind) * 2 ** 32 + 2 * spread(a) + (spread(b) >>> 0),
+  key: (((v >> 3) * 256 + cc) * 6 + kind) * 2 ** 32 + 2 * spread(a) + (spread(b) >>> 0),
 }))
 order.sort((a, b) => a.key - b.key)
 const remap = new Uint32Array(points.length)
@@ -170,16 +194,16 @@ for (const [j, { id }] of order.entries()) {
   coords[6 * points.length + j] = kind
 }
 // Elias-Fano. The upper bits of the sorted prints are unary gaps.
-// The nine low bits and the 19-bit geographic identifier share a row.
+// The eight low bits and the 18-bit geographic identifier share a row.
 const n = index.size,
-  high = Buffer.alloc(Math.ceil((n + 2 ** 19) / 8)),
-  low = Buffer.alloc(Math.ceil((n * 28) / 8) + 4)
+  high = Buffer.alloc(Math.ceil((n + 2 ** 20) / 8)),
+  low = Buffer.alloc(Math.ceil((n * 26) / 8) + 4)
 let i = 0
 for (const k of Uint32Array.from(index.keys()).sort()) {
-  const b = (k >>> 9) + i
+  const b = (k >>> 8) + i
   high[b >> 3] |= 1 << (b & 7)
-  const v = (remap[index.get(k).id] << 9) | (k & 511),
-    p = 28 * i++,
+  const v = (remap[index.get(k).id] << 8) | (k & 255),
+    p = 26 * i++,
     j = p >> 3,
     s = p & 7
   low.writeUInt32LE(((v << s) | low[j]) >>> 0, j)

@@ -21,17 +21,17 @@ export function openSights(bytes) {
     }
   }
   p += count * 7
-  const offsets = new Uint32Array(8193)
+  const offsets = new Uint32Array(16385)
   const buckets = p
-  for (let i = 0, b = 0, h = 0; h < 524288; b++) {
+  for (let i = 0, b = 0, h = 0; h < 1048576; b++) {
     if (bytes[p + (b >> 3)] & (1 << (b & 7))) i++
     else if (!(++h & 63)) offsets[h >> 6] = i
   }
-  p += Math.ceil((n + 524288) / 8)
+  p += Math.ceil((n + 1048576) / 8)
   const low = new DataView(bytes.buffer, bytes.byteOffset + p, bytes.length - p)
   return (name) => {
     const k = print(name),
-      h = k >>> 9
+      h = k >>> 8
     // The bucket bitmap is unary. Sample one starting position per 64
     // buckets and scan only the tail of that block.
     let j = offsets[h >> 6],
@@ -41,12 +41,12 @@ export function openSights(bytes) {
       else skip--
     }
     for (; bytes[buckets + (bit >> 3)] & (1 << (bit & 7)); bit++, j++) {
-      const pos = j * 28,
+      const pos = j * 26,
         off = pos >> 3,
         shift = pos & 7,
         v = low.getUint32(off, true) >>> shift
-      if ((v & 511) !== (k & 511)) continue
-      const id = (v >>> 9) & 524287
+      if ((v & 255) !== (k & 255)) continue
+      const id = (v >>> 8) & 262143
       let y = ys[id >> 5],
         x = xs[id >> 5]
       for (let i = (id & ~31) + 1; i <= id; i++) {

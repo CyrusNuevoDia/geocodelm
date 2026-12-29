@@ -1,11 +1,11 @@
 import { addressLanguage } from "./language.js"
-import { adminCodes } from "./geo-context.js"
-import { confidence } from "./confidence.js"
+import { adminCodes, localRegions } from "./geo-context.js"
+import { confidence, nonPlace, locationText } from "./confidence.js"
 import { addressCountries } from "./address.js"
 import { openSights } from "./sights.js"
 import { openPostal } from "./postal.js"
 import { variants, romanize, respell } from "./script.js"
-import { repair, possible } from "./spell.js"
+import { repair, possible, edits } from "./spell.js"
 import { fold, lookup, hash, contexts } from "./common.js"
 
 const abbreviations = {
@@ -104,6 +104,8 @@ function unpack(bytes) {
     hint(name, i)
     hint(code, i)
     hint(adminCodes[cc]?.get(name), i)
+    hint(localRegions[cc]?.[name], i)
+    if (cc === "EE") hint(name.replace(/maa$/, "") + "maakond", i)
     if (cc === "CA" || cc === "AU") hint(regionCodes[name], i)
     const simple = name.replace(
       /(region|province|oblast|district|governorate|county|prefecture|state|department)$/,
@@ -164,29 +166,7 @@ function unpack(bytes) {
     data,
   }
 }
-const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
-function edits(s, visit) {
-  const n = s.length
-  if (n < 3 || n > 34 || /[^a-z]/.test(s)) return
-  for (let i = 0; i <= n; i++) {
-    const l = s.slice(0, i),
-      r = s.slice(i)
-    if (i < n) {
-      if (s[i - 1] !== s[i]) visit(l + r.slice(1), s[i + 1] === s[i] ? 2 : 1)
-      if (i + 1 < n && s[i] !== s[i + 1]) visit(l + s[i + 1] + s[i] + r.slice(2), 3)
-    }
-    for (let j = 97; j <= 122; j++) {
-      const c = String.fromCharCode(j)
-      if (c !== s[i - 1]) visit(l + c + r, 4)
-      if (i < n && c !== s[i]) {
-        const neighbor = Math.abs(keyboard.indexOf(c) - keyboard.indexOf(s[i])) === 1
-        visit(l + c + r.slice(1), neighbor ? 5 : 6)
-      }
-    }
-  }
-}
 export function candidates(model, text, emit) {
-  if (typeof text !== "string" || !text || text.length > 512) return
   const {
     airports,
     centers,
@@ -254,12 +234,15 @@ export function candidates(model, text, emit) {
   const completeName =
     whole && lookup(tables[0], whole) >= 0 && lookup(tables[2], whole) === (hash(whole, 7491) & 511)
   const options = []
+  const japanese = /[都府県道].+[市区郡町村]/.test(text)
+  const structured = hasNum && (tokens.some((t) => street.has(t)) || /[,;]/.test(text))
+  const allowRepair = !nonPlace.test(text)
   // Forward is synchronous. Reuse the numeric rows across calls while
   // bounding the memory retained after an unusually long address.
   function nextRow() {
     const i = options.length
-    if (i >= 160) return new Float64Array(86)
-    const row = (model.rows[i] ??= new Float64Array(86))
+    if (i >= 160) return new Float64Array(88)
+    const row = (model.rows[i] ??= new Float64Array(88))
     return row.fill(0)
   }
   let qualifiedPlace = false
@@ -270,7 +253,8 @@ export function candidates(model, text, emit) {
   const endCode = Math.max(-1, ...codes.map((c) => compact.lastIndexOf(c.code)))
   // 0–58 describe the span and its hints. 59–67 add postal and sight
   // evidence. 68–81 cover agreement, address structure and script.
-  // The CJK suffix flag at 82 is used only in the final scoring rules.
+  // 82–87 are rule-only flags: CJK suffix, precise postcode, agreement
+  // on a full name, house number, rural locality and Japanese municipality.
   function collect(f, lat, lng, country, i, j, two, code) {
     const suffixCC = +(suffix?.hint.includes(country) ?? false)
     const outside = +((suffix && suffix.i > j) || false)
@@ -432,6 +416,8 @@ export function candidates(model, text, emit) {
       features[65] = +(poi?.kind === 1)
       features[66] = +(poi?.kind === 2)
       features[67] = +(poi?.kind === 3)
+      features[86] = +(poi?.kind === 5)
+      features[87] = +(japanese && cc === "JP" && i > 0 && /[市区町村]$/.test(parts[j][0]))
       collect(features, poi?.lat ?? lat[id], poi?.lng ?? lng[id], cc, i, j, edit === 7)
     }
     function match(s, edit, alias = false) {
@@ -462,7 +448,11 @@ export function candidates(model, text, emit) {
           .map((m) => m[0])
           .join(" "),
       )
-      if (single && hasNum) poi = sight(text) ?? poi
+      if (single && (hasNum || /[、・市区県郡都府省州道町]/.test(text))) poi = sight(text) ?? poi
+      if (single && !poi && /^[ァ-ヿー]{3,}$/.test(text)) {
+        const state = sight(text + "州")
+        if (state?.kind === 2) poi = state
+      }
       if (single && !poi && n > 1) {
         const stripped = text
           .replace(/^\d+[a-z]?\s+/i, "")
@@ -493,11 +483,15 @@ export function candidates(model, text, emit) {
     if (!exact && /[市区區县県縣郡都府省州道镇鎮村町街路里鄉乡시군구]$/.test(key) && key.length > 2) {
       const root = key.replace(/(?:특별자치시|특별시|광역시|.)$/, "")
       aliasHit = match(root, 0, true) || aliasHit
+      if (japanese && i > 0 && j === i) {
+        const town = sight(parts[i][0].slice(0, -1))
+        if (town?.country === "JP") add(-1, 0, false, 0, 0, false, 4, town)
+      }
     }
     if (!completeName && !exact && !aliasHit && key.length >= 4 && unknown === 0)
       exact = match(key + "city", 1)
-    if (!exact && !aliasHit && single && key.length >= 5 && key.length <= 14) {
-      edits(key, (s, op) => {
+    if (!exact && !aliasHit && single && !structured && !landmark && key.length >= 5 && key.length <= 14) {
+      edits(key, model.spell, (s, op) => {
         if (op === 3 || op === 2 || op === 4) {
           if (!possible(s + "city", model.spell)) return
           const v = lookup(tables[0], s + "city")
@@ -526,6 +520,8 @@ export function candidates(model, text, emit) {
     if (
       !completeName &&
       !crossesHint &&
+      // A miss on an entire street + locality is not a misspelled town.
+      !(structured && (single || localStreet || bounds.indexOf(1, i + 1) <= j)) &&
       (!exact || (known && !resolved)) &&
       unknown === 0 &&
       n < 12 &&
@@ -535,19 +531,20 @@ export function candidates(model, text, emit) {
     ) {
       let one = false
       if (key.endsWith("city") && key.length > 7) {
-        edits(key.slice(0, -4), (s, op) => {
+        edits(key.slice(0, -4), model.spell, (s, op) => {
           if (possible(s, model.spell) && match(s, op)) one = true
         })
       }
       if (expanded !== key) {
-        edits(expanded, (s, op) => {
+        edits(expanded, model.spell, (s, op) => {
           if (possible(s, model.spell) && match(s, op)) one = true
         })
       }
-      edits(key, (s, op) => {
+      edits(key, model.spell, (s, op) => {
         if (possible(s, model.spell) && match(s, op)) one = true
       })
       if (
+        allowRepair &&
         !landmark &&
         !qualifiedPlace &&
         !resolved &&
@@ -612,15 +609,18 @@ export function create(files) {
   }
   return {
     forward(text) {
+      if (typeof text !== "string" || !text || text.length > 512) return null
+      text = locationText(text)
       let top = -Infinity,
         hit = null,
         features,
         second = -Infinity
       let evidence = 0,
         precisePlace
-      const address =
-        typeof text === "string" && text.length <= 512 && /\d/.test(text) ? addressCountries(text) : null
+      const address = /\d/.test(text) ? addressCountries(text) : null
+      const properName = !address && /^\p{Lu}\p{Ll}/u.test(text)
       const language = address && addressLanguage(text, model.h.profiles)
+      const ruralCA = address?.has("CA") && /\b[a-z]0[a-z] ?\d[a-z]\d\b/i.test(text)
       candidates(model, text, (f, lat, lng, country, i, j, two) => {
         const full = f[3],
           edit = f[21],
@@ -644,7 +644,11 @@ export function create(files) {
           }
           if (local && f[18] === 3 && f[20]) score += 0.9
           if (local && f[84] && f[18] && f[12]) score += 1
-          if (local) score += airport ? 3 : f[26] ? 7.9 : 9.4
+          if (local) score += airport ? 3 : f[26] ? 9 : 10.4
+          // For homonyms, two independent indexes placing the same
+          // name nearby outweigh a population-only tie breaker.
+          if (properName && f[84]) score += f[27] ? 1 : 4.5
+          if (properName && sight && !f[13] && !f[30] && !f[86] && !f[47]) score += 2
         }
         if (f[34] && f[32] && local) score += edit ? 3 : 8
         if (full && !edit && local && f[2] && !f[26] && !f[8] && !f[47] && !f[12]) score += 1.5
@@ -659,7 +663,7 @@ export function create(files) {
           if (f[9] <= 2 && / (?:international |regional )?airport$/i.test(text)) score += 4 + f[18]
         }
         if (edit) {
-          if (two) score -= 1.5
+          if (two) score += full ? 2 : -1.5
           if (f[34] && f[32] && !f[8]) score += 2.5
           if (f[49] || f[50]) score -= 1.3
           if (f[32] && f[34] && !f[8] && (f[24] || f[23] || f[25] || f[22])) score += 1.5
@@ -670,7 +674,7 @@ export function create(files) {
           if (f[18]) score += 0.5
           if (f[23] && f[18] >= 2 && full && !two && !f[8]) score += 2
           if (f[15] && f[32] && f[6] && f[7]) score += 2
-          if (full && !f[26]) score += 0.75 + 0.8 * f[23] + 0.8 * f[22] + 0.5 * f[25]
+          if (full && !f[26]) score += 1.65 + 0.8 * f[23] + 0.8 * f[22] + 0.5 * f[25]
         }
         if (sight) {
           // Prefer a well-known landmark to a homonymous small town.
@@ -714,6 +718,10 @@ export function create(files) {
         if (f[82] && !edit && !f[38] && !full) score += 6
         if (address) {
           if (!full && !f[83]) score += language(country)
+          // Rural Canadian forward sortation areas can cover hundreds of
+          // kilometres. Prefer a named locality within the same area.
+          if (ruralCA && country === "CA" && !edit && !code && !f[12] && f[69] && (f[42] || f[4] || f[15]))
+            score += 26
           if (f[59] && f[75] && !f[60] && !f[68] && f[0] >= 0.5) {
             if (f[72] || address.has(country)) score += 2
             if (f[79] && f[81]) score += 2
@@ -779,6 +787,18 @@ export function create(files) {
             if (f[0] < 0.5 && !f[61]) score -= 5
           } else if (f[9] && f[8]) score += f[5] + f[42] + f[43] - f[44] + f[72]
         }
+        // A region is context for a town, even when the local spelling
+        // is absent from the administrative dictionary.
+        if (!full && !edit && !code) {
+          if (f[66] && f[5] && f[47] && f[71]) score -= 8
+          if (f[6] && f[7] && f[47] && !f[5] && !f[12] && (local || f[65]) && f[71])
+            score += 3 + 2 * f[68]
+          if (f[87]) score += 14
+          if (f[86]) score += (f[5] || (f[6] && f[7]) ? 10 : 4) + 2 * (f[69] + f[68])
+          if (country === "IT" && !f[5] && f[68] && (address?.has(country) || /\(.*\)$/.test(text))) score += 7
+        }
+        if (full && f[86]) score += 6
+        if (full && sight && f[65] && !f[8] && !f[47] && !f[30] && !f[13] && f[27]) score += 2
         if (score > top) {
           if (hit && (hit.lat !== lat || hit.lng !== lng)) second = top
           top = score

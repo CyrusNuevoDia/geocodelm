@@ -101,7 +101,6 @@ function repair(s, spell, visit) {
       if (mask & (1 << y) && spell[mid] & (1 << x))
         search(i + 2, (mid * 27 + x) % contexts, word + s[i + 1] + s[i], left - 1)
     }
-    const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
     for (let bits = mask & ~1; bits; bits &= bits - 1) {
       const c = 31 - Math.clz32(bits & -bits)
       const ch = String.fromCharCode(c + 96)
@@ -125,6 +124,36 @@ function possible(s, spell) {
   }
   return (spell[prefix] & 1) !== 0
 }
+
+const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
+function edits(s, spell, visit) {
+  const n = s.length
+  if (n < 3 || n > 34 || /[^a-z]/.test(s)) return
+  let prefix = 0
+  for (let i = 0; i <= n; i++) {
+    const mask = spell[prefix]
+    const l = s.slice(0, i),
+      r = s.slice(i)
+    if (i < n) {
+      if (s[i - 1] !== s[i]) visit(l + r.slice(1), s[i + 1] === s[i] ? 2 : 1)
+      if (i + 1 < n && s[i] !== s[i + 1]) visit(l + s[i + 1] + s[i] + r.slice(2), 3)
+    }
+    // Only emit letters that can follow this prefix in a canonical
+    // name. After the first impossible transition, later edits are futile.
+    for (let bits = mask & ~1; bits; bits &= bits - 1) {
+      const j = 96 + 31 - Math.clz32(bits & -bits)
+      const c = String.fromCharCode(j)
+      if (c !== s[i - 1]) visit(l + c + r, 4)
+      if (i < n && c !== s[i]) {
+        const neighbor = Math.abs(keyboard.indexOf(c) - keyboard.indexOf(s[i])) === 1
+        visit(l + c + r.slice(1), neighbor ? 5 : 6)
+      }
+    }
+    const next = s.charCodeAt(i) - 96
+    if (!(mask & (1 << next))) break
+    prefix = (prefix * 27 + next) % contexts
+  }
+}
 // Postal abbreviations disappear in datasets that store numeric admin IDs.
 // Scope them to their country, since e.g. WA and PA have multiple meanings.
 const adminCodes = {
@@ -137,6 +166,21 @@ for (const cc in adminCodes) {
   const codes = new Map()
   for (let i = 0; i < pairs.length; i += 2) codes.set(pairs[i], pairs[i + 1])
   adminCodes[cc] = codes
+}
+
+// Local administrative names absent from the English region labels.
+const localRegions = {
+  DE: {
+    bavaria: "bayern",
+    northrhinewestphalia: "nordrheinwestfalen",
+    hesse: "hessen",
+    saxony: "sachsen",
+    lowersaxony: "niedersachsen",
+    saxonyanhalt: "sachsenanhalt",
+    thuringia: "thuringen",
+  },
+  CL: { loslagosregion: "lagos", santiagometropolitan: "santiago" },
+  IT: { piedmont: "piemonte", tuscany: "toscana", lombardy: "lombardia", sicily: "sicilia" },
 }
 // A weak country prior for addresses containing no distinctive road type.
 // Compare letter pairs with the global background. Saturate long streets
@@ -338,9 +382,41 @@ function genericPhrase(s) {
 const nonPlace =
   /^(?:a|an|the|and|or|of|in|it|to|for|from|at|me|my|we|you|us|is|as|be|on|off|no|yes|hi|ok|am|are|do|can|go|if|so|all|not|out|by|who|where|what|when|how|why|that|this|here|there|home|work|none|null|test|unknown|undefined|remote|office|online|world|worldwide|earth|mars|anywhere|somewhere|everywhere|nowhere|other|private|personal|default|city|town|country|state|location|address|street|road|place|region|airport|station|downtown|central|north|east|south|west|near me|new|old|main|park|neighborhood|hotel|restaurant|market|shop|store|bank|university|church|school|hospital|library|museum|coffee|bar|cafe|pub|building|house|company|business|football|music|food|water|river|ocean|sea|lake|mountain|beach|hill|garden|sun|king|queen|apple|orange|green|red|blue|white|black|brown|happy|love|hello|hello world|day|today|now|time|data|name|search|map|travel|google|facebook|amazon|microsoft|netflix|youtube|abc|xyz|n\/a)$/i
 const prose =
-  /\b(?:inc|ltd|llc|gmbh|corp|corporation|limited|team|group|studio|software|project|official|support|service|services|company|technologies|delivery|today|tomorrow|online|worldwide|here|there|anywhere|nowhere|near me|please|welcome|available|found|unknown|undefined|address|location|test|hello|thank|thanks|where|what|when|how|want|looking|live|best|very|just|call|meet|email|phone|click|visit|website|open now)\b/i
-function confidence(text, f, evidence, top, second) {
-  const s = text.trim()
+  /\b(?:inc|ltd|llc|gmbh|corp|corporation|limited|team|group|studio|software|saas|project|official|support|service|services|company|technologies|delivery|today|tomorrow|online|worldwide|here|there|anywhere|nowhere|near me|please|welcome|available|found|unknown|undefined|address|location|test|hello|thank|thanks|where|what|when|how|want|looking|live|best|very|just|call|meet|email|phone|click|visit|website|open now)\b/i
+const legalStrip =
+  /\b(?:incorporated|inc|ltd|limited|corp(?:oration)?|gmbh|ll[cp]|plc|sarl|srl|s\.a|b\.v|sp\.? z o\.?o|holdings|partners|advis[eo]rs|technologies|logistics|consulting|ventures|capital management)\.?$/i
+const business =
+  /\b(?:incorporated|inc|ltd|limited|corp(?:oration)?|gmbh|ll[cp]|plc|sarl|srl|s\.?a|b\.?v|ag|ab|as|sp\.? z o\.?o|holdings|partners|advis[eo]rs|technologies|logistics|consulting|ventures|capital management)\.?$/i
+const commercial =
+  /\b(?:saas|company|solutions|enterprises|holdings|systems|partners|consulting|logistics|software|agency|ventures|capital|technologies|tech|digital|media|studios?|group|services|industries|foundation|association|productions?)\b/i
+const identifier =
+  /^(?:inv(?:oice)?|order|ticket|sku|acct|account|po|ref|id|vat|case|item|serial|tracking|customer|product|receipt|booking|reservation|sha\d*|bestellung|注文番号)[\s#.:/_-]+(?!box\b)(?=\w*\d)[\w#./ -]+$/i
+const workMode =
+  /^(?:remote|hybrid|distributed|wfh|work from home|sales team|virtual|flexible)(?:$|\s*[-–—(/]|\s+(?:in|only|team)\b)/i
+const quantity = /^\d+(?:\.\d+)?\s*(?:[kmgt]i?b|kg|lbs?|m²|cm|km|hz|mhz|ghz)$/i
+
+function locationText(text) {
+  let s = text.trim()
+  // Drop a business recipient only if a house number or separate street
+  // and locality fields follow it.
+  const comma = s.indexOf(",")
+  if (comma > 0 && legalStrip.test(s.slice(0, comma)) && /[\d,]/.test(s.slice(comma + 1)))
+    s = s.slice(comma + 1).trim()
+  if (s.startsWith("<")) s = s.replace(/^<([a-z]+)>([^<>]+)<\/\1>$/i, "$2")
+  if (s.includes("&")) s = s.replace(/&([aeiouAEIOU])(?:uml|acute|grave|circ|tilde);/g, "$1")
+  if (s.includes("Ã")) s = s.replace(/Ã([\x80-\xbf])/g, (_, c) => String.fromCharCode(c.charCodeAt(0) + 64))
+
+  // Extract a proper name after a locative preposition in running prose.
+  // A lowercase lead-in avoids splitting names like San Casciano in Val di Pesa.
+  if (!/[@:/\d]/.test(s) && !business.test(s) && !workMode.test(s)) {
+    const place =
+      /(?:^|\s)\p{Ll}{2,}\s+(?:in|to|en|em|di|ở|в)\s+(\p{Lu}[\p{L}\p{M}’-]+(?: +\p{Lu}[\p{L}\p{M}’-]+)*)/u.exec(s)
+    if (place) return place[1]
+  }
+  return s.replace(/^(?:ex-|我住在|我来自|我來自|אני גר ב)/, "")
+}
+
+function confidence(s, f, evidence, top, second) {
   const full = f[3],
     edit = f[21],
     rank = f[18],
@@ -363,19 +439,39 @@ function confidence(text, f, evidence, top, second) {
   // Give administrative context priority over incidental matches in prose.
   // A postal token alone needs its original national format or an exact ZIP.
   if (/^(.)\1{3,}$|([a-z])\2{3}|@|https?:|www\.|\.(?:com|org|net)\b/i.test(s)) return 0.01
+  if (identifier.test(s) || workMode.test(s) || quantity.test(s)) return 0.01
+  // AG, AB, SA, BV and AS can also be region or country codes. Only accept
+  // these as qualifiers when the matched locality or postcode corroborates them.
+  if (
+    business.test(s) &&
+    !(/(?:,|\s)[a-z]{2}\.?$/i.test(s) && !edit && (aligned || (qualified && f[17] && (f[78] || f[15] || f[68] >= 1 || postal))))
+  )
+    return 0.02
+  if (!edit && f[47] && f[6] && f[7] && f[17] && f[32]) return 0.95
+  const standalone = full && !edit && !f[8]
+  if (standalone && !f[26] && !poi && ((rank && named && f[84]) || (f[2] && (rank >= 2 || f[84]))))
+    return 0.88
+  // The sight normalizer drops articles in many languages. In mixed
+  // scripts this can leave only a personal name matching a small town.
+  if (standalone && f[65] && f[64] < 1 && !f[84] && f[27] && /[a-z]/i.test(s))
+    return 0.06
+  // An exact major city can precede delivery instructions or a unit number,
+  // but reject commercial or SaaS labels unless corroborated as an address.
+  if (!standalone && !edit && rank >= 2 && f[4] && !f[26] && f[7] && !f[16] && !postal && !commercial.test(s)) return 0.72
+  if (!edit && f[27] && f[47] && f[4] && f[7] && letters >= 3) return 0.72
+  if (!edit && f[8] && (f[87] || (rank && f[42] && f[43]) || (f[69] && f[70] === 2))) return 0.91
+  if (f[86] && (full || f[42] || (f[5] && f[43]) || aligned)) return 0.73
   // A region or a comma-delimited country code can itself be an
   // ordinary word (East Java, Petaling Jaya, MY).
   if (full && !edit && !f[8] && f[13] && (f[38] || f[66]) && f[2]) return 0.94
-  if (qualified && !edit && f[32] && f[47] && f[72] && (rank || letters >= 4)) return 0.96
   if (aligned && !edit && rank && f[15] && f[32]) return 0.95
   if (/^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|n[./ ]?a|[a-z]+\d{1,3}|(\w+)\s+\1)$/i.test(s) && !f[83]) return 0.03
-  const standalone = full && !edit && !f[8]
   const airport = (f[67] || f[39]) && (f[40] || f[64] > 1 || /airport/i.test(s))
   const region = f[37] || f[38] || f[66]
   const major = rank >= 2 || (poi && f[64] >= 1.5)
   const strong = rank || region || airport || (poi && f[64] >= 1)
   if (
-    /\b(?:news|post|times|daily|maps|athletics|sports|league|players|game|media|banking|dollars?|stock|stocks|price|app|book|movies?|songs?|lyrics|football|basketball|soccer|flight|travel|food|pizza|cuisine|shopping|restaurants?|hotels?|united fc|fc|ltd|inc|llc|corp|group|systems|solutions|partners|consulting|insurance|finance|investments|industries|foundation|association|digital|agency|studio|studios|technologies|tech|production|productions|enterprises|online|incorporated)\b/i.test(
+    /\b(?:news|post|times|daily|maps|athletics|sports|league|players|game|media|banking|dollars?|stock|stocks|price|app|book|movies?|songs?|lyrics|football|basketball|soccer|flight|travel|food|pizza|cuisine|shopping|restaurants?|hotels?|united fc|fc|ltd|inc|llc|corp|group|systems|solutions|partners|consulting|insurance|finance|investments|industries|foundation|association|digital|agency|studio|studios|technologies|tech|production|productions|enterprises|online|incorporated|saas|company|software)\b/i.test(
       s,
     ) &&
     !(standalone && poi && f[2] && f[64] >= 1.5) &&
@@ -464,7 +560,7 @@ function confidence(text, f, evidence, top, second) {
     if (letters <= 3) {
       if (/^([A-Z])\1+$/.test(s) && !f[37]) return 0.04
       if (/^[a-z]+$/.test(s) && f[26] && !f[84] && !region && !f[45]) return 0.06
-      if (rank >= 2 || (f[84] && (named || (f[40] && major)))) return 0.91
+      if ((rank && named && !f[26]) || rank >= 2 || (f[84] && (named || (f[40] && major)))) return 0.91
       return f[40] &&
         ((f[37] && letters > 2) ||
           (airport && major) ||
@@ -478,7 +574,7 @@ function confidence(text, f, evidence, top, second) {
     // corroborated match, a proper name, or an explicit regional hint.
     if (evidence & 2 && !f[12] && (named || f[40] || f[13] || f[2] || letters >= 7)) return 0.86
     if (letters >= 5 && named && (strong || f[65])) return 0.64
-    if (f[26] && named && !f[20] && f[54]) return 0.65
+    if (f[26] && named && !f[20] && letters >= 6) return 0.65
     return 0.09
   }
   if (full && edit && !f[8]) {
@@ -494,7 +590,7 @@ function confidence(text, f, evidence, top, second) {
   }
   if (f[82] || (airport && landmark)) return 0.94
   if (aligned && (f[47] || f[32] || rank || international)) return 0.88
-  if (!edit && (f[47] || international || f[11]) && (rank || letters >= 5) && !f[12] && !f[30]) return 0.76
+  if (!edit && (f[47] || (international && f[32]) || f[11]) && (rank || letters >= 5) && !f[12] && !f[30]) return 0.76
   // Matching just "park" or "station" says nothing about an
   // unrecognized name in front of it.
   if (!edit && strong && landmark && letters >= 4 && (rank || major) && (f[2] || f[4])) return 0.74
@@ -646,17 +742,17 @@ function openSights(bytes) {
     }
   }
   p += count * 7
-  const offsets = new Uint32Array(8193)
+  const offsets = new Uint32Array(16385)
   const buckets = p
-  for (let i = 0, b = 0, h = 0; h < 524288; b++) {
+  for (let i = 0, b = 0, h = 0; h < 1048576; b++) {
     if (bytes[p + (b >> 3)] & (1 << (b & 7))) i++
     else if (!(++h & 63)) offsets[h >> 6] = i
   }
-  p += Math.ceil((n + 524288) / 8)
+  p += Math.ceil((n + 1048576) / 8)
   const low = new DataView(bytes.buffer, bytes.byteOffset + p, bytes.length - p)
   return (name) => {
     const k = print(name),
-      h = k >>> 9
+      h = k >>> 8
     // The bucket bitmap is unary. Sample one starting position per 64
     // buckets and scan only the tail of that block.
     let j = offsets[h >> 6],
@@ -666,12 +762,12 @@ function openSights(bytes) {
       else skip--
     }
     for (; bytes[buckets + (bit >> 3)] & (1 << (bit & 7)); bit++, j++) {
-      const pos = j * 28,
+      const pos = j * 26,
         off = pos >> 3,
         shift = pos & 7,
         v = low.getUint32(off, true) >>> shift
-      if ((v & 511) !== (k & 511)) continue
-      const id = (v >>> 9) & 524287
+      if ((v & 255) !== (k & 255)) continue
+      const id = (v >>> 8) & 262143
       let y = ys[id >> 5],
         x = xs[id >> 5]
       for (let i = (id & ~31) + 1; i <= id; i++) {
@@ -1127,6 +1223,8 @@ function unpack(bytes) {
     hint(name, i)
     hint(code, i)
     hint(adminCodes[cc]?.get(name), i)
+    hint(localRegions[cc]?.[name], i)
+    if (cc === "EE") hint(name.replace(/maa$/, "") + "maakond", i)
     if (cc === "CA" || cc === "AU") hint(regionCodes[name], i)
     const simple = name.replace(
       /(region|province|oblast|district|governorate|county|prefecture|state|department)$/,
@@ -1187,29 +1285,7 @@ function unpack(bytes) {
     data,
   }
 }
-const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
-function edits(s, visit) {
-  const n = s.length
-  if (n < 3 || n > 34 || /[^a-z]/.test(s)) return
-  for (let i = 0; i <= n; i++) {
-    const l = s.slice(0, i),
-      r = s.slice(i)
-    if (i < n) {
-      if (s[i - 1] !== s[i]) visit(l + r.slice(1), s[i + 1] === s[i] ? 2 : 1)
-      if (i + 1 < n && s[i] !== s[i + 1]) visit(l + s[i + 1] + s[i] + r.slice(2), 3)
-    }
-    for (let j = 97; j <= 122; j++) {
-      const c = String.fromCharCode(j)
-      if (c !== s[i - 1]) visit(l + c + r, 4)
-      if (i < n && c !== s[i]) {
-        const neighbor = Math.abs(keyboard.indexOf(c) - keyboard.indexOf(s[i])) === 1
-        visit(l + c + r.slice(1), neighbor ? 5 : 6)
-      }
-    }
-  }
-}
 function candidates(model, text, emit) {
-  if (typeof text !== "string" || !text || text.length > 512) return
   const {
     airports,
     centers,
@@ -1277,12 +1353,15 @@ function candidates(model, text, emit) {
   const completeName =
     whole && lookup(tables[0], whole) >= 0 && lookup(tables[2], whole) === (hash(whole, 7491) & 511)
   const options = []
+  const japanese = /[都府県道].+[市区郡町村]/.test(text)
+  const structured = hasNum && (tokens.some((t) => street.has(t)) || /[,;]/.test(text))
+  const allowRepair = !nonPlace.test(text)
   // Forward is synchronous. Reuse the numeric rows across calls while
   // bounding the memory retained after an unusually long address.
   function nextRow() {
     const i = options.length
-    if (i >= 160) return new Float64Array(86)
-    const row = (model.rows[i] ??= new Float64Array(86))
+    if (i >= 160) return new Float64Array(88)
+    const row = (model.rows[i] ??= new Float64Array(88))
     return row.fill(0)
   }
   let qualifiedPlace = false
@@ -1293,7 +1372,8 @@ function candidates(model, text, emit) {
   const endCode = Math.max(-1, ...codes.map((c) => compact.lastIndexOf(c.code)))
   // 0–58 describe the span and its hints. 59–67 add postal and sight
   // evidence. 68–81 cover agreement, address structure and script.
-  // The CJK suffix flag at 82 is used only in the final scoring rules.
+  // 82–87 are rule-only flags: CJK suffix, precise postcode, agreement
+  // on a full name, house number, rural locality and Japanese municipality.
   function collect(f, lat, lng, country, i, j, two, code) {
     const suffixCC = +(suffix?.hint.includes(country) ?? false)
     const outside = +((suffix && suffix.i > j) || false)
@@ -1455,6 +1535,8 @@ function candidates(model, text, emit) {
       features[65] = +(poi?.kind === 1)
       features[66] = +(poi?.kind === 2)
       features[67] = +(poi?.kind === 3)
+      features[86] = +(poi?.kind === 5)
+      features[87] = +(japanese && cc === "JP" && i > 0 && /[市区町村]$/.test(parts[j][0]))
       collect(features, poi?.lat ?? lat[id], poi?.lng ?? lng[id], cc, i, j, edit === 7)
     }
     function match(s, edit, alias = false) {
@@ -1485,7 +1567,11 @@ function candidates(model, text, emit) {
           .map((m) => m[0])
           .join(" "),
       )
-      if (single && hasNum) poi = sight(text) ?? poi
+      if (single && (hasNum || /[、・市区県郡都府省州道町]/.test(text))) poi = sight(text) ?? poi
+      if (single && !poi && /^[ァ-ヿー]{3,}$/.test(text)) {
+        const state = sight(text + "州")
+        if (state?.kind === 2) poi = state
+      }
       if (single && !poi && n > 1) {
         const stripped = text
           .replace(/^\d+[a-z]?\s+/i, "")
@@ -1516,11 +1602,15 @@ function candidates(model, text, emit) {
     if (!exact && /[市区區县県縣郡都府省州道镇鎮村町街路里鄉乡시군구]$/.test(key) && key.length > 2) {
       const root = key.replace(/(?:특별자치시|특별시|광역시|.)$/, "")
       aliasHit = match(root, 0, true) || aliasHit
+      if (japanese && i > 0 && j === i) {
+        const town = sight(parts[i][0].slice(0, -1))
+        if (town?.country === "JP") add(-1, 0, false, 0, 0, false, 4, town)
+      }
     }
     if (!completeName && !exact && !aliasHit && key.length >= 4 && unknown === 0)
       exact = match(key + "city", 1)
-    if (!exact && !aliasHit && single && key.length >= 5 && key.length <= 14) {
-      edits(key, (s, op) => {
+    if (!exact && !aliasHit && single && !structured && !landmark && key.length >= 5 && key.length <= 14) {
+      edits(key, model.spell, (s, op) => {
         if (op === 3 || op === 2 || op === 4) {
           if (!possible(s + "city", model.spell)) return
           const v = lookup(tables[0], s + "city")
@@ -1549,6 +1639,8 @@ function candidates(model, text, emit) {
     if (
       !completeName &&
       !crossesHint &&
+      // A miss on an entire street + locality is not a misspelled town.
+      !(structured && (single || localStreet || bounds.indexOf(1, i + 1) <= j)) &&
       (!exact || (known && !resolved)) &&
       unknown === 0 &&
       n < 12 &&
@@ -1558,19 +1650,20 @@ function candidates(model, text, emit) {
     ) {
       let one = false
       if (key.endsWith("city") && key.length > 7) {
-        edits(key.slice(0, -4), (s, op) => {
+        edits(key.slice(0, -4), model.spell, (s, op) => {
           if (possible(s, model.spell) && match(s, op)) one = true
         })
       }
       if (expanded !== key) {
-        edits(expanded, (s, op) => {
+        edits(expanded, model.spell, (s, op) => {
           if (possible(s, model.spell) && match(s, op)) one = true
         })
       }
-      edits(key, (s, op) => {
+      edits(key, model.spell, (s, op) => {
         if (possible(s, model.spell) && match(s, op)) one = true
       })
       if (
+        allowRepair &&
         !landmark &&
         !qualifiedPlace &&
         !resolved &&
@@ -1621,7 +1714,7 @@ export async function open(input) {
 export function create(files) {
   const input = files["model.bin"]
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input)
-  if (bytes.length !== 14188186) throw Error("Missing or truncated model.bin")
+  if (bytes.length !== 13222636) throw Error("Missing or truncated model.bin")
   const model = unpack(bytes)
   const net = {"rows":[[0.009521,17,31,1,60,11,1,17,8,28,5,-8,-13,49,-46,-9,-12,10,-4,39,-53,-27,-14,-20,-52,-2,-14,1,-35,16,-30,11,-3,58,-18,52,0,-19,-24,-119,-62,64,-13,41,38,-1,3,-4,19,12,32,-8,-16,31,27,50,11,1,21,-6,-6,26,12,55,45,-58,15,-49,-13,34,-127,81,54,-25,-10,-23,-116,50,-14,-4,-43,7,16,18],[0.0011986,28,66,14,-3,-8,42,41,35,55,-13,28,56,46,-9,6,13,-46,55,-4,6,-39,-9,-15,35,36,-43,6,49,-5,79,34,-11,-18,46,28,-11,37,-97,-6,-65,-19,28,50,66,19,-4,1,29,32,29,-82,71,61,22,44,36,56,127,49,-36,-38,-78,60,1,-37,-25,-13,21,-51,-21,-10,-93,-20,25,-23,51,109,-55,52,34,21,9,-24],[-0.0032601,2,16,11,16,23,13,-9,7,-21,18,10,7,-24,10,50,-12,-77,-5,-4,30,8,20,7,-63,-3,8,-6,36,-59,21,20,-29,11,-20,37,10,-20,0,52,-53,-33,-8,-14,-2,7,-17,-15,14,-9,-8,12,-20,12,-36,2,-9,4,-24,20,94,0,42,-2,26,6,-42,-1,-127,62,-14,-5,21,32,-19,16,41,-50,9,5,3,28,5,-78],[-0.0006968,21,5,7,-22,22,-15,-7,-12,-17,15,12,-1,7,13,18,10,3,24,-9,-5,58,15,-14,-3,-75,18,-71,-54,62,26,5,90,24,-1,-10,20,-42,71,44,58,41,25,-35,-12,-39,44,-85,-20,26,-8,55,-86,-2,-33,-5,18,-4,-18,-30,-53,47,127,-46,-14,12,8,-19,-18,34,25,3,88,24,5,50,-97,-45,57,21,-45,-13,-56,-46],[-0.0032012,3,42,20,60,19,-16,-35,11,-27,70,6,13,39,7,44,-8,46,-28,-18,50,56,6,64,-53,27,63,18,83,41,9,-7,64,34,-33,69,2,2,52,109,101,37,-21,-39,28,49,15,34,6,6,12,80,32,26,-2,-62,-32,57,-74,-8,-23,50,69,-51,20,64,57,60,41,-39,51,37,127,15,-11,32,-41,-25,46,41,-22,20,-3,30],[-0.0043562,10,9,-25,-32,52,23,22,4,26,8,-9,-27,35,-40,42,-16,36,-41,-49,-60,82,34,13,-42,-62,21,-13,-53,15,-31,20,-92,-9,19,-17,6,127,-50,-23,22,-73,28,6,0,19,-21,6,-54,2,0,0,23,-21,16,28,37,-22,-36,-21,-53,6,69,39,1,38,-75,37,-31,-81,11,0,68,-5,5,3,63,-72,3,-57,-20,-7,-20,-9],[-0.0204984,16,-18,23,-21,16,8,12,-2,-9,-7,4,5,-34,-17,30,-15,-5,-8,-73,-55,-35,4,-20,-17,43,14,7,-33,-13,29,40,-61,60,-1,-20,1,-39,-3,-127,-17,-9,16,5,-16,8,-35,-52,-35,33,-6,-21,-21,-22,-75,17,7,-9,1,-10,55,32,19,-104,7,-56,-31,-67,-41,88,1,11,-3,-13,-51,41,34,17,-79,-5,-1,-18,-1,16],[-0.008786,10,-4,10,34,13,0,6,0,-1,-4,9,2,55,3,14,-12,37,22,-37,-23,37,17,24,15,22,23,22,31,33,10,-5,29,47,4,16,-5,-11,44,-33,27,8,-9,-10,11,-6,-6,-72,-11,18,-37,29,6,-26,4,7,-7,5,-2,-5,-31,24,25,-10,4,17,2,-9,44,-37,-20,54,-127,3,-28,-3,15,-18,24,-10,14,20,-1,24],[0.0253084,-12,-16,-50,17,31,10,-5,1,-6,11,-19,9,26,2,12,4,-10,-12,-25,11,-12,2,-6,-5,30,31,5,24,39,-41,-45,30,-51,13,-44,6,-12,-63,21,8,37,47,-16,-4,-22,12,-4,-25,-2,5,-42,-11,-13,-15,13,0,-9,-30,-3,10,16,-82,53,7,-76,16,36,27,25,-38,127,-21,10,30,0,23,27,-21,-29,11,24,-13,8],[-0.0032714,-10,49,21,15,-20,11,0,-3,-23,32,1,-16,29,46,37,-49,-62,47,-39,-13,11,-30,-5,-1,21,59,14,20,44,13,-16,54,-2,-15,-116,-59,24,25,-40,38,-71,-90,-61,68,10,12,43,41,31,14,-23,-58,6,-38,18,42,24,14,27,60,7,9,-17,-4,24,28,3,69,27,-17,28,-41,-85,-21,48,127,-30,40,-1,39,50,-4,-12],[0.0136182,3,-24,0,-127,-4,-6,2,7,1,1,-12,-1,-9,-49,-64,10,23,-19,24,-8,18,-29,-36,46,22,-28,-36,-35,-59,11,6,11,0,1,-14,9,-66,-7,27,12,-45,-37,-49,27,8,-9,28,13,-12,-39,-56,-55,16,6,9,9,28,5,-4,-79,-13,-3,20,-9,8,-7,24,44,-7,-13,-30,-17,-11,-6,8,99,-20,-34,4,29,33,-22,-10],[-0.0143774,9,-25,13,-9,2,-7,7,6,3,6,12,11,1,12,3,6,-68,2,17,-30,6,-2,7,12,8,-2,10,-26,17,22,-6,15,15,-1,0,14,-21,-53,51,-110,-2,8,-16,8,-23,36,-127,-73,-32,14,7,9,29,7,2,-4,18,16,0,9,25,5,-1,13,26,14,1,-18,27,-3,-16,8,-12,-9,17,-7,2,9,-5,-9,2,10,1],[-0.0027992,15,-13,15,-25,12,-1,8,6,3,39,-13,17,1,-11,65,-21,-127,-39,2,15,9,22,-7,1,42,-5,15,10,27,21,-2,21,-25,10,-28,4,20,-3,-72,16,-40,-57,-28,44,22,-5,105,26,-36,-4,-30,7,45,-12,0,-2,35,-2,-3,42,52,17,6,39,26,-8,26,-76,28,-74,20,79,17,8,47,3,-23,39,17,14,37,31,45],[-0.0000808,28,-18,27,26,30,17,13,-8,7,20,20,-13,13,-2,13,-13,9,-4,-47,-16,51,42,30,-46,-56,26,-26,18,33,26,4,22,52,7,10,-11,-19,56,74,79,-15,13,-37,-55,17,-37,-117,-39,24,-11,50,-34,-13,6,-1,-18,-32,-30,-28,92,58,127,-33,45,5,-11,5,-15,26,14,-30,89,41,-31,13,23,-78,36,-18,10,9,1,19],[-0.028902,37,-96,20,15,-6,-1,7,-5,3,3,3,-2,7,45,-11,2,-7,21,-9,-4,-17,-9,18,27,-2,-11,1,-23,11,9,61,0,20,2,-24,23,4,108,-59,-7,-33,-52,4,-70,-16,-26,-31,-16,-3,-127,18,14,14,5,21,10,-32,28,9,1,31,25,-6,14,0,-38,21,0,13,-14,-8,6,-3,-20,26,47,-2,52,-6,13,11,9,12],[0.0007896,31,54,13,-18,6,55,43,38,52,-22,25,21,38,14,-14,13,-56,47,8,3,-58,-25,-23,36,63,-40,31,55,22,36,11,-26,15,50,20,1,68,-75,-2,-94,-11,21,72,67,9,-19,20,26,42,30,-104,81,35,26,36,30,58,119,48,-59,-13,-60,119,13,-49,-22,-11,-19,-63,-45,24,-88,-37,16,-6,42,127,-32,49,-4,15,6,-5],[0.0149425,-28,9,-5,34,7,13,-11,-7,-24,-18,35,22,-43,50,8,-30,-17,-34,-79,13,-4,-15,-23,33,2,-5,-6,-8,9,-22,-6,-101,127,35,19,-32,-11,-119,67,22,-65,-34,0,26,-32,-60,23,-11,25,-33,-60,15,-32,-44,-4,-7,13,-29,15,30,19,-30,14,12,16,-4,36,-9,-55,38,-17,-21,4,67,-10,-41,65,99,-19,7,27,24,-13],[-0.0016197,29,48,27,93,29,-9,-6,-25,-36,39,14,-46,11,-10,-51,12,56,-25,-7,-4,60,-43,-12,-41,-15,24,-63,38,74,5,-15,54,78,-21,44,15,37,54,34,52,17,56,-47,-60,28,-58,-13,8,85,36,62,-99,-74,-49,-13,-2,-22,-24,-24,127,51,78,-92,19,66,60,33,52,69,23,10,120,-55,-5,43,49,-55,35,-23,-59,5,-19,44],[-0.013979,14,-68,67,65,3,-4,4,-18,11,7,-12,-3,2,73,6,17,-75,-7,-28,2,-69,-27,77,2,80,71,80,-62,-127,-13,25,47,110,0,-59,-35,-4,-64,4,9,-23,51,16,3,80,-48,-25,21,10,41,35,37,-48,35,-32,-48,9,-4,-5,-10,32,7,-43,8,11,27,-30,5,9,-50,19,-5,-37,-28,-15,84,11,15,8,8,-27,22,2],[0.0195564,-21,19,-78,37,-11,7,-3,-7,-11,-1,2,10,17,50,107,19,-126,-36,-30,19,-6,-4,-6,19,-36,-3,-30,-32,-37,2,-12,43,-42,-12,-4,32,2,-127,-92,13,-4,13,18,-67,-17,-5,-14,21,29,-10,20,6,-29,-7,-4,-19,60,16,-5,7,21,-92,70,13,-1,24,-14,9,17,-48,-1,-6,-34,69,-17,-74,64,-2,4,2,9,-1,18],[-0.0030507,4,20,21,-14,8,-6,-3,13,-19,28,4,-18,-42,2,61,-24,-127,-113,8,28,0,20,-2,-12,40,15,26,-12,0,22,-6,-26,-46,3,0,3,-39,21,-50,33,-50,-15,-29,32,11,-26,106,34,6,-7,-9,-12,29,-26,23,-6,7,-7,-4,17,41,39,-6,43,32,7,39,23,-13,-68,15,41,32,7,49,47,-11,60,2,7,16,30,43],[0.0190377,-19,25,-38,2,-12,6,-14,-1,1,5,-15,-9,63,-35,-25,4,24,-13,1,-6,-47,-23,-20,-9,-3,-42,-13,0,6,11,13,48,-8,20,54,19,-67,25,-43,-51,-9,21,22,10,-3,98,-6,7,1,16,-12,4,-20,28,13,-7,6,0,14,-24,-13,-61,31,5,0,1,12,-31,24,50,-127,16,19,13,-24,-35,32,-37,-1,-2,4,12,-1],[0.0095633,-15,-12,3,57,-4,-21,12,-25,5,10,5,16,36,49,58,-6,47,-20,34,42,10,18,-22,50,15,33,-13,35,108,15,-11,-27,127,19,-16,40,100,69,4,-88,1,-88,16,-33,20,-43,3,-29,18,16,4,-25,-7,-1,-15,-28,-38,37,-46,9,-13,-104,94,18,1,38,21,-74,95,-26,125,-99,-1,17,43,-33,42,83,-26,0,-40,-2,-22],[-0.0175336,8,-14,18,-8,4,4,8,-6,11,-3,-1,9,10,-4,29,-12,-127,-2,-15,-22,35,8,3,8,11,5,11,21,25,-7,29,-34,33,30,2,-14,14,-32,-92,-41,1,10,-14,18,-7,-25,-20,-82,1,-18,2,5,-22,21,8,2,8,5,0,-23,16,16,-31,11,3,-6,-78,-89,28,5,-5,-19,-12,-16,16,-39,-16,-46,5,7,19,0,-22],[-0.0063124,-1,91,-10,23,46,-22,21,-24,2,-9,0,-2,-15,49,53,5,-17,-5,-25,-4,41,-10,-84,-113,-40,-5,-74,-45,-4,30,-5,28,92,3,-29,36,4,57,8,43,2,39,-32,-45,-48,6,-4,58,47,10,-54,-87,-21,-43,-9,8,-36,-2,-51,77,-48,48,58,11,-122,-26,-127,8,38,1,32,93,8,0,19,13,-113,-18,6,4,43,-3,8],[0.0112442,7,6,-12,-83,1,11,14,11,2,-15,11,-13,7,-15,-20,5,-11,8,5,1,-7,10,2,0,23,18,3,37,1,16,16,-12,22,13,0,2,25,-127,20,-47,4,-20,17,14,10,-12,11,5,-6,-7,-1,-6,-5,-27,15,3,18,25,20,-64,-7,-20,27,-25,-27,-2,-7,2,-57,-4,10,-17,-8,2,-8,-4,20,-5,12,6,15,-4,-15],[-0.0118465,-1,17,4,-7,18,11,9,0,14,0,-16,5,2,4,25,-11,-127,-39,3,1,12,11,10,1,17,10,12,36,12,-35,17,27,-24,11,-8,-15,65,-18,72,19,23,-34,-3,39,8,-7,-8,-33,18,2,1,17,-36,15,-14,-6,0,-9,-5,-50,-2,5,-30,-4,27,-19,-3,-62,-94,1,2,37,1,-12,16,28,-18,25,-13,-15,-15,-16,-13],[-0.008361,-4,-2,14,-36,2,5,6,13,14,-39,-5,-5,-45,-90,10,-17,-87,21,-36,-5,4,-7,-18,50,58,-15,21,-57,-11,-2,-24,27,-99,-8,-26,-14,-116,14,-16,25,-21,18,7,27,-127,29,-64,13,43,41,-12,-16,7,35,12,15,51,-6,12,-1,45,27,-67,19,-35,3,6,-6,4,-38,-26,-8,13,-17,11,-86,41,34,34,-49,3,40,30],[-0.0154996,8,-28,-22,-13,-41,-25,11,-11,15,22,0,-6,-11,-10,62,-8,44,-23,15,-14,-71,-63,65,-64,-33,-47,5,28,-6,10,21,7,-74,-19,-7,20,-34,-50,61,23,17,-8,-127,14,-63,24,-56,1,-18,12,116,48,7,22,15,10,26,21,-5,-99,8,6,28,-11,-10,24,-71,-2,42,-8,-27,51,27,14,10,-81,-61,1,-9,-2,30,-2,11],[-0.0138101,13,-30,23,21,12,-7,17,-10,6,-1,4,9,-37,50,12,-4,-28,-51,-17,9,-46,0,6,-5,36,4,0,57,31,28,24,19,10,8,13,-14,4,45,-89,-77,41,-18,6,-23,-19,64,6,-43,57,-19,11,2,-34,-47,10,-26,-9,15,-12,32,24,31,-12,8,27,3,-31,-51,-13,10,46,-55,-9,-41,34,89,-12,-127,-9,-11,24,-5,-3],[0.001267,48,66,30,8,26,32,59,56,47,-23,10,36,8,24,19,2,-53,28,34,20,-50,-17,-8,37,38,-41,3,67,36,77,34,-22,6,61,30,-2,77,-82,17,-69,8,50,59,75,2,-13,-3,0,38,29,-90,82,71,21,66,65,46,127,45,-29,-39,-53,55,-26,-6,-21,11,10,-68,-2,7,-80,-11,16,-16,82,94,-31,68,19,-7,42,-30],[-0.0122749,-7,-36,11,-89,-21,2,-19,-3,-33,14,-4,-4,14,6,-117,-23,-17,-13,-8,2,-1,-37,10,66,-57,-24,1,11,-113,8,-22,-19,127,4,-74,-48,-35,-25,-39,-80,68,16,-87,-84,-21,-2,-124,6,-34,-115,-5,46,-8,-53,-3,1,-62,-12,10,18,40,18,-44,-14,-67,64,62,22,-58,56,-18,-6,31,-39,20,57,41,-1,30,-12,4,-31,2],[0.016224,27,33,1,52,24,20,28,11,20,-17,-2,6,-11,15,-88,22,-8,-36,22,16,-73,-127,-44,26,100,-56,14,-74,-5,44,-20,-73,52,-2,52,-15,10,-110,11,4,-41,-7,6,39,-8,-96,33,-18,-11,-31,-71,-24,-24,-19,-4,-17,-2,27,1,51,16,-17,78,14,-55,-29,-14,-33,-49,-42,-66,18,-23,36,6,-22,37,29,11,-5,33,-7,-1],[-0.0000389,-56,-33,-93,-63,-30,-44,-124,-45,20,17,-21,2,19,-20,-23,-23,33,20,-78,-67,-87,-19,-124,-44,-73,-21,-25,-91,79,-16,-121,31,22,-12,-71,-12,-113,-71,-13,-16,46,-127,95,-86,15,11,-46,18,-11,-27,-73,22,-32,-18,-65,-9,22,-107,6,-105,-60,-28,3,-70,-16,-34,33,-103,-71,-35,9,-118,-50,-81,-120,-14,-41,74,-107,-64,-21,-85,22],[-0.0021075,-4,28,13,-27,11,-31,-6,-14,6,22,25,31,-13,53,-18,-7,-86,-3,-18,42,50,45,8,-127,-37,16,-64,-80,-15,50,-13,45,-64,7,-48,12,-83,28,81,-97,-25,43,-15,-13,-16,-9,-37,36,-63,-14,18,-7,11,19,-14,12,-18,3,-50,103,49,64,9,36,-19,24,-61,-59,-106,-33,-16,-2,34,-24,19,-13,-42,54,10,21,14,19,31],[0.0144146,4,0,10,27,13,-4,1,3,-9,-5,-11,0,-16,34,16,-5,32,2,-5,6,3,14,17,17,16,10,16,24,-36,-4,0,0,-1,8,11,6,-20,-41,-11,-89,14,27,23,5,0,-23,21,11,-22,-5,6,22,22,-30,10,19,-26,-16,-13,33,8,31,-5,-80,2,-51,-53,5,37,-7,-127,97,11,-53,12,42,33,-17,-8,-11,42,20,-54],[-0.0142488,0,14,24,-26,6,-19,1,-17,28,-1,-26,-32,-29,30,32,-33,-120,42,-45,5,2,8,16,9,33,26,10,51,-52,19,17,-43,18,-10,-21,-48,48,-57,-127,-80,34,22,-11,46,-30,-24,7,-50,-2,50,-12,38,-17,90,11,0,10,3,-33,3,32,8,13,19,-62,1,-5,-37,-21,11,24,-26,-19,-32,-34,12,0,7,-7,26,28,18,-18],[-0.0037138,-6,50,9,21,14,-4,-9,-2,-18,16,13,-14,-41,23,58,-45,-103,-14,10,69,13,4,-9,1,-6,34,-64,1,93,-21,12,10,25,2,30,-6,-44,19,-78,-60,-88,-27,-35,9,32,-26,34,-13,8,-9,-32,-28,-3,-29,19,9,7,-15,-10,-8,24,40,-5,19,-9,-23,-24,-28,127,-50,9,47,87,8,70,74,-45,-60,18,-21,18,10,26],[0.0302978,-87,-16,-9,6,-16,-8,-18,-6,-17,2,-1,-15,-22,-14,16,-36,-32,-6,-6,2,-7,1,7,-4,3,-38,4,-3,-23,-30,-127,1,5,-41,-32,10,3,5,1,35,-95,-2,-16,17,-6,0,-4,-4,6,19,51,3,-6,-5,-9,12,-14,-12,-33,12,-13,-55,-1,10,-23,21,-42,-4,42,94,104,-3,6,77,-23,49,67,-11,4,-36,8,-40,1],[-0.0005999,-14,66,-9,-29,13,0,10,-23,-1,54,32,-9,-27,74,17,-38,33,10,-20,-13,48,11,35,-21,-89,70,-93,77,-23,2,30,66,62,-55,-8,1,-80,43,84,84,8,61,-60,-26,7,0,-14,12,2,25,93,-52,14,-24,-24,4,29,-33,-1,115,34,73,-127,33,-98,58,-93,-45,-87,30,1,85,91,-41,28,-70,-65,114,57,-28,46,-12,57]],"bias":0.099422}
   function logit(net, f) {
@@ -1635,15 +1728,18 @@ export function create(files) {
   }
   return {
     forward(text) {
+      if (typeof text !== "string" || !text || text.length > 512) return null
+      text = locationText(text)
       let top = -Infinity,
         hit = null,
         features,
         second = -Infinity
       let evidence = 0,
         precisePlace
-      const address =
-        typeof text === "string" && text.length <= 512 && /\d/.test(text) ? addressCountries(text) : null
+      const address = /\d/.test(text) ? addressCountries(text) : null
+      const properName = !address && /^\p{Lu}\p{Ll}/u.test(text)
       const language = address && addressLanguage(text, model.h.profiles)
+      const ruralCA = address?.has("CA") && /\b[a-z]0[a-z] ?\d[a-z]\d\b/i.test(text)
       candidates(model, text, (f, lat, lng, country, i, j, two) => {
         const full = f[3],
           edit = f[21],
@@ -1667,7 +1763,11 @@ export function create(files) {
           }
           if (local && f[18] === 3 && f[20]) score += 0.9
           if (local && f[84] && f[18] && f[12]) score += 1
-          if (local) score += airport ? 3 : f[26] ? 7.9 : 9.4
+          if (local) score += airport ? 3 : f[26] ? 9 : 10.4
+          // For homonyms, two independent indexes placing the same
+          // name nearby outweigh a population-only tie breaker.
+          if (properName && f[84]) score += f[27] ? 1 : 4.5
+          if (properName && sight && !f[13] && !f[30] && !f[86] && !f[47]) score += 2
         }
         if (f[34] && f[32] && local) score += edit ? 3 : 8
         if (full && !edit && local && f[2] && !f[26] && !f[8] && !f[47] && !f[12]) score += 1.5
@@ -1682,7 +1782,7 @@ export function create(files) {
           if (f[9] <= 2 && / (?:international |regional )?airport$/i.test(text)) score += 4 + f[18]
         }
         if (edit) {
-          if (two) score -= 1.5
+          if (two) score += full ? 2 : -1.5
           if (f[34] && f[32] && !f[8]) score += 2.5
           if (f[49] || f[50]) score -= 1.3
           if (f[32] && f[34] && !f[8] && (f[24] || f[23] || f[25] || f[22])) score += 1.5
@@ -1693,7 +1793,7 @@ export function create(files) {
           if (f[18]) score += 0.5
           if (f[23] && f[18] >= 2 && full && !two && !f[8]) score += 2
           if (f[15] && f[32] && f[6] && f[7]) score += 2
-          if (full && !f[26]) score += 0.75 + 0.8 * f[23] + 0.8 * f[22] + 0.5 * f[25]
+          if (full && !f[26]) score += 1.65 + 0.8 * f[23] + 0.8 * f[22] + 0.5 * f[25]
         }
         if (sight) {
           // Prefer a well-known landmark to a homonymous small town.
@@ -1737,6 +1837,10 @@ export function create(files) {
         if (f[82] && !edit && !f[38] && !full) score += 6
         if (address) {
           if (!full && !f[83]) score += language(country)
+          // Rural Canadian forward sortation areas can cover hundreds of
+          // kilometres. Prefer a named locality within the same area.
+          if (ruralCA && country === "CA" && !edit && !code && !f[12] && f[69] && (f[42] || f[4] || f[15]))
+            score += 26
           if (f[59] && f[75] && !f[60] && !f[68] && f[0] >= 0.5) {
             if (f[72] || address.has(country)) score += 2
             if (f[79] && f[81]) score += 2
@@ -1802,6 +1906,18 @@ export function create(files) {
             if (f[0] < 0.5 && !f[61]) score -= 5
           } else if (f[9] && f[8]) score += f[5] + f[42] + f[43] - f[44] + f[72]
         }
+        // A region is context for a town, even when the local spelling
+        // is absent from the administrative dictionary.
+        if (!full && !edit && !code) {
+          if (f[66] && f[5] && f[47] && f[71]) score -= 8
+          if (f[6] && f[7] && f[47] && !f[5] && !f[12] && (local || f[65]) && f[71])
+            score += 3 + 2 * f[68]
+          if (f[87]) score += 14
+          if (f[86]) score += (f[5] || (f[6] && f[7]) ? 10 : 4) + 2 * (f[69] + f[68])
+          if (country === "IT" && !f[5] && f[68] && (address?.has(country) || /\(.*\)$/.test(text))) score += 7
+        }
+        if (full && f[86]) score += 6
+        if (full && sight && f[65] && !f[8] && !f[47] && !f[30] && !f[13] && f[27]) score += 2
         if (score > top) {
           if (hit && (hit.lat !== lat || hit.lng !== lng)) second = top
           top = score
