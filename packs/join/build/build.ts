@@ -41,7 +41,7 @@ function preflight() {
     .map((l) => l.split("\t")[0]).filter((c) => c !== "AN" && c !== "CS").sort() : []
   const inputs = [
     info, "data/geonames/cities500.txt", "data/geonames/admin1CodesASCII.txt", "data/geonames-all/allCountries.zip",
-    ...["build/cities.ts", "files.ts", "types.d.ts", "geocoder.ts", "suggest-engine.ts", "reverse.ts", "marks.ts", "choose.ts", "sights.ts", "weights.ts", "sight-weights.ts"].map((f) => join(here, f)),
+    ...["build/cities.ts", "files.ts", "types.d.ts", "geocoder.ts", "timezone.ts", "suggest-engine.ts", "reverse.ts", "marks.ts", "choose.ts", "sights.ts", "weights.ts", "sight-weights.ts"].map((f) => join(here, f)),
     join(world, "index.js"), join(reverse, "index.js"), ...wasm.map(wasmPath), ...sources.values(),
     ...packs.map((code) => `packs/dist/${code}.bin`), ...trimmed.map(packPath),
     ...packs.filter(hasSights).map((code) => join(sights, code + ".bin")),
@@ -109,9 +109,10 @@ async function writeData() {
 
 function bundle(name: string, source: string) {
   const entry = join(stage, name + ".ts")
+  mkdirSync(dirname(entry), { recursive: true })
   writeFileSync(entry, source)
   execFileSync("bun", ["build", entry, "--target=browser", "--format=esm", "--minify",
-    ...["geocodelm/*", "*.wasm", "node:*", "cloudflare:*"].map((e) => `--external=${e}`), `--outfile=${join(stage, name)}`],
+    ...["geocodelm/*", "@geocodelm/*", "*.wasm", "node:*", "cloudflare:*"].map((e) => `--external=${e}`), `--outfile=${join(stage, name)}`],
     { stdio: ["ignore", "ignore", "inherit"] })
   unlinkSync(entry)
   // Keep the engine modules external to avoid eagerly loading them into the browser.
@@ -123,11 +124,11 @@ function entries(files: Record<string, Asset>, buildId: string) {
   const names = Object.keys(files)
   // Bundlers only include assets referenced by literal new URL expressions.
   const paths = [...names.flatMap((n) => [`br/${n}.bin`, `gz/${n}.bin`, `${n}.bin`]), ...wasm.map((f) => "wasm/" + f)]
-  const browser = `
+  const browser = (paths: string[]) => `
 const urls = {
 ${paths.map((p) => `  "${p}": () => new URL("./files/${p}", import.meta.url),`).join("\n")}
 }
-const locate = (path) => urls[path]()
+const locate = (path) => urls[path]?.()
 const keep = (work) => work
 const defaultBudget = import.meta.url.startsWith("file:") && globalThis.process?.versions?.node ? 1.6e9 : 250e6
 `
@@ -138,6 +139,10 @@ const modules = { ${imports.map((f, i) => `"${f}": wasm${i}`).join(", ")} }
 function locate(path) {
   const from = env.GEOCODELM
   return new URL(path, typeof from === "string" ? new URL(from.replace(/\\/?$/, "/"), "https://geocodelm/") : "https://geocodelm/")
+}
+function workerConfig(config) {
+  if (config.baseUrl || config.r2 || !env.GEOCODELM_R2) return config
+  return { ...config, r2: env.GEOCODELM_R2, r2Prefix: config.r2Prefix ?? env.GEOCODELM_R2_PREFIX }
 }
 function hostFetch(url) {
   const from = env.GEOCODELM
@@ -151,14 +156,12 @@ const keep = (work) => (waitUntil(work.catch(() => {})), work)
   bundle("world-worker.js", `
 ${workerAssets(worldWasm)}
 import { create } from "geocodelm/world.js"
+import { assetReader } from "${here}/files.ts"
 let model
 async function loadWorld() {
   const inputs = { ...modules }
-  for (const file of ${JSON.stringify(worldData)}) {
-    const response = await hostFetch(locate("world-" + file + ".bin"))
-    if (!response.ok) throw new Error(file + " answered " + response.status)
-    inputs[file] = await response.arrayBuffer()
-  }
+  const reader = assetReader(workerConfig(env.GEOCODELM_R2 ? {} : { transport: "http" }), "${buildId}", ${JSON.stringify(Object.fromEntries(worldData.map(f => ["world-" + f, files["world-" + f].raw])))}, { locate, hostFetch })
+  for (const file of ${JSON.stringify(worldData)}) inputs[file] = await reader.read("world-" + file)
   const world = await create(inputs)
   // memory.bin still supplies live views to the model.
   inputs["places.bin"].transfer?.(0)
@@ -179,42 +182,115 @@ export default {
   }
 }
 `)
-  const worker = `
-${workerAssets(wasm)}
+  const sizes = (keys: string[]) => JSON.stringify(Object.fromEntries(keys.map(n => [n, files[n].raw])))
+  const core = names.filter(n => !/^(?:[A-Z]{2}(?:-sights)?$|reverse-)/.test(n))
+  const scopedPaths = (keys: string[], modules: string[]) => [
+    ...keys.map(n => "br/" + n + ".bin"), ...modules.map(f => "wasm/" + f),
+  ]
+  bundle("packages/autocomplete/index.js", `
+import { connectAutocomplete } from "${here}/geocoder.ts"
+import { assetReader } from "${here}/files.ts"
+${browser(["br/suggest.bin"])}
+export function createAutocomplete(config = {}) {
+  const reader = assetReader(config, "${buildId}", ${sizes(["suggest"])}, { locate, brotliOnly: true })
+  return connectAutocomplete(() => reader.read("suggest"), reader.clear)
+}
+export const { suggest, preload, clearCache } = createAutocomplete()
+`)
+
+  for (const isWorker of [false, true]) {
+    const entry = isWorker ? "worker.js" : "index.js"
+    const host = isWorker ? "locate, hostFetch" : "locate"
+    const engine = `
+async function engine(reader, module, prefix, data, wasm) {
+  const [code, entries] = await Promise.all([module, Promise.all([...data, ...wasm].map(async (name) =>
+    [name, name.endsWith(".wasm") ? ${isWorker ? "modules[name]" : "await reader.wasm(name)"} : await reader.read(prefix + "-" + name)]))])
+  const engine = await code.create(Object.fromEntries(entries))
+  // The reverse engine copies both streams into WASM. Release the downloads before GC.
+  if (prefix === "reverse") for (const [, bytes] of entries) if (bytes instanceof ArrayBuffer) bytes.transfer?.(0)
+  return engine
+}
+`
+    const openMap = `keep(engine(reader, import("geocodelm/reverse.js"), "reverse", ${JSON.stringify(mapData)}, ${JSON.stringify(mapWasm)}))`
+    const reverseNames = mapData.map(f => "reverse-" + f)
+    bundle("packages/reverse/" + entry, `
+import { connectReverse } from "${here}/reverse.ts"
+import { assetReader } from "${here}/files.ts"
+${isWorker ? workerAssets(mapWasm) : browser(scopedPaths(reverseNames, mapWasm))}
+${engine}
+function assets(config) {
+  return assetReader(${isWorker ? "workerConfig(config)" : "config"}, "${buildId}", ${sizes(reverseNames)}, { ${host}, brotliOnly: true })
+}
+// The forward peer shares this map with its own landmark hooks and LRU.
+export function openMap(config) {
+  const reader = assets(config)
+  return ${openMap}
+}
+export function createReverseGeocoder(config = {}) {
+  const reader = assets(config)
+  const connect = () => connectReverse(() => ${openMap})
+  let sdk = connect()
+  return {
+    reverseGeocode: (...args) => sdk.reverseGeocode(...args),
+    reverseGeocodeBatch: (...args) => sdk.reverseGeocodeBatch(...args),
+    preload: (opts) => sdk.preload(opts),
+    clearCache() { sdk = connect(); return reader.clear() },
+  }
+}
+export const { reverseGeocode, reverseGeocodeBatch, preload, clearCache } = createReverseGeocoder()
+`)
+    for (const scoped of [false, true]) {
+      const worker = `
+${workerAssets(scoped ? worldWasm : wasm)}
 async function worldLookup(text) {
   const response = await env.WORLD.fetch("http://world/", { method: "POST", body: JSON.stringify(["forward", text]) })
   if (!response.ok) throw new Error("WORLD answered " + response.status)
   return response.json()
 }
 `
-  for (const isWorker of [false, true]) {
-    bundle(isWorker ? "worker.js" : "index.js", `
+      const localData = scoped && !isWorker
+      bundle((scoped ? "packages/forward/" : "") + entry, `
 import { connect } from "${here}/geocoder.ts"
 import { assetReader } from "${here}/files.ts"
-${isWorker ? worker : browser}
+${isWorker ? worker : browser(scoped ? scopedPaths(core, worldWasm) : paths)}
+${engine}
 const countries = ${JSON.stringify(packs)}
 const apart = ${JSON.stringify(apart)}
-const sizes = ${JSON.stringify(Object.fromEntries(names.map((n) => [n, files[n].raw])))}
-function instance(config) {
-  ${isWorker ? 'if (env.WORLD) config = { transport: "http", ...config }' : ""}
-  const reader = assetReader(config, "${buildId}", sizes, locate${isWorker ? ", hostFetch" : ""})
-  const read = (name) => keep(reader.read(name))
-  async function engine(module, prefix, data, wasm) {
-    const [code, entries] = await Promise.all([module, Promise.all([...data, ...wasm].map(async (name) =>
-      [name, name.endsWith(".wasm") ? ${isWorker ? "modules[name]" : "await reader.wasm(name)"} : await reader.read(prefix + "-" + name)]))])
-    const engine = await code.create(Object.fromEntries(entries))
-    // The reverse engine copies both streams into WASM. A Worker cannot afford a second copy until GC.
-    if (prefix === "reverse") for (const [, bytes] of entries) if (bytes instanceof ArrayBuffer) bytes.transfer?.(0)
-    return engine
+const sizes = ${sizes(names.filter(n => !scoped || !n.startsWith("reverse-")))}
+${localData ? `
+let data
+function dataURL() {
+  if (data !== undefined) return data
+  try {
+    const pkg = import.meta.url.startsWith("file:") && import.meta.resolve?.("@geocodelm/data/package.json")
+    return data = pkg ? new URL("./files/", pkg) : null
+  } catch {
+    return data = null
   }
+}
+const fallbackLocate = path => dataURL() && new URL(path, dataURL())
+` : ""}
+${scoped ? `
+async function peerMap(config) {
+  const { openMap } = await import("@geocodelm/reverse").catch(cause => {
+    throw new Error("Reverse lookups require @geocodelm/reverse", { cause })
+  })
+  return openMap(config)
+}
+` : ""}
+function instance(config) {
+  ${isWorker ? 'config = workerConfig(config); if (env.WORLD && !config.r2) config = { transport: "http", ...config }' : ""}
+  const reader = assetReader(config, "${buildId}", sizes, { ${host}, brotliOnly: ${scoped}${localData ? ", fallbackLocate" : ""} })
+  const read = (name) => keep(reader.read(name))
+  const available = ${localData ? "config.r2 || config.baseUrl || dataURL() ? countries : []" : "countries"}
   return connect({
-    countries, sizes, clear: reader.clear,
+    countries: available, sizes, clear: reader.clear,
     ${["router", "cities", "words", "index", "rare", "suggest"].map((n) => `${n}: () => read("${n}"),`).join("\n    ")}
-    pack: (code) => countries.includes(code) ? read(code) : undefined,
-    apart: (code) => apart.includes(code) ? read(code + "-sights") : undefined,
+    pack: (code) => available.includes(code) ? read(code) : undefined,
+    apart: (code) => available.length && apart.includes(code) ? read(code + "-sights") : undefined,
     ${isWorker ? "worldLookup: env.WORLD ? worldLookup : undefined," : ""}
-    world: () => keep(engine(import("geocodelm/world.js"), "world", ${JSON.stringify(worldData)}, ${JSON.stringify(worldWasm)})),
-    reverse: () => keep(engine(import("geocodelm/reverse.js"), "reverse", ${JSON.stringify(mapData)}, ${JSON.stringify(mapWasm)})),
+    world: () => keep(engine(reader, import("geocodelm/world.js"), "world", ${JSON.stringify(worldData)}, ${JSON.stringify(worldWasm)})),
+    reverse: () => ${scoped ? "keep(peerMap(config))" : openMap},
   }, ${isWorker ? "env.WORLD ? 0 : Math.min(20e6, config.cacheBytes ?? 20e6)" : "config.cacheBytes ?? defaultBudget"}, config)
 }
 export function createGeocoder(config = {}) {
@@ -222,20 +298,21 @@ export function createGeocoder(config = {}) {
   return sdk
 }
 const joined = instance({})
-export const { geocode, candidates, suggest, geocodeBatch, reverseGeocode, reverseGeocodeBatch, preload } = joined
-${isWorker ? "" : "export const open = () => joined.open(countries)"}
+export const { geocode, candidates, suggest, geocodeBatch, reverseGeocode, reverseGeocodeBatch, preload, clearCache } = joined
+${isWorker || scoped ? "" : "export const open = () => joined.open(countries)"}
 `)
+    }
   }
 }
 
 function metadata() {
-  const reverseTypes = readFileSync(join(here, "reverse.ts"), "utf8").split("\ntype Point =")[0]
+  const reverseTypes = readFileSync(join(here, "reverse.ts"), "utf8").replace(/^import .*\n/, "").split("\ntype Point =")[0]
   const sdk = readFileSync(join(here, "types.d.ts"), "utf8").replace(/^(?:import|export) type .* from "\.\/reverse\.ts"\n/gm, "")
   const shared = reverseTypes + "\n" + sdk
   writeFileSync(join(stage, "worker.d.ts"), shared)
   writeFileSync(join(stage, "index.d.ts"), shared + "\nexport function open(): Promise<Scorer>\n")
   const pkg = {
-    name: "geocodelm", version, type: "module", description: "Local geocoding, autocomplete and reverse geocoding for browsers, Node and Workers",
+    name: "geocodelm", private: true, version, type: "module", description: "Local geocoding, autocomplete and reverse geocoding for browsers, Node and Workers",
     types: "./index.d.ts", sideEffects: false,
     exports: {
       ".": { workerd: { types: "./worker.d.ts", default: "./worker.js" }, types: "./index.d.ts", default: "./index.js" },
@@ -272,6 +349,13 @@ async function verify() {
     if (entry?.default !== `./${name}.js` || entry.types !== `./${name}.d.ts` ||
         !statSync(join(stage, entry.types)).size) throw new Error("Missing adapter: " + name)
     await import(pathToFileURL(join(stage, entry.default)).href)
+  }
+  if (!pkg.private) throw new Error("The unified workspace must stay private")
+  for (const name of ["autocomplete", "reverse", "forward", "data"]) {
+    const dir = join(stage, "packages", name)
+    const metadata = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
+    if (metadata.name !== "@geocodelm/" + name || metadata.private) throw new Error("Invalid scoped package: " + name)
+    await import(pathToFileURL(join(dir, "index.js")).href)
   }
   const sdk = await import(pathToFileURL(join(stage, "index.js")).href)
   if (typeof sdk.open !== "function" || (await sdk.geocode("Eiffel Tower"))?.country !== "FR" ||

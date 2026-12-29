@@ -67,24 +67,24 @@ const csv = run(["batch", "-", "--country-column=cc", "--concurrency=2"],
   `\uFEFF${header}\r\n${first}\r\n2,asdfgh,US,\r\n3,75008,FR,é`)
 summary(csv.stderr, "3 rows · 2 matched · 1 unmatched")
 const [columns, one, two, three, end, ...extra] = csv.stdout.replace(first, "FIRST").split("\r\n")
-assert.equal(columns, header + ",geocodelm_name,geocodelm_formatted,geocodelm_region,geocodelm_country,geocodelm_kind,geocodelm_lat,geocodelm_lng,geocodelm_confidence")
-assert.match(one, /^FIRST,San Francisco,"San Francisco, California, United States",California,US,town,37\.[\d]+,-122\.[\d]+,[\d.]+$/)
-assert.equal(two, "2,asdfgh,US," + ",".repeat(8))
-assert.match(three, /^3,75008,FR,é,Paris,"Paris, Île-de-France, France",Île-de-France,FR,postcode,48\.[\d]+,2\.[\d]+,[\d.]+$/)
+assert.equal(columns, header + ",geocodelm_name,geocodelm_formatted,geocodelm_region,geocodelm_country,geocodelm_kind,geocodelm_lat,geocodelm_lng,geocodelm_confidence,geocodelm_timezone")
+assert.match(one, /^FIRST,San Francisco,"San Francisco, California, United States",California,US,town,37\.\d+,-122\.\d+,[\d.]+,America\/Los_Angeles$/)
+assert.equal(two, "2,asdfgh,US," + ",".repeat(9))
+assert.match(three, /^3,75008,FR,é,Paris,"Paris, Île-de-France, France",Île-de-France,FR,postcode,48\.\d+,2\.\d+,[\d.]+,Europe\/Paris$/)
 assert.equal(end, "")
 assert.deepEqual(extra, [])
 
 const empty = run(["batch"], 'location\n""\nParis\n""')
 summary(empty.stderr, "3 rows · 1 matched · 2 unmatched")
 const [, blank, city, last, trailing] = empty.stdout.split("\r\n")
-assert.equal(blank, ",".repeat(8))
+assert.equal(blank, ",".repeat(9))
 assert.match(city, /^Paris,Paris,/)
 assert.equal(last, blank)
 assert.equal(trailing, "")
 
 const collision = run(["batch"], "location,geocodelm_name,geocodelm_name_2\nParis,old,older")
 const [names, values] = collision.stdout.split("\r\n")
-assert.equal(new Set(names.split(",")).size, 11)
+assert.equal(new Set(names.split(",")).size, 12)
 assert.match(names, /^location,geocodelm_name,geocodelm_name_2,geocodelm_name_3,geocodelm_formatted,/)
 assert.match(values, /^Paris,old,older,Paris,"Paris, Île-de-France, France",/)
 
@@ -106,6 +106,21 @@ const custom = run(["batch", "--format=jsonl", "--field=zip", "--country=FR", "-
 assert.equal(JSON.parse(custom.stdout).geocodelm.postcode, "75008")
 assert.equal(custom.stderr, "")
 
+const crm = run(["batch", "--city-column=city", "--region-column=state", "--postcode-column=zip", "--country-column=country"],
+  "city,state,zip,country\nSan Francisco,CA,94105,United States\nSan Francisco,CA,90001,US\n")
+summary(crm.stderr, "2 rows · 1 matched · 1 unmatched")
+const [, contact, conflict] = crm.stdout.split("\r\n")
+assert.match(contact, /^San Francisco,CA,94105,United States,San Francisco,"San Francisco, California, United States",California,US,\w+,37\.\d+,-122\.\d+,[\d.]+,America\/Los_Angeles$/)
+assert.equal(conflict, "San Francisco,CA,90001,US" + ",".repeat(9))
+assert.match(run(["batch", "--region-column=state"], "city,zip\nParis,75008", 2).stderr, /Missing state column/)
+
+const address = run(["batch", "--street-field=line1", "--city-field=town", "--region-field=state", "--postcode-field=zip",
+  "--country-field=cc", "--country=FR"], '{"line1":"100 Main St","town":"San Francisco","state":"CA","zip":94105,"cc":"US"}')
+const enriched = JSON.parse(address.stdout).geocodelm
+assert.equal(enriched.timezone, "America/Los_Angeles")
+assert.equal(enriched.postcode, "94105")
+assert.equal(enriched.matchCode.region, "exact")
+
 const points = Array.from({ length: 1002 }, (_, id) => ({ id, lat: id === 999 ? null : id === 1000 ? 0 : 48.8584, lng: id === 1000 ? 0 : 2.2945 }))
 const reverse = run(["batch", "--reverse"], points.map(p => JSON.stringify(p)).join("\n"))
 summary(reverse.stderr, "1002 rows · 1000 matched · 2 unmatched")
@@ -120,7 +135,9 @@ for (const [i, line] of output.entries()) {
 
 const coordinates = run(["batch", "--reverse", "--lat-column=y", "--lng-column=x", "--quiet"], "x,y\n2.2945,48.8584\n0,0\n")
 assert.equal(coordinates.stderr, "")
-assert.match(coordinates.stdout, /geocodelm_match,geocodelm_lat,geocodelm_lng,geocodelm_distance_km\r\n2.2945,48.8584,Paris,.*?,FR,inside,[\d.]+,[\d.]+,[\d.]+\r\n0,0,{8}\r\n$/)
+assert.match(coordinates.stdout, /geocodelm_match,geocodelm_lat,geocodelm_lng,geocodelm_distance_km,geocodelm_timezone\r\n2.2945,48.8584,Paris,.*?,FR,inside,[\d.]+,[\d.]+,[\d.]+,Europe\/Paris\r\n0,0,{9}\r\n$/)
+const photos = run(["batch", "--reverse"], "lat,lng\n35.6895,139.6917\n")
+assert.match(photos.stdout, /geocodelm_timezone\r\n35\.6895,139\.6917,Tokyo,.*?,Asia\/Tokyo\r\n$/)
 assert.deepEqual(run(["batch", "--quiet"]), { stdout: "", stderr: "" })
 
 const info = json(["inspect"])

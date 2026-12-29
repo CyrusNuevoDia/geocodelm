@@ -11,7 +11,8 @@ import { join, resolve } from "node:path"
 import { setImmediate, setTimeout as sleep } from "node:timers/promises"
 import { openPack } from "../../packs/engine/index.ts"
 import { openRouter } from "../../packs/router/src/index.ts"
-import { openCities, openSuggestions } from "../../packs/join/marks.ts"
+import { openCities } from "../../packs/join/marks.ts"
+import { openSuggestIndex } from "../../packs/join/suggest-engine.ts"
 import { openIndex, openSights, openWords } from "../../packs/sights/index.ts"
 
 const dist = resolve(process.argv[2]?.startsWith("--") ? "packs/join/dist" : process.argv[2] ?? "packs/join/dist")
@@ -63,7 +64,7 @@ function trackWasm() {
   }
 }
 
-const readers = { router: openRouter, cities: openCities, suggest: openSuggestions, index: openIndex, rare: openIndex, words: openWords }
+const readers = { router: openRouter, cities: openCities, suggest: openSuggestIndex, index: openIndex, rare: openIndex, words: openWords }
 const packs = ["US", "FR", "DE", "JP", "CN"]
 const components = [...Object.keys(readers), ...packs, "US-sights", "world", ...sizes]
 const exact = { US: "San Francisco", FR: "Paris", DE: "Berlin", JP: "東京都渋谷区", CN: "北京市" }
@@ -156,8 +157,16 @@ function scenarios(): [string, Call[]][] {
     ["suggest", "上海", { country: "CN" }], ["suggest", "shan", { country: "CN" }],
     ["reverseGeocodeBatch", [{ lat: 51.4, lng: 103.7 }, { lat: 40.7, lng: -74 }]],
   ]
+  // These four tuning rows exercise distinct country packs and include world
+  // fallbacks. Replay the same workload in two fresh pairs of isolates.
+  const cold = [50, 86, 93, 129].map(i => sample[i])
+  if (new Set(cold.map(r => r.country)).size !== 4) throw new Error("Expected four distinct cold countries")
+  const coldCalls: Call[] = cold.map(r => ["geocode", r.query])
+  const codes = cold.map(r => r.country).join(" ")
   return [
     ["mixed", mixed],
+    [`sequential cold (${codes})`, coldCalls],
+    [`concurrent cold (${codes})`, coldCalls],
     [`worldwide (150, ${countries} countries)`, sample.map(r => ["geocode", r.query])],
     ["country given (12)", given.map(country => ["geocode", "San José", { country }])],
     ["world model alone", sample.map(r => ["forward", r.query])],
@@ -173,36 +182,21 @@ function config(home: string, http: number, world?: number) {
     modules.push(`(name = "${name}", ${name.endsWith(".wasm") ? "wasm" : "esModule"} = embed "${file}")`)
   }
   modules.push('(name = "main.js", esModule = embed "main.js")')
-  for (const f of ["worker.js", "world.js", "reverse.js", ...readdirSync(join(files, "wasm")).map(f => "files/wasm/" + f)]) embed(f, join(dist, f))
+  for (const f of ["worker.js", "world-worker.js", "world.js", "reverse.js", ...readdirSync(join(files, "wasm")).map(f => "files/wasm/" + f)]) embed(f, join(dist, f))
   for (const size of sizes) for (const f of ["index.js", "map.wasm"]) embed(size + "/" + f, resolve("reverse/final2", size, "dist", f))
   writeFileSync(join(home, "main.js"), `
 import map5 from "./5mb/map.wasm"
 import map2 from "./2mb/map.wasm"
-import engine from "./files/wasm/engine.wasm"
-import kernel from "./files/wasm/kernel.wasm"
-import nibbles from "./files/wasm/nibbles.wasm"
-async function loadWorld(env) {
-  const code = await import("./world.js")
-  const inputs = { "engine.wasm": engine, "kernel.wasm": kernel, "nibbles.wasm": nibbles }
-  for (const file of ["aliases.txt", "chinese.txt", "judge.json", "memory.bin", "places.bin", "weights.bin"]) {
-    const response = await env.GEOCODELM.fetch("https://disk/world-" + file + ".bin")
-    if (!response.ok) throw new Error(file)
-    inputs[file] = await response.arrayBuffer()
-  }
-  const world = await code.create(inputs)
-  // These two streams are unpacked into the atlas and linear memory. memory.bin
-  // still supplies live views, so never detach the entire input set.
-  inputs["places.bin"].transfer(0)
-  inputs["weights.bin"].transfer(0)
-  return world
-}
 const wasm = (${trackWasm.toString()})()
 let held, sdk
 export default { async fetch(request, env) {
+  // Let the shipped handler own the request body, model initialization and retries.
+  if (new URL(request.url).pathname === "/") {
+    return (await import("./world-worker.js")).default.fetch(request, env)
+  }
   const [name, ...args] = await request.json()
   if (name === "wake") return new Response(null)
   if (name === "wasm") return Response.json(wasm())
-  if (name === "forward") return Response.json((await (held ??= loadWorld(env))).forward(args[0]))
   if (name === "map") {
     const large = args[0] === "5mb"
     const binding = large ? env.LARGE : env.SMALL
@@ -214,7 +208,8 @@ export default { async fetch(request, env) {
   const api = sdk ??= await import("./worker.js")
   return Response.json(await api[name](...args))
 } }`)
-  const disks = { GEOCODELM: files, LARGE: resolve("reverse/final2/5mb/dist"), SMALL: resolve("reverse/final2/2mb/dist") }
+  const assets = process.argv.find(a => a.startsWith("--assets="))?.slice(9)
+  const disks = { GEOCODELM: assets ? resolve(assets) : files, LARGE: resolve("reverse/final2/5mb/dist"), SMALL: resolve("reverse/final2/2mb/dist") }
   const bindings = Object.keys(disks).map(name => `(name = "${name}", service = "${name}")`)
   const target = (bindings: string[]) => `(compatibilityDate = "2026-01-01", bindings = [${bindings.join(", ")}], modules = [${modules.join(",\n")}])`
   writeFileSync(join(home, "c.capnp"), `using Workerd = import "/workerd/workerd.capnp";
@@ -228,7 +223,7 @@ ${world ? "const separate :Workerd.Worker = " + target(bindings) + ";" : ""}`)
 }
 
 async function call(http: number, args: Call) {
-  const r = await fetch("http://127.0.0.1:" + http, { method: "POST", body: JSON.stringify(args), signal: AbortSignal.timeout(30000) })
+  const r = await fetch("http://127.0.0.1:" + http + (args[0] === "forward" ? "/" : "/probe"), { method: "POST", body: JSON.stringify(args), signal: AbortSignal.timeout(30000) })
   if (!r.ok) throw new Error(await r.text())
   return args[0] === "wake" ? null : r.json()
 }
@@ -298,18 +293,36 @@ async function worker(binary: string, label: string, calls: Call[]) {
     const main = await connect("main", http)
     const separate = world && await connect("world", world)
     const digest = createHash("sha256")
-    for (const [i, args] of calls.entries()) {
-      const response = await call(http, args)
-      if (["map", "reverseGeocode", "reverseGeocodeBatch"].includes(args[0]) && !response) throw new Error("Missing reverse result")
-      digest.update(JSON.stringify(response) + "\n")
-      await main.sample(i + 1)
-      if (separate) await separate.sample(i + 1)
+    async function sample(i: number) {
+      await Promise.all([main.sample(i), separate && separate.sample(i)])
     }
-    await main.report(label, "responses " + digest.digest("hex").slice(0, 16))
+    if (label.startsWith("concurrent")) {
+      // Start all four before awaiting any. Poll during loading and sample again
+      // on completion. Only one inspector command per socket may be outstanding.
+      let finished = 0
+      const pending = calls.map(args => call(http, args).finally(() => { finished++ }))
+      const results = Promise.allSettled(pending)
+      do { await sample(finished) } while (finished < calls.length)
+      await sample(finished)
+      for (const result of await results) {
+        if (result.status === "rejected") throw result.reason
+        digest.update(JSON.stringify(result.value) + "\n")
+      }
+    } else {
+      for (const [i, args] of calls.entries()) {
+        const response = await call(http, args)
+        if (["map", "reverseGeocode", "reverseGeocodeBatch"].includes(args[0]) && !response) throw new Error("Missing reverse result")
+        digest.update(JSON.stringify(response) + "\n")
+        await sample(i + 1)
+      }
+    }
+    const hash = digest.digest("hex").slice(0, 16)
+    await main.report(label, "responses " + hash)
     if (separate) {
       const held = await separate.report("  WORLD service")
-      if (label.startsWith("worldwide") && !held.linear) throw new Error("This SDK never called WORLD")
+      if ((label.startsWith("worldwide") || label.includes(" cold ")) && !held.linear) throw new Error("This SDK never called WORLD")
     }
+    return hash
   } finally {
     for (const socket of sockets) socket.close()
     server?.kill()
@@ -326,9 +339,15 @@ else {
   if (!process.argv.includes("--node-only")) {
     const binary = process.env.WORKERD ?? globSync(join(homedir(), `.bun/install/cache/@cloudflare/workerd-${process.platform}-${process.arch}@*/bin/workerd`)).sort().at(-1) ?? "workerd"
     console.log(dist, execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(), "peak and retained heap/buffers/wasm/total MB")
+    console.log("Sampled peaks, per isolate. Sequential samples follow each reply. Concurrent samples include in-flight requests.")
     const only = process.argv.find(a => a.startsWith("--scenario="))?.slice(11)
     const selected = scenarios().filter(([label]) => !only || label.startsWith(only))
     if (!selected.length) throw new Error("Unknown scenario: " + only)
-    for (const [label, calls] of selected) await worker(binary, label, calls)
+    let sequential: string | undefined
+    for (const [label, calls] of selected) {
+      const hash = await worker(binary, label, calls)
+      if (label.startsWith("sequential")) sequential = hash
+      if (label.startsWith("concurrent") && sequential && hash !== sequential) throw new Error("Cold responses differ")
+    }
   }
 }

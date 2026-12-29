@@ -2,7 +2,7 @@
 import { once } from "node:events"
 import { createReadStream, readFileSync } from "node:fs"
 import { extname } from "node:path"
-import type { BBox, Geocoder, Nearby, Place, PlaceKind, Suggestion } from "../types.d.ts"
+import type { BBox, Geocoder, Nearby, Place, PlaceKind, StructuredQuery, Suggestion } from "../types.d.ts"
 
 const dist = new URL(import.meta.url.endsWith(".ts") ? "../dist/" : "./", import.meta.url)
 const help = `Usage
@@ -20,7 +20,9 @@ Lookup and suggestions
 
 Batch reads stdin by default and writes the same format to stdout.
   CSV     --column=location --country-column=country
+          --street-column=address --city-column=city --region-column=state --postcode-column=zip
   JSONL   --field=query --country-field=country
+          --street-field=address --city-field=city --region-field=state --postcode-field=zip
   Forward --country=US --min-confidence=0.2 --concurrency=8
   Reverse --reverse --lat-column=lat --lng-column=lng
 
@@ -39,11 +41,13 @@ function invalid(message: string): never {
 }
 
 const search = "country countries near bbox kinds limit language json"
+const components = ["street", "city", "region", "postcode"] as const
 const flags = {
   geocode: search + " min-confidence quiet",
   suggest: search + " load-packs",
   reverse: "language landmarks radius json",
-  batch: "format column country-column field country-field country min-confidence concurrency reverse lat-column lng-column quiet",
+  batch: "format column country-column field country-field country min-confidence concurrency reverse lat-column lng-column quiet " +
+    components.map(key => `${key}-column ${key}-field`).join(" "),
   inspect: "json",
 }
 const switches = new Set(["json", "quiet", "load-packs", "reverse"])
@@ -112,10 +116,16 @@ function forwardOptions(args: Args) {
   return { country, minConfidence }
 }
 
-function manifest() {
-  return JSON.parse(readFileSync(new URL("manifest.json", dist), "utf8")) as {
-    version: string, buildId: string, files: Record<string, { raw: number, br: number, gz: number }>
-  }
+type Manifest = {
+  version: string
+  buildId: string
+  files: Record<string, { raw: number; br: number; gz: number }>
+}
+// The scoped CLI embeds the inventory so inspect works without the optional data package.
+declare const BUILD_MANIFEST: Manifest | undefined
+function manifest(): Manifest {
+  if (typeof BUILD_MANIFEST !== "undefined") return BUILD_MANIFEST
+  return JSON.parse(readFileSync(new URL("manifest.json", dist), "utf8"))
 }
 
 function inspect(json: boolean) {
@@ -150,7 +160,7 @@ function show(result: Result | Result[] | null, args: Args) {
   for (const row of rows) {
     const detail = "match" in row ? row.match : row.postcode ?? row.kind
     const score = "confidence" in row ? row.confidence : "score" in row ? row.score : row.distanceKm == null ? "" : row.distanceKm + " km"
-    console.log([row.formatted, row.lat, row.lng, detail, score].join("\t"))
+    console.log([row.formatted, row.lat, row.lng, detail, score, row.timezone].join("\t"))
     if ("landmarks" in row) {
       for (const site of row.landmarks ?? []) console.log(`  ${site.name}\t${site.distanceKm} km`)
     }
@@ -252,18 +262,26 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
   }
   const json = format === "jsonl"
   const keys = ["name", "formatted", "region", "country", reverse ? "match" : "kind",
-    "lat", "lng", reverse ? "distance_km" : "confidence"]
+    "lat", "lng", reverse ? "distance_km" : "confidence", "timezone"]
   const lat = args["lat-column"] ?? "lat", lng = args["lng-column"] ?? "lng"
   let field = json ? args.field : args.column
   const country = json ? args["country-field"] : args["country-column"]
+  const mappings = components.flatMap(key => {
+    const source = args[`${key}-${json ? "field" : "column"}`]
+    return source ? [{ key, source }] : []
+  })
+  // A row's country takes precedence over the default, including full country names.
+  if (mappings.length) options.country = undefined
   let headers: string[] = []
   async function* records() {
     if (json) return yield* jsonRows(replay())
     for await (const cells of csvRows(replay())) {
       if (!headers.length) {
         headers = cells
-        if (!reverse) field ??= headers.find(h => /^(location|address|city|place|query)$/i.test(h))
-        for (const key of reverse ? [lat, lng] : [field, ...(country ? [country] : [])]) {
+        if (!reverse && !mappings.length) field ??= headers.find(h => /^(location|address|city|place|query)$/i.test(h))
+        const required = reverse ? [lat, lng] : mappings.length ? mappings.map(m => m.source) : [field]
+        if (!reverse && country) required.push(country)
+        for (const key of required) {
           if (!key || !headers.includes(key)) invalid(`Missing ${key ?? "query"} column. Available headers: ${headers.join(", ")}`)
         }
         const taken = new Set(headers)
@@ -286,6 +304,15 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
         const p = point([row[lat], row[lng]])
         if (!p) continue
         points.push(p)
+      } else if (mappings.length) {
+        const query: StructuredQuery = {}
+        for (const { key, source } of mappings) {
+          const value = String(row[source] ?? "").trim()
+          if (value) query[key] = value
+        }
+        if (!Object.keys(query).length) continue
+        query.country = (country && String(row[country] ?? "").trim()) || args.country
+        queries.push(query)
       } else {
         const value = field ? row[field] : row.query ?? row.text ?? row.location
         const code = country ? String(row[country] ?? "").trim() : ""
@@ -308,7 +335,7 @@ async function batch(sdk: Geocoder, file: string | undefined, args: Args) {
         await write(JSON.stringify({ ...row, [key]: hit }) + "\n")
       } else await write(csv([...headers.map(h => row[h]), hit?.name, hit?.formatted, hit?.region, hit?.country,
         hit && ("match" in hit ? hit.match : hit.kind), hit?.lat, hit?.lng,
-        hit && ("match" in hit ? hit.distanceKm : hit.confidence)]))
+        hit && ("match" in hit ? hit.distanceKm : hit.confidence), hit?.timezone]))
     }
     total += rows.length
     rows.length = 0

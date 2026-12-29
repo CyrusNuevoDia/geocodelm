@@ -1,7 +1,7 @@
 // node packs/join/adapters/compat.test.ts
 import assert from "node:assert/strict"
 import { createGeocoder } from "../dist/index.js"
-import { createGoogleCompat, createMapboxCompat, createPhotonCompat } from "./compat.ts"
+import { createGoogleCompat, createMapboxCompat, needsRooftop } from "./compat.ts"
 
 const sdk = createGeocoder()
 
@@ -86,11 +86,12 @@ assert.ok(Math.abs(sfM.geometry.coordinates[1] - 37.77) < 0.1)
 assert.equal(sfM.properties.mapbox_id, sfM.id)
 assert.equal(sfM.properties.feature_type, "place")
 assert.equal(sfM.properties.name, "San Francisco")
+assert.equal(sfM.properties.timezone, "America/Los_Angeles")
 assert.equal(sfM.properties.full_address, "San Francisco, California, United States")
 assert.equal(sfM.properties.coordinates.longitude, sfM.geometry.coordinates[0])
 assert.equal(sfM.properties.coordinates.latitude, sfM.geometry.coordinates[1])
-assert.equal(sfM.properties.coordinates.accuracy, "approximate")
-assert.equal(sfM.properties.bbox.length, 4)
+assert.ok(!("accuracy" in sfM.properties.coordinates))
+assert.ok(sfM.properties.bbox && sfM.properties.bbox.length === 4)
 assert.ok(sfM.properties.bbox[0] < sfM.properties.bbox[2] && sfM.properties.bbox[1] < sfM.properties.bbox[3])
 assert.deepEqual(sfM.properties.context.country, { name: "United States", country_code: "US" })
 assert.deepEqual(sfM.properties.context.region, { name: "California" })
@@ -98,7 +99,7 @@ assert.deepEqual(sfM.properties.context.place, { name: "San Francisco" })
 
 const towerMapbox = await mapbox.forward("Eiffel Tower", { types: ["poi"] })
 assert.equal(towerMapbox.features[0].properties.feature_type, "poi")
-assert.equal(towerMapbox.features[0].properties.coordinates.accuracy, "point")
+assert.ok(!("accuracy" in towerMapbox.features[0].properties.coordinates))
 
 const springfieldMapbox = await mapbox.forward("Springfield", {
   country: ["US", "CA"],
@@ -109,75 +110,188 @@ const springfieldMapbox = await mapbox.forward("Springfield", {
 assert.equal(springfieldMapbox.features.length, 1)
 assert.equal(springfieldMapbox.features[0].properties.context.region?.name, "Illinois")
 
+const michigan = { locality: "Springfield", region: "MI", country: "United States" }
+const structured = await mapbox.forward(michigan)
+assert.equal(structured.features[0].properties.context.region?.name, "Michigan")
+assert.equal(structured.features[0].properties.timezone, "America/Detroit")
+assert.equal((await google.geocode({ address: michigan })).results[0].formatted_address, "Springfield, Michigan, United States")
+const conflict = { ...michigan, postcode: "94107" }
+assert.deepEqual((await mapbox.forward(conflict)).features, [])
+assert.equal((await google.geocode({ address: conflict })).status, "ZERO_RESULTS")
+
 // Mapbox reverse takes (lng, lat).
 const parisMapbox = await mapbox.reverse(2.2945, 48.8584)
 assert.equal(parisMapbox.type, "FeatureCollection")
 assert.equal(parisMapbox.features.length, 1)
 assert.equal(parisMapbox.features[0].properties.name, "Paris")
+assert.equal(parisMapbox.features[0].properties.timezone, "Europe/Paris")
 assert.equal(parisMapbox.features[0].properties.context.country?.country_code, "FR")
 assert.equal(parisMapbox.features[0].properties.context.region?.name, "Île-de-France")
 
 // Ocean and unknown -> empty FeatureCollection.
 assert.deepEqual(await mapbox.reverse(0, 0), { type: "FeatureCollection", features: [] })
 assert.deepEqual(await mapbox.forward("asdfgh"), { type: "FeatureCollection", features: [] })
-
-// --- Photon compatibility shim ---
-const photon = createPhotonCompat(sdk)
-
-const sfPhoton = await photon.search("San Francisco", { country: "US", limit: 3 })
-assert.equal(sfPhoton.type, "FeatureCollection")
-assert.ok(sfPhoton.features.length >= 1)
-const sfP = sfPhoton.features[0]
-assert.equal(sfP.geometry.type, "Point")
-assert.ok(Math.abs(sfP.geometry.coordinates[0] - -122.42) < 0.1)
-assert.ok(Math.abs(sfP.geometry.coordinates[1] - 37.77) < 0.1)
-assert.equal(sfP.properties.osm_type, "R")
-assert.equal(sfP.properties.name, "San Francisco")
-assert.equal(sfP.properties.city, "San Francisco")
-assert.equal(sfP.properties.state, "California")
-assert.equal(sfP.properties.country, "United States")
-assert.equal(sfP.properties.countrycode, "US")
-assert.equal(sfP.properties.type, "city")
-// Photon extent is [west, north, east, south].
-assert.equal(sfP.properties.extent.length, 4)
-assert.ok(sfP.properties.extent[0] < sfP.properties.extent[2])
-assert.ok(sfP.properties.extent[1] > sfP.properties.extent[3])
-
-const towerPhoton = await photon.search("Eiffel Tower", { layer: "poi" })
-assert.equal(towerPhoton.features[0].properties.osm_type, "N")
-assert.equal(towerPhoton.features[0].properties.type, "poi")
-assert.equal(towerPhoton.features[0].properties.countrycode, "FR")
-
-const postcodePhoton = await photon.search("75008", { country: "FR", lang: "fr" })
-assert.equal(postcodePhoton.features[0].properties.postcode, "75008")
-assert.equal(postcodePhoton.features[0].properties.country, "France")
-
-const springfieldPhoton = await photon.search("Springfield", {
-  country: "US",
-  lat: 39.78,
-  lon: -89.65,
-  bbox: [-90.5, 39.0, -89.0, 40.5],
-})
-assert.equal(springfieldPhoton.features[0].properties.state, "Illinois")
-
-// Photon reverse takes (lat, lon).
-const parisPhoton = await photon.reverse(48.8584, 2.2945)
-assert.equal(parisPhoton.features.length, 1)
-assert.equal(parisPhoton.features[0].properties.name, "Paris")
-assert.equal(parisPhoton.features[0].properties.city, "Paris")
-assert.equal(parisPhoton.features[0].properties.state, "Île-de-France")
-assert.equal(parisPhoton.features[0].properties.countrycode, "FR")
-
-// Ocean and nonsense -> empty FeatureCollection.
-assert.deepEqual(await photon.reverse(0, 0), { type: "FeatureCollection", features: [] })
-assert.deepEqual(await photon.search("asdfgh"), { type: "FeatureCollection", features: [] })
+assert.deepEqual((await mapbox.forward("241105")).features, [])
 
 // Default lazy module loading (no geocoder argument passed).
 const defaultGoogle = createGoogleCompat()
 const defaultMapbox = createMapboxCompat()
-const defaultPhoton = createPhotonCompat()
 assert.equal((await defaultGoogle.geocode({ address: "Springfield, Illinois" })).status, "OK")
 assert.equal((await defaultMapbox.forward("Springfield, Illinois")).features[0].properties.context.region?.name, "Illinois")
-assert.equal((await defaultPhoton.search("Springfield, Illinois")).features[0].properties.state, "Illinois")
 
-console.log("Google, Mapbox v6 and Photon compat shims passed")
+const zero = { status: "ZERO_RESULTS", results: [] }
+for (const country of ["FR", undefined]) {
+  assert.deepEqual(await google.geocode({ address: "Paris", componentRestrictions: { country, postalCode: "69001" } }), zero)
+}
+for (const address of ["94105", "San Francisco 94105", "94105 San Francisco", "San Francisco, 94105, USA",
+  "San Francisco 94105-1234", { postcode: "94105", country: "US" }]) {
+  assert.deepEqual(await google.geocode({ address, componentRestrictions: { postalCode: "94107" } }), zero)
+}
+for (const address of ["Springfield", "Springfield, IL"]) {
+  const result = await google.geocode({ address, componentRestrictions: { postalCode: "62701" }, limit: 1 })
+  assert.deepEqual(result.results.map(hit => hit.formatted_address), ["Springfield, Illinois, United States"])
+}
+const restricted = await google.geocode({ address: "Paris", componentRestrictions: { country: "FR", postalCode: "75-008" } })
+assert.equal(restricted.results[0].formatted_address, "Paris, Île-de-France, France")
+assert.deepEqual(await google.geocode({ address: "Carrollton", componentRestrictions: { country: "US", postalCode: "75008" } }), zero)
+const biased = await google.geocode({ address: "San Francisco", bounds: { south: 48.8, north: 48.9, west: 2.2, east: 2.5 } })
+assert.equal(biased.results[0].formatted_address, sfG.formatted_address)
+const sanJuan = await google.geocode({ address: "San Juan", componentRestrictions: { country: "us" }, limit: 1 })
+assert.ok(sanJuan.results[0].address_components.some(c => c.types.includes("country") && c.short_name === "US"))
+assert.equal((await mapbox.forward("San Juan", { country: "US", limit: 1 })).features[0].properties.context.country?.country_code, "US")
+assert.ok(!("accuracy" in parisMapbox.features[0].properties.coordinates))
+for (const [query, kind] of [["France", "country"], ["California", "region"], ["75008", "postcode"]]) {
+  const result = await mapbox.forward(query, { types: [kind], country: kind === "postcode" ? "FR" : undefined })
+  assert.equal(result.features[0].properties.feature_type, kind)
+  assert.ok(!("accuracy" in result.features[0].properties.coordinates))
+}
+console.log("Google and Mapbox v6 local forward, reverse, restrictions, bounds and precision passed")
+
+const rooftop = "1600 Amphitheatre Pkwy, Mountain View, CA"
+const local = ["San Francisco, CA", "75008", "Eiffel Tower"]
+for (const text of [rooftop, "123 Broadway, New York, NY", "32 Unter den Linden, Berlin", "1600 Amphitheatre Parkway, Mountain View, CA", "10 Downing Street, London", "17 rue de la Banque, 75002 Paris", "221B Baker St.", "123 Main St Apt 5"]) {
+  assert.equal(needsRooftop(text), true, text)
+}
+for (const text of [...local, "St. Louis 63101", "West St. Paul 55118", "Ave Maria 34142", "Dr. Phillips 32819", "St. Paul", "St. Petersburg", "Mt. Pleasant", "94107", "75002 Paris", "75002 Paris, France", "SW1A 2AA", "Studio 54", "Downing Street"]) {
+  assert.equal(needsRooftop(text), false, text)
+}
+
+const googleRemote = { status: "OK", results: [{ ...sfG, geometry: { ...sfG.geometry, location_type: "ROOFTOP" } }] }
+const mapboxRemote = { type: "FeatureCollection", features: [{ ...sfM, properties: {
+  ...sfM.properties, feature_type: "address", coordinates: { ...sfM.properties.coordinates, accuracy: "rooftop" },
+} }] }
+for (const provider of ["google", "mapbox"]) {
+  const requests: unknown[] = []
+  const remote = provider === "google" ? googleRemote : mapboxRemote
+  const hybrid = { escalate: async (request: unknown) => { requests.push(request); return remote } }
+  const g = createGoogleCompat(sdk, { hybrid })
+  const m = createMapboxCompat(sdk, { hybrid })
+  const lookup = (text: string) => provider === "google" ? g.geocode({ address: text }) : m.forward(text)
+  const stats = provider === "google" ? g.stats : m.stats
+  for (const [i, text] of local.entries()) {
+    const response = await lookup(text)
+    const hit = "results" in response ? response.results[0].formatted_address : response.features[0].properties.full_address
+    assert.match(hit, [/San Francisco/, /Paris/, /Eiffel Tower/][i])
+  }
+  assert.equal(requests.length, 0)
+  assert.deepEqual(await lookup(rooftop), remote)
+  assert.deepEqual(await lookup(rooftop), remote)
+  assert.deepEqual(requests, [provider === "google" ? { address: rooftop } : { query: rooftop, options: {} }])
+  assert.deepEqual(stats(), { localHits: 3, escalatedHits: 1, escalationCacheHits: 1, estimatedSavingsUSD: 0.02 })
+  console.log(provider, "hybrid", stats())
+}
+
+const smart = createGoogleCompat(sdk, { hybrid: { escalate: async () => googleRemote } })
+assert.deepEqual(await smart.geocode({ address: "94105", componentRestrictions: { postalCode: "94107" } }), zero)
+assert.match((await smart.geocode({ address: "St. Louis 63101" })).results[0].formatted_address, /St. Louis/)
+assert.deepEqual(await smart.geocode({ address: "123 Broadway, New York, NY" }), googleRemote)
+assert.equal(smart.stats().escalatedHits, 1)
+
+const neighborhood = { types: ["neighborhood"] }
+for (const query of ["California", "New York"]) assert.deepEqual((await mapbox.forward(query, neighborhood)).features, [])
+const neighborhoods = createMapboxCompat(sdk, { hybrid: { escalate: async request => {
+  assert.deepEqual(request, { query: "New York", options: neighborhood })
+  return { type: "FeatureCollection", features: [] }
+} } })
+await neighborhoods.forward("New York", neighborhood)
+assert.equal(neighborhoods.stats().escalatedHits, 1)
+
+const never = createGoogleCompat(sdk, { hybrid: { mode: "never", escalate: async () => assert.fail("network disabled") } })
+assert.deepEqual(await never.geocode({ address: "asdfgh" }), zero)
+assert.equal((await never.geocode({ address: rooftop })).results[0].geometry.location_type, "APPROXIMATE")
+const onMiss = createGoogleCompat(sdk, { hybrid: { mode: "low-confidence", escalate: async () => googleRemote } })
+assert.equal((await onMiss.geocode({ address: rooftop })).results[0].geometry.location_type, "APPROXIMATE")
+assert.deepEqual(await onMiss.geocode({ address: "asdfgh" }), googleRemote)
+assert.deepEqual(await onMiss.geocode({ location: { lat: 0, lng: 0 } }), googleRemote)
+
+let calls = 0
+const strict = createMapboxCompat(sdk, { hybrid: {
+  minConfidence: 0.99, cacheEscalations: false, escalate: async () => { calls++; return mapboxRemote },
+} })
+for (let i = 0; i < 2; i++) assert.deepEqual(await strict.forward("75008", { country: "FR" }), mapboxRemote)
+assert.deepEqual(await strict.forward("75008"), mapboxRemote)
+assert.equal(calls, 3)
+
+let attempts = 0
+const retry = createGoogleCompat(sdk, { hybrid: { escalate: async () => {
+  if (++attempts === 1) return { status: "OVER_QUERY_LIMIT", results: [] }
+  return googleRemote
+} } })
+const address = { address: rooftop, language: "en" }
+await assert.rejects(retry.geocode(address))
+const [a, b] = await Promise.all([retry.geocode(address), retry.geocode({ language: "en", address: rooftop })])
+a.results.length = 0
+assert.deepEqual(b, googleRemote)
+assert.deepEqual(await retry.geocode(address), googleRemote)
+await retry.geocode({ ...address, language: "fr" })
+assert.equal(attempts, 3)
+await assert.rejects(retry.geocode({ ...address, signal: AbortSignal.abort() }), { name: "AbortError" })
+
+// Both the first caller and a later subscriber can leave while the provider is pending.
+const pending = Promise.withResolvers<typeof googleRemote>()
+let sharedCalls = 0
+const shared = createGoogleCompat(sdk, { hybrid: { escalate: async request => {
+  assert.deepEqual(request, address)
+  sharedCalls++
+  return pending.promise
+} } })
+const first = new AbortController()
+const second = new AbortController()
+const leaving = [first, second].map(({ signal }) => shared.geocode({ ...address, signal }))
+const remaining = shared.geocode(address)
+first.abort()
+second.abort()
+await Promise.all(leaving.map(result => assert.rejects(result, { name: "AbortError" })))
+pending.resolve(googleRemote)
+assert.deepEqual(await remaining, googleRemote)
+assert.deepEqual(await shared.geocode(address), googleRemote)
+assert.equal(sharedCalls, 1)
+
+const urls: URL[] = []
+const transport = { apiKey: "test", cacheEscalations: false, fetch: async (input: RequestInfo | URL) => {
+  const url = new URL(String(input))
+  urls.push(url)
+  return Response.json(url.hostname === "maps.googleapis.com" ? googleRemote : mapboxRemote)
+} }
+await createGoogleCompat(sdk, { hybrid: transport }).geocode({
+  address: rooftop, componentRestrictions: { country: "us", postalCode: "94043" }, bounds: { north: 2, south: 1, west: 3, east: 4 },
+})
+assert.equal(urls[0].searchParams.get("components"), "country:US|postal_code:94043")
+assert.equal(urls[0].searchParams.get("bounds"), "1,3|2,4")
+assert.equal(urls[0].searchParams.get("address"), rooftop)
+const api = createMapboxCompat(sdk, { hybrid: transport })
+await api.forward(rooftop, { country: ["US", "CA"], types: ["address"], proximity: { longitude: -122, latitude: 37 } })
+assert.equal(urls[1].pathname, "/search/geocode/v6/forward")
+assert.equal(urls[1].searchParams.get("proximity"), "-122,37")
+assert.equal(urls[1].searchParams.get("country"), "US,CA")
+await api.reverse(0, 0)
+assert.equal(urls[2].pathname, "/search/geocode/v6/reverse")
+assert.equal(urls[2].searchParams.get("latitude"), "0")
+const downing = { street: "10 Downing Street", city: "London", country: "GB" }
+assert.equal(needsRooftop(downing), true)
+assert.equal(needsRooftop({ city: "Park Lane", postcode: "75008" }), false)
+await api.forward(downing)
+await createGoogleCompat(sdk, { hybrid: transport }).geocode({ address: downing })
+assert.equal(urls[3].searchParams.get("q"), "10 Downing Street, London, GB")
+assert.equal(urls[4].searchParams.get("address"), "10 Downing Street, London, GB")
+console.log("Hybrid routing, thresholds, retry, cache isolation, cancellation and provider URLs passed")
