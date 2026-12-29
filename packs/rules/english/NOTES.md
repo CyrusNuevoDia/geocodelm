@@ -79,7 +79,7 @@ Points 1, 2, 5 and 6 need a change in the engine. `WANTS.md` asks for the first 
 
 ## What the packs hold
 
-All areas and postcodes, and all settlements except in the USA, where 34,809 hamlets don't fit. These are departures from the order fixed in `PLAN.md`:
+All areas and postcodes, and all settlements except in the USA, where 34,809 hamlets don't fit. These are departures from the default pack order:
 
 - **Added:** reserves, localities, regions, inhabited or well-known islands, national parks, and airports with an IATA code, all from GeoNames.
 - **Left out:** wards, precincts and second copies of areas. In the USA also the second record of a name within 10 km, and most other names of large towns. Places of the postcode file, if GeoNames has the settlement.
@@ -91,11 +91,11 @@ Nothing comes from Overture's addresses. The nicknames, abbreviations, county na
 ## Commands
 
 ```sh
-cloud/run cpu=8 memory=32 minutes=12 note=english -- 'bash packs/rules/english/run.sh "US CA AU NZ GB IE" next'   # build into data/packs/english/next, score the tuning half
-cloud/run cpu=8 memory=32 minutes=8 note=english -- 'bash packs/rules/english/judge.sh next'                     # real addresses, tuning half
-cloud/run cpu=2 memory=16 minutes=6 note=english -- 'PACKS=packs/dist node --max-old-space-size=8000 packs/rules/english/named.ts'
-cloud/run cpu=8 memory=32 minutes=8 note=english -- 'node packs/rules/english/score.ts packs/dist US --held'     # held half, totals only: done once
-cloud/run cpu=2 memory=8 minutes=3 note=english -- 'PACKS=packs/dist node packs/rules/english/why.ts "US:Custer MT"'
+bash packs/rules/english/run.sh "US CA AU NZ GB IE" next   # build into data/packs/english/next, score the tuning half
+bash packs/rules/english/judge.sh next                     # real addresses, tuning half
+PACKS=packs/dist node --max-old-space-size=8000 packs/rules/english/named.ts
+node packs/rules/english/score.ts packs/dist US --held     # held half, totals only: done once
+PACKS=packs/dist node packs/rules/english/why.ts "US:Custer MT"
 ```
 
 `extract.sh` cuts the countries' records out of GeoNames, and `reach.ts` lists tuning searches whose place isn't there under that name.

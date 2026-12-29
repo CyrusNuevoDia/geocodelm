@@ -312,7 +312,7 @@ async function verify(origin, config) {
     assert.deepEqual(await installs.allTextContents(),packages.map(pkg => "npm install " + pkg))
     assert.equal(await page.locator(".modes [role=tab]").count(),3)
     assert.equal(await el("scope").locator("option").count(),251)
-    assert.match(await text("accuracy"), /99\.7%[\s\S]*99\.58%[\s\S]*99\.73%[\s\S]*98\.2%/)
+    assert.match(await text("accuracy"), /99\.7%.*IANA timezone\s+99\.7%.*237,941 cities.*region supplied.*99\.6% from coordinates alone.*98\.2%/is)
     assert.equal(await page.locator("#compare tbody tr").count(),5)
     const comparison = await text("compare")
     for (const word of [...packages,"Google Maps","Mapbox Geocoding v6","Smart Hybrid","Smarty","30 days","$5 per 1,000"]) {
@@ -1007,6 +1007,7 @@ async function verifyHow(base, width, colorScheme, source) {
     assert.deepEqual(errors, [])
     await layout()
     assert.equal(await page.locator("nav [aria-current=page]").innerText(), "How it works")
+    assert.match(await text("#timezones"), /237,941 cities.*99\.7%.*region supplied.*99\.6% from coordinates alone/s)
     assert.equal(await page.locator("#theme").getAttribute("aria-pressed"), String(colorScheme === "dark"))
     if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
     await verifyMascot(page)

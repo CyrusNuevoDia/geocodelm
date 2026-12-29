@@ -1,4 +1,4 @@
-// Which answer wins, and how sure it is. Pure, so that build/fit.ts can replay saved answers through it.
+// Which answer wins, and how sure it is.
 import type { Found } from "../engine/index.ts"
 import type { Route } from "../router/src/index.ts"
 import { plain } from "./marks.ts"

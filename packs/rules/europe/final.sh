@@ -1,5 +1,5 @@
 #!/bin/sh
-# cloud/run note=europe cpu=8 memory=16 minutes=5 -- 'sh packs/rules/europe/final.sh'
+# sh packs/rules/europe/final.sh
 # Puts the packs that make.sh built and scored into packs/dist and checks their sizes.
 set -e
 for c in $(node -e 'import("./packs/rules/europe/countries.ts").then((m) => console.log(m.OWN.join(" ")))'); do

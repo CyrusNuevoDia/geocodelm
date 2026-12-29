@@ -1,4 +1,4 @@
-// node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
+// node page/build.ts packs/join/dist reverse/2mb/dist data/page/site
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"

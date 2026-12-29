@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import type { open } from "../../reverse/final2/src/index.ts"
+import type { open } from "../../reverse/src/index.ts"
 import { connectReverse } from "./reverse.ts"
 import { timezoneOf } from "./timezone.ts"
 
@@ -23,7 +23,7 @@ const lngs = Float64Array.from(points, p => p.lng)
 const packed = new Float64Array(points.flatMap(({ lat, lng }) => [lat, lng]))
 
 for (const size of ["5mb", "2mb"]) {
-  const map: Awaited<ReturnType<typeof open>> = await (await import(`../../reverse/final2/${size}/dist/index.js`)).open()
+  const map: Awaited<ReturnType<typeof open>> = await (await import(`../../reverse/${size}/dist/index.js`)).open()
   const { reverseGeocode, reverseGeocodeBatch } = connectReverse(async () => map)
   const hits = map.reverseBatch(lats, lngs)
   assert.deepEqual(hits, points.map(p => map.reverse(p.lat, p.lng)))
@@ -78,7 +78,7 @@ assert.deepEqual(await reverseGeocodeBatch(new Float64Array()), [])
 assert.deepEqual(await reverseGeocodeBatch({ lats: [], lngs: [] }), [])
 await assert.rejects(reverseGeocodeBatch(packed, { signal: AbortSignal.abort() }), { name: "AbortError" })
 
-const real: { open: typeof open } = await import(new URL("../../reverse/final2/5mb/dist/index.js", import.meta.url).href)
+const real: { open: typeof open } = await import(new URL("../../reverse/5mb/dist/index.js", import.meta.url).href)
 const api = connectReverse(real.open, {
   async landmarks(country, lat, lng, options) {
     assert.equal(country, "FR")

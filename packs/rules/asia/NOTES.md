@@ -61,7 +61,7 @@ By source: China, Overture outline 97.0 (96.0 to 97.8), from memory 5 of 5. Japa
 
 ## What is in a pack
 
-- **China was cut to fit:** 15,289 areas, 2,349 postcodes and 166,266 of 892,666 settlements, in the order fixed in PLAN.md. One reading of that order is mine: a settlement named 镇 or 乡 counts as a seat. The other five packs hold everything, and Taiwan has no postcodes because the file has none.
+- **China was cut to fit:** 15,289 areas, 2,349 postcodes and 166,266 of 892,666 settlements, in the default pack order. One reading of that order is mine: a settlement named 镇 or 乡 counts as a seat. The other five packs hold everything, and Taiwan has no postcodes because the file has none.
 - **Taken from memory** (`build/extra.ts`), because GeoNames lacks them: about 100 Chinese districts and cities renamed since 2012, names of Hong Kong's districts, 20 Korean neighbourhoods, and about 100 places that travellers visit. Positions are good to about 10 km, and nobody has checked them against a map. **About 30 of the Chinese names were added right after I had read tuning misses, and some of those misses prompted them** (阿拉山口, 图木舒克). They are real places, but this comes close to fitting the test. 10 of the 1,348 large-test tuning searches contain one of these names in characters (`try/added.ts`); searches in pinyin weren't counted. Even if all 10 are right only because of the list, China is at 97.0% without them.
 - **Villages people visit:** before that last list the packs found 65 of 107 (`test/visited.txt`): China 24 of 40, Japan 22 of 40, Taiwan 13 of 16, Korea 6 of 11. Now it's 94, but the list was written from the misses, so that number proves nothing about others.
 - **Numbers** (`try/numbers.ts`): 18 of 21 phone numbers, dates and order numbers get at most 0.3. The other three (100000, 123456 and 1000001, each alone) look exactly like postcodes and get about 0.99. A code beside words that name no place gets at most 0.3. A Japanese code with a space in the middle (150 0001) isn't read. A Chinese code that the file lacks goes to its nearest neighbour with the same first four or three digits.
@@ -81,10 +81,10 @@ By source: China, Overture outline 97.0 (96.0 to 97.8), from memory 5 of 5. Japa
 ## Commands
 
 ```sh
-cloud/run cpu=8 memory=32 note=asia -- 'packs/rules/asia/build/all.sh out=packs/dist most=166266'         # build
-cloud/run cpu=4 memory=16 note=asia -- 'node packs/rules/asia/score.ts packs=packs/dist --misses'       # all tests but the next two
-cloud/run cpu=2 memory=8 note=asia -- 'PACKS=packs/dist node packs/test/score.ts packs/rules/asia/judge.ts --country=CN --given --misses'
-cloud/run cpu=2 memory=8 note=asia -- 'PACKS=packs/dist node packs/judge/score.ts packs/rules/asia/judge.ts --country=JP --given --misses'
+packs/rules/asia/build/all.sh out=packs/dist most=166266         # build
+node packs/rules/asia/score.ts packs=packs/dist --misses       # all tests but the next two
+PACKS=packs/dist node packs/test/score.ts packs/rules/asia/judge.ts --country=CN --given --misses
+PACKS=packs/dist node packs/judge/score.ts packs/rules/asia/judge.ts --country=JP --given --misses
 ```
 
 The final files' sha256 begin with 52e12d76 (CN), db6b9f64 (JP), b222a739 (TW), 34f93bbc (HK), b8e3dfa7 (MO) and 64d29f39 (KR).

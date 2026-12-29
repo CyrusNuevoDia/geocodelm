@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process"
 import { GCProfiler } from "node:v8"
 import { connectReverse } from "../packs/join/reverse.ts"
 import { timezoneOf } from "../packs/join/timezone.ts"
-import type { open as openMap } from "../reverse/final2/src/index.ts"
+import type { open as openMap } from "../reverse/src/index.ts"
 
 if (!global.gc) {
   const child = spawnSync(process.execPath, ["--expose-gc", import.meta.filename], { stdio: "inherit" })
@@ -13,7 +13,7 @@ if (!global.gc) {
   process.exit(child.status ?? 1)
 }
 
-const bundle = new URL("../reverse/final2/5mb/dist/index.js", import.meta.url)
+const bundle = new URL("../reverse/5mb/dist/index.js", import.meta.url)
 const { open }: { open: typeof openMap } = await import(bundle.href)
 
 let seed = 0xdecafbad

@@ -1,9 +1,9 @@
 // node --max-old-space-size=8000 packs/test/more-east.ts
 //
 // Writes data/packs/test-us/more-east.jsonl, which is then copied beside this file: more searches for China, Japan and Australia. It's
-// extras/regions/test/east.ts with larger samples and without the hand-written part. Places that its rows already have are skipped, and so is
+// packs/test/regional/east.ts with larger samples and without the hand-written part. Places that its rows already have are skipped, and so is
 // every search whose answer the second route puts elsewhere.
-// Needs data/regions/test-east/{outlines.jsonl,admin.tsv,settled.tsv}, made as extras/regions/test/README-asia-pacific.md says.
+// Needs data/regions/test-east/{outlines.jsonl,admin.tsv,settled.tsv}, made as packs/test/regional/README-asia-pacific.md says.
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"

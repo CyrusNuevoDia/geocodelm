@@ -11,8 +11,8 @@ node bench/queries.ts data/train train
 node bench/queries.ts data/bench dev test
 (cd data && shasum -c ../bench/frozen.sha256)
 
-node contenders/floor/build.ts
-node bench/score.ts contenders/floor dev
+node bench/score.ts forward/ribbon-2mb dev
+node bench/reverse.ts reverse/5mb dev
 ```
 
 `messy.ts` makes any number of synthetic searches (typos, spacing, commas, abbreviations, postcodes) from the training data alone. Train on one seed and check regressions on another.
@@ -23,14 +23,14 @@ Everything above has a version with ten times the rows, because the small sets c
 
 | Set | Rows | Score it with |
 |---|---|---|
-| `data/bench/dev-large.jsonl` | 90,000 | `cloud/run cpu=16 memory=32 -- 'node bench/score.ts <package> dev-large'`, about 2 minutes |
+| `data/bench/dev-large.jsonl` | 90,000 | `node bench/score.ts <package> dev-large`, about 2 minutes |
 | `data/reverse/dev-large.jsonl` | 40,000 | `node bench/reverse.ts <package> dev-large` |
 | `data/outside/more.jsonl` | 15,078 more real searches | `node bench/outside.ts <package>` |
 | `bench/blanks-more.json` | 597 more non-places, 359 more places | `node bench/blanks.ts <package>` |
 | `data/sealed/sealed.jsonl` | 90,000 | the final audit only, once |
 | `data/reverse/held-large.jsonl` | 40,000 | the final audit only, once |
 
-To make them again, and check them (`data/outside/SOURCES` has the two commits to fetch into `data/outside/full/geocoder-tester` and `data/outside/full/pelias`):
+Keep the frozen reverse splits in `data/reverse/` and verify them with `bench/reverse.sha256` and `bench/large.sha256`. To regenerate the forward sets and check the hashes (`data/outside/SOURCES` has the two commits to fetch into `data/outside/full/geocoder-tester` and `data/outside/full/pelias`):
 
 ```sh
 mkdir -p data/geonames-all && cd data/geonames-all
@@ -39,7 +39,6 @@ unzip -p allCountries.zip allCountries.txt | awk -F'\t' '$7 == "P"' > populated.
 
 node --max-old-space-size=18000 bench/queries.ts data/bench dev-large
 node --max-old-space-size=18000 bench/queries.ts data/sealed sealed
-python bench/points.py
 node --max-old-space-size=12000 bench/more.ts
 sha256sum -c bench/large.sha256
 ```
@@ -87,3 +86,5 @@ GeoNames updates its files daily, so a later download gives different hashes and
 Train only on `data/train`. The raw GeoNames file contains the held-out aliases. Tune on `dev`, and run `test` once at the end.
 
 Place data comes from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+See [runtime benchmarks](runtime/README.md) for startup, memory and cross-build comparisons.

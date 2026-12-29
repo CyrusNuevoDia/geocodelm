@@ -115,9 +115,9 @@ We also typed about 60 small places that many people visit, from Sayulita to Pun
 ## Run it again
 
 ```sh
-cloud/run cpu=16 memory=64 minutes=14 note=latin -- 'sh packs/rules/latin/lab/all.sh <name>'      # builds into data/packs/latin/<name>, all tuning scores, 3 minutes
-cloud/run cpu=16 memory=64 minutes=14 note=latin -- 'sh packs/rules/latin/lab/build.sh packs/dist 14' # only the packs
-cloud/run cpu=8 memory=32 minutes=8 note=latin -- 'node packs/rules/latin/score.ts packs/dist --misses --country=MX'
+sh packs/rules/latin/lab/all.sh <name>      # builds into data/packs/latin/<name>, all tuning scores, 3 minutes
+sh packs/rules/latin/lab/build.sh packs/dist 14 # only the packs
+node packs/rules/latin/score.ts packs/dist --misses --country=MX
 ```
 
 `names.ts` and `regions.ts` are short names and codes written by hand. `words.ts` has the street and kind words, `seats.ts` finds which town a municipality is run from, and `tidy.ts` cleans up names. What we'd like from the engine is in `WANTS.md`.

@@ -1,7 +1,7 @@
 // node bench/reverse.ts <package dir> [dev|held|dev-large|held-large] [--misses] [--against <package dir>] [processes=<n>]
 //
-// The large sets are ten times as big, made by points.py. Every score comes with its 95% range.
-// Scores { reverse(lat, lng) } against the areas that really contain each point (see reverse/labels).
+// The large sets are ten times as big. Every score comes with its 95% range.
+// Scores { reverse(lat, lng) } against the areas that really contain each point in the frozen reverse fixtures.
 // An answer is { lat, lng, name, city, region, country, confidence } or null: country is the ISO two-letter code,
 // and city is null for "in no town". A package without a city field is scored on its name instead.
 // --misses lists wrong dev answers.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# cloud/run note=europe cpu=32 memory=96 minutes=15 -- 'sh packs/rules/europe/make.sh <folder> <ISO codes or all> [score options]'
+# sh packs/rules/europe/make.sh <folder> <ISO codes or all> [score options]
 # Builds packs into <folder>, scores them on the tuning half and then on the outside judge's tuning addresses.
 set -e
 folder=$1; which=$2; shift 2

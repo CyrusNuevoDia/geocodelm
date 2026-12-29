@@ -1,6 +1,6 @@
 // node packs/engine/build.ts <ISO codes, or all> [out=packs/dist] [limit=1000000] [jobs=<n>]
 //
-// Makes one pack per country from data/packs/engine/source (see split.sh) and the rules in packs/rules. What goes in, and in which order, is PLAN.md's rule:
+// Makes one pack per country from data/packs/engine/source (see split.sh) and the rules in packs/rules. The default priority is
 // areas and postcodes, then settlements by population, seats, number of other names and GeoNames id, until the pack is full.
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"

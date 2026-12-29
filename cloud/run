@@ -1,4 +1,0 @@
-#!/bin/sh
-# See run.py. Uses the Python that the modal command was installed with.
-export MODAL_PROFILE=fondo
-exec "$(sed -n '1s/^#!//p' "$(command -v modal)")" "$(dirname "$0")/run.py" "$@"

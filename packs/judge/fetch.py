@@ -1,6 +1,6 @@
 """Draws a random sample of real addresses in every country from Overture's address files, for testing only.
 
-    cloud/run cpu=32 memory=110 minutes=20 note=judge -- 'python3 packs/judge/fetch.py'
+    python3 packs/judge/fetch.py
 
 Reads all of release 2026-12-16.0 (64 files, 27.7 GB) from Overture's public bucket and keeps up to KEEP addresses a country, each as
 likely as any other, so towns weigh by how many addresses they have. Writes data/addresses/{sample.jsonl,counts.json}. Nothing from

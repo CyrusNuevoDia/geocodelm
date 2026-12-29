@@ -2,7 +2,7 @@
 //
 // packs/engine/build.ts, but what goes in first is what most people would ask for: see plan(). The format is the same, and `diff` shows the lines that differ.
 //
-// Makes one pack per country from data/packs/engine/source (see split.sh) and the rules in packs/rules. What goes in, and in which order, is PLAN.md's rule:
+// Makes one pack per country from data/packs/engine/source (see split.sh) and the rules in packs/rules. The default priority is
 // areas and postcodes, then settlements by population, seats, number of other names and GeoNames id, until the pack is full.
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -338,7 +338,7 @@ function plan({ towns, areas, nation, wanted, people }: Prepared) {
     names(place, asked, i < 3000 ? asked / TOWN_BYTES : 0)
   }
   console.error(JSON.stringify({ people, uncounted, usual: Math.round(usual) }))
-  // Sorting leaves equals as they were, so settlements keep PLAN.md's order.
+  // Sorting leaves equals as they were, so settlements keep their original order.
   return steps.sort((a, b) => (a.worth === b.worth ? 0 : b.worth - a.worth))
 }
 

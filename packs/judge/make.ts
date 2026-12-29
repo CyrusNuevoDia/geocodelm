@@ -1,5 +1,5 @@
 // Turns the sampled addresses into searches, written as people in each country write them. See README.md.
-//     cloud/run cpu=2 memory=8 note=judge -- 'node packs/judge/make.ts'
+//     node packs/judge/make.ts
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { distanceKm } from "../../bench/places.ts"

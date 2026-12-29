@@ -1,5 +1,5 @@
 #!/bin/bash
-# cloud/run cpu=8 memory=32 minutes=10 note=english -- 'bash packs/rules/english/run.sh "US CA" [name=trial] [score options]'
+# bash packs/rules/english/run.sh "US CA" [name=trial] [score options]
 # Builds these countries' packs into data/packs/english/<name>, scores them and leaves the tuning misses in misses-<country>.txt there.
 countries=${1:-US CA AU NZ GB IE}; out=data/packs/english/${2:-trial}; shift 2
 # This copy of the code is thrown away afterwards. Someone else's half-written rules shouldn't stop these builds.

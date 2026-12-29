@@ -1,9 +1,9 @@
 // PACKS=<folder> node packs/names/measure.ts [how many, 5000] [other folder, whose packs win] [--raw]
-// For the largest places of the world, typed by name with the country given: is the pack's region the one reverse/final/10mb and the world package name?
+// For the largest places of the world, typed by name with the country given: is the pack's region the one reverse/10mb and the world package name?
 import { existsSync, readFileSync } from "node:fs"
 import { openPack, type Pack } from "../engine/index.ts"
 import { withRegions } from "./asia.ts"
-import { open } from "../../reverse/final/10mb/dist/index.js"
+import { open } from "../../reverse/10mb/dist/index.js"
 
 // --raw reads East Asian packs without the names in their header, as packs/engine does today.
 const raw = process.argv.includes("--raw")

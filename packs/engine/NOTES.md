@@ -37,8 +37,8 @@ export const rules: RulesByCountry = {
 ## Building and scoring
 
 ```sh
-cloud/run cpu=4 memory=16 note=<you> -- 'node packs/engine/build.ts JP out=data/packs/<you>/dist'    # one or more ISO codes, or all
-cloud/run cpu=4 memory=16 note=<you> -- 'node packs/engine/score.ts packs=data/packs/<you>/dist country=JP --misses'
+node packs/engine/build.ts JP out=data/packs/<you>/dist    # one or more ISO codes, or all
+node packs/engine/score.ts packs=data/packs/<you>/dist country=JP --misses
 ```
 
 - `build.ts` reads `data/packs/engine/source/<ISO>.tsv` and `<ISO>.post.tsv`, cut from GeoNames' full list and the postcode file by `split.sh`, and picks up `packs/rules/*/index.ts` by itself. A small country takes seconds, China 1.5 minutes. It prints one JSON line per country: bytes after brotli, how many settlements fit of how many, and so on. `parts` shows where the bytes go.
@@ -73,6 +73,6 @@ Settlements that didn't all fit: China, Mexico, Russia, the USA (their engineers
 ## Not done
 
 - Opening under 50 ms for the largest packs. The time goes into rebuilding names and their hashes. A hash index stored in the pack would avoid that but costs bytes that the full packs don't have.
-- Names in foreign scripts for cities in India and Indonesia: after the settlements only 11,368 of 36,364 and 4,971 of 53,700 other names fit. Giving big cities' other names a place before the smallest villages would fix it, against the order fixed in PLAN.md.
+- Names in foreign scripts for cities in India and Indonesia: after the settlements only 11,368 of 36,364 and 4,971 of 53,700 other names fit. Giving big cities' other names a place before the smallest villages would fix it, against the default pack order.
 - `covered` counts letters only, so it is 0 for a bare postcode.
 - Coordinates in a search aren't read here.

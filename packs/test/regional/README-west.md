@@ -3,9 +3,9 @@
 3,567 searches in `west.jsonl`: Canada 638, Latin America and the Caribbean 1,151, Europe 1,778 in 41 countries. 1,748 are for tuning and 1,819 are held.
 
 ```sh
-node extras/regions/test/score.ts forward/both/10mb --group=canada          # or latin-america, europe; --misses lists the tuning half
-node --max-old-space-size=10000 extras/regions/test/west-make.ts            # writes data/regions/west/west.jsonl, copy it here
-node --max-old-space-size=6000 extras/regions/test/west-check.ts            # 40 truths by another route
+node packs/test/regional/score.ts forward/ribbon-2mb --group=canada          # or latin-america, europe; --misses lists the tuning half
+node --max-old-space-size=10000 packs/test/regional/west-make.ts            # writes data/regions/west/west.jsonl, copy it here
+node --max-old-space-size=6000 packs/test/regional/west-check.ts            # 40 truths by another route
 ```
 
 **Don't open `west.jsonl` or `west-written.txt` if you build packages.** Both hold searches from the held half.
@@ -59,7 +59,7 @@ Rows per country are few. Read the country lines as hints and the kinds as resul
 
 | Mean over kinds (95% range) | Canada (304) | Latin America (560) | Europe (884) |
 |---|---|---|---|
-| forward/both/10mb | 73.8 (69.4 to 78.0) | 65.4 (61.0 to 70.4) | 62.5 (59.7 to 65.3) |
-| forward/table/5mb (index.js 181c1acb) | 72.5 (67.6 to 77.0) | 72.4 (68.5 to 76.6) | 61.2 (58.5 to 63.7) |
+| 10 MB combined baseline | 73.8 (69.4 to 78.0) | 65.4 (61.0 to 70.4) | 62.5 (59.7 to 65.3) |
+| 5 MB table baseline (index.js 181c1acb) | 72.5 (67.6 to 77.0) | 72.4 (68.5 to 76.6) | 61.2 (58.5 to 63.7) |
 
-Weakest in forward/both/10mb: Greek villages 0 of 22, small Canadian communities 2 of 54, Cyrillic with its region 9 of 48, European villages 31 of 141, postcode and town 32 of 98, Latin American villages 25 of 80, First Nations and Inuit communities 15 of 28. Both packages answer nearly everything, so a miss is usually a confident answer on another continent.
+Weakest in 10 MB combined baseline: Greek villages 0 of 22, small Canadian communities 2 of 54, Cyrillic with its region 9 of 48, European villages 31 of 141, postcode and town 32 of 98, Latin American villages 25 of 80, First Nations and Inuit communities 15 of 28. Both packages answer nearly everything, so a miss is usually a confident answer on another continent.

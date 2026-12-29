@@ -6,7 +6,7 @@ node packs/test/score.ts <module or folder> [--country=XX] [--given] [--held | -
 
 This scores the searches of `extras/regions/test` together with 27,358 made here, by country, kind and source, with 95% ranges. `--given` passes the country to the package as `geocode(text, { country })`. Use `--misses` with `--country`, because Modal's log drops lines when the output is long.
 
-**Don't open the `.jsonl` files or `us-written.txt`**: they hold both halves. The format of a row and the rule for the halves are those of `extras/regions/test/README.md`, and `rows.ts` gives all rows together.
+**Don't open the `.jsonl` files or `us-written.txt`**: they hold both halves. The format of a row and the rule for the halves are those of `packs/test/regional/README.md`, and `rows.ts` gives all rows together.
 
 | Country | All | Tuning | Held | Different places |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ They follow the rules, forms and kind names of `extras/regions/test`, on places 
 
 ## Baseline, tuning half, country not given
 
-`forward/both/10mb` as it stood at 15:57, share right with its 95% range:
+`10 MB combined baseline` as it stood at 15:57, share right with its 95% range:
 
 | | Right | | Right |
 |---|---|---|---|

@@ -1,5 +1,5 @@
 #!/bin/bash
-# cloud/run cpu=8 memory=8 minutes=8 note=english -- 'bash packs/rules/english/extract.sh'
+# bash packs/rules/english/extract.sh
 # Cuts the six countries out of GeoNames' lists: data/packs/english/{places,postcodes}-<ISO code>.tsv. Places are the classes A, P and L, islands and peninsulas, and airports with an IATA code.
 out=data/packs/english; mkdir -p $out
 unzip -p data/geonames-all/allCountries.zip allCountries.txt | awk -F'\t' -v o=$out '($9 ~ /^(US|CA|AU|NZ|GB|IE)$/) && ($7 == "A" || $7 == "P" || $7 == "L" || $8 ~ /^(ISL|ISLS|PEN)$/ || ($8 ~ /^AIR[PB]$/ && ("," $4 ",") ~ /,[A-Z][A-Z][A-Z],/)) { print > (o "/places-" $9 ".tsv") }' &

@@ -5,8 +5,8 @@
 To make them again, with Overture's outlines in `data/regions/test-overture-areas`:
 
 ```sh
-python3 extras/regions/test/east_areas.py   # needs data/regions/test-east/ to exist
-node extras/regions/test/east.ts            # writes data/regions/test-east/east.jsonl
+python3 packs/test/regional/east_areas.py   # needs data/regions/test-east/ to exist
+node packs/test/regional/east.ts            # writes data/regions/test-east/east.jsonl
 ```
 
 `east.ts` also reads two files cut from GeoNames' full list:
@@ -17,7 +17,7 @@ unzip -p data/geonames-all/allCountries.zip | awk -F'\t' '$7=="A" && $9 ~ /^(CN|
 awk -F'\t' '$9 ~ /^(AU|HK|MO|TW)$/ || ($9 ~ /^(CN|JP)$/ && $8 ~ /^PPL(A|C)/)' data/geonames-all/populated.tsv > $D/settled.tsv
 ```
 
-`data/regions/test-overture-areas` is a copy of `data/overture/areas`, which `reverse/train/fetch_areas.py` makes.
+`data/regions/test-overture-areas` is a copy of `data/overture/areas`.
 
 ## Where the answers come from
 
@@ -55,7 +55,7 @@ An area's size is the radius of a circle as large as its outline. Coastal outlin
 
 ## Baseline, tuning half
 
-Scored at 15:13 on `forward/both/10mb` (its `index.js` starts 268d52f8 by sha256) and `forward/table/5mb` (181c1acb, rebuilt at 15:12) as they stood on the volume. Right in %, with the 95% range.
+Scored at 15:13 on `10 MB combined baseline` (its `index.js` starts 268d52f8 by sha256) and `5 MB table baseline` (181c1acb, rebuilt at 15:12) as they stood on the volume. Right in %, with the 95% range.
 
 | China | Searches | both, 10 MB | table, 5 MB |
 |---|---|---|---|

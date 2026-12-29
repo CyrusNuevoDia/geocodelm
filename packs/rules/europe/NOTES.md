@@ -176,8 +176,8 @@ A number beside a word is still too sure with the country given: "Audi 80331" ge
 Do this whenever the engine changes its format. The first command builds, scores and runs the judge (4 minutes, $0.23), the second puts the packs into `packs/dist` and checks their sizes.
 
 ```sh
-cloud/run note=europe cpu=48 memory=160 minutes=15 -- 'sh packs/rules/europe/make.sh data/packs/europe/dist all --misses'
-cloud/run note=europe cpu=8 memory=16 minutes=5 -- 'sh packs/rules/europe/final.sh'
+sh packs/rules/europe/make.sh data/packs/europe/dist all --misses
+sh packs/rules/europe/final.sh
 ```
 
 `score.ts` alone scores a folder of packs: `node packs/rules/europe/score.ts packs=packs/dist [only=DE,FR] [--misses]`. With `--held` it prints totals only.

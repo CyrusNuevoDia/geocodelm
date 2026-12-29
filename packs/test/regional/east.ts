@@ -1,8 +1,8 @@
-// node extras/regions/test/east.ts
+// node packs/test/regional/east.ts
 //
 // Writes the searches for China, Japan and Australia to data/regions/test-east/east.jsonl, and checks their answers by a second route.
 // Needs data/regions/test-east/outlines.jsonl (east_areas.py) and data/regions/test-east/admin.tsv (GeoNames' records of class A for the same
-// countries). Copy the result to extras/regions/test/east.jsonl.
+// countries). Copy the result to packs/test/regional/east.jsonl.
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"

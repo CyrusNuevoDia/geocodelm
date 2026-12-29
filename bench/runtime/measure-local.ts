@@ -149,7 +149,7 @@ const main :Workerd.Worker = (compatibilityDate = "2026-01-01",
       const methods = await call("methods")
       const rss = (stage) => console.log("workerd RSS", stage,
         mb(Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)])) * 1024), "MB")
-      // Repeat the country pressure from packs/join/build/memory.ts before the unscoped mix.
+      // Load the country packs before the unscoped mix.
       const sdk = await import(entry)
       async function prime(...args) {
         await call("geocode", ...args)

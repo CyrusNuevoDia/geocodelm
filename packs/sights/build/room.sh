@@ -1,6 +1,6 @@
 #!/bin/bash
 # packs/sights/build/room.sh [out=packs/sights/dist/packs]   Makes smaller packs of the countries whose own fill the 1,000,000 bytes, so that their sights fit beside them:
-#   cloud/run cpu=16 memory=96 minutes=20 -- packs/sights/build/room.sh
+#   packs/sights/build/room.sh
 # Germany, China, Thailand and Iran lose rare spellings and hardly an answer. France and Pakistan do too, but below 850,000 France loses communes. Mexico and Indonesia lose hamlets with every byte:
 # at 920,000 Mexico finds 91% of its villages instead of 96%, so they give up only a little. The USA would find 77% of its hamlets at 850,000 instead of 96%, and 40,000 bytes
 # hold a quarter of the sights that people look up there. It keeps its pack, as do Russia and India, and their sights are a second file, see APART in build.ts.

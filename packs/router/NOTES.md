@@ -17,13 +17,7 @@
 
 The 2 MB file earns its bytes: against the 1 MB one, an earlier 2 MB router of the same shape was right on 118 searches of the judge that the small one got wrong, and wrong on 67 (p 2e-4), and 82 to 42 on `packs/test` (p 4e-4). The 1 MB file doesn't help `packs/test`.
 
-Put it in, from the repo's folder:
-
-```sh
-cloud/run cpu=1 memory=2 minutes=3 note=swap -- 'cp packs/router/dist/router.bin data/packs/router/models/first.bin && cp data/packs/again/router-2mb.bin packs/router/dist/router.bin' && cloud/get data/packs/again/weights-2mb.ts && cp data/packs/again/weights-2mb.ts packs/join/weights.ts
-```
-
-The weights were fitted with `packs/dist` as it was at 17:55. If packs or `packs/join/weights.ts` or `choose.ts` have changed since, leave out the last two steps and run the line in `packs/join/NOTES.md` instead. `weights-1mb.ts` goes with `router-1mb.bin`, whose own bar has to be 0.5 to refuse at most 1% of real places when it's used without the join. `data/packs/again/join/*/judge-*.txt` list addresses of Overture's, so nothing may be trained on them.
+The original comparison refitted the weights for each router. Today `build/join.sh` scores candidates with the checked-in weights. `weights-1mb.ts` goes with `router-1mb.bin`, whose own bar has to be 0.5 to refuse at most 1% of real places when it's used without the join. `data/packs/again/join/*/judge-*.txt` list addresses of Overture's, so nothing may be trained on them.
 
 **The router alone:**
 
@@ -124,11 +118,11 @@ All on tuning rows. "Other half" is the half of the tuning places that no weight
 | dev (aliases, typos) | 49.1 | 71.8 | 70.8 |
 | **Judge, first / in two / in three** | 56.3 / 62.5 / 68.0 | 93.2 / 96.9 / 98.1 | 92.9 / 96.4 / 97.5 |
 
-**The shipped file is slightly below (b) on the judge, which PLAN.md says counts most.** (c) has a smaller network (80 numbers a row, not 96) to make room for names. I chose it for names in a neighbour's language, right 78 and 88% of the time on the two halves (67 and 32 searches), and for Europe. A network of (b)'s shape with 22,000 names gets 49 and 41% of those, and 93.2 / 97.0 / 98.1 on the judge. That file is `data/packs/router/models/y15.bin` on the volume, has the same format, and can be swapped in after `build/fit.ts <file> --bar=0.2`. The differences on the judge are within chance. (a) wasn't given a "no place" answer, which only helps it.
+**The shipped file is slightly below (b) on the judge.** (c) has a smaller network (80 numbers a row, not 96) to make room for names. I chose it for names in a neighbour's language, right 78 and 88% of the time on the two halves (67 and 32 searches), and for Europe. A network of (b)'s shape with 22,000 names gets 49 and 41% of those, and 93.2 / 97.0 / 98.1 on the judge. That file is `data/packs/router/models/y15.bin` on the volume, has the same format, and can be swapped in after `build/fit.ts <file> --bar=0.2`. The differences on the judge are within chance. (a) wasn't given a "no place" answer, which only helps it.
 
 **Against the finished packages**, right country first on all tuning rows, mean over kinds (`build/packages.ts`, and 100 less `abroad` and `silent` of the judge):
 
-| | forward/table, 5 MB | forward/both, 10 MB | Router, bar 0.5 |
+| | 5 MB table baseline | 10 MB combined baseline | Router, bar 0.5 |
 |---|---|---|---|
 | China | 61.5 | 73.5 | 97.8 |
 | Japan | 52.7 | 75.1 | 98.4 |
@@ -174,7 +168,7 @@ All on tuning rows. "Other half" is the half of the tuning places that no weight
 ## What it gets wrong
 
 - **Text that is no place.** At the shipped bar of 0.2, 27 to 28% of non-places are answered and 0.8 to 1.0% of real places refused. At 0.01 it's 12 to 16%, and 5 to 6% refused. The ones that pass look like places: "Abraham Lincoln", "Innenstadt", "Giovanni Rossi", "weltweit". I wrote the list of everyday words in `build/words.ts` after reading which tuning non-places passed. Words that `bench/blanks.ts` asks were taken out of training, but the numbers may still flatter it. So whoever joins router and packs must let a pack say no. All but 3% of the invented names in `dev` get a country too.
-- **The coordinator's note of 16:36 in PLAN.md came too late for this build**, because I read it at 16:58. `packs/judge/traps.ts` gives 34 of 47 right. Wrong are 20241105, 241105, "Password 90210", "Client 75008", "P51 1944", "T34 1942", "1024 MB", "order 100243 shipped", "SKU 94043", SGN, MRS, PTA and "Athens 10557" (USA 0.71, Greece not in three). The fix is to train again with dates, order numbers and codes beside ordinary words as "no place", and with towns of countries whose postcodes GeoNames lacks.
+- `packs/judge/traps.ts` gives 34 of 47 right. Wrong are 20241105, 241105, "Password 90210", "Client 75008", "P51 1944", "T34 1942", "1024 MB", "order 100243 shipped", "SKU 94043", SGN, MRS, PTA and "Athens 10557" (USA 0.71, Greece not in three). The fix is to train again with dates, order numbers and codes beside ordinary words as "no place", and with towns of countries whose postcodes GeoNames lacks.
 - **Namesakes and foreign names, looked at by hand on the shipped file:** "Paris" France 0.95, "Paris, Texas" USA 0.70 and France 0.26, "paris tx" USA 0.97, "London, ON" Canada 0.80, "Danzig" Poland 0.94. But "Florenz" gives Italy only 0.25, and "San José" Mexico before Costa Rica.
 - **What the bar of 0.2 costs.** Real places that look blank are refused 8.2 and 2.4% of the time on the two halves, and a ZIP code with its state 20 and 9%. A pack can turn down a non-place that got through, but can't bring back a place that was refused. Whoever prefers that raises the bar: it's the f32 at byte 48 of the file, and 0.5 refuses 0.1 to 0.3% and answers 33 to 37% of non-places.
 - **Belgium**, on the 101 tuning rows outside the judge: 47.5 first, 75.2 in two, 80.2 in three, at a bar of 0.5. I haven't looked into why.
@@ -197,7 +191,7 @@ The typed addresses (`build/typed.ts`) helped only in towns the router may have 
 
 ## Building it again
 
-Everything runs through `cloud/run`, and big files go to `data/packs/router`.
+Build inputs and outputs go to `data/packs/router`.
 
 ```sh
 bash packs/router/build/prepare.sh

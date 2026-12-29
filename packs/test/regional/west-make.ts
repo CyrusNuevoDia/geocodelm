@@ -1,4 +1,4 @@
-// node --max-old-space-size=6000 extras/regions/test/west-make.ts
+// node --max-old-space-size=6000 packs/test/regional/west-make.ts
 //
 // Writes data/regions/west/west.jsonl, which is then copied beside this file. See README-americas-europe.md for the rules.
 // Prints counts for both halves, and examples and problems from the tuning half only.

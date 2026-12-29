@@ -1,4 +1,4 @@
-// node --max-old-space-size=6000 extras/regions/test/west-check.ts
+// node --max-old-space-size=6000 packs/test/regional/west-check.ts
 //
 // Checks 40 truths of the tuning half by another route, chosen by hash: first across kinds, one or two from each.
 // The place in the postcode file is compared with every GeoNames settlement of a name in the search, and with the nearest larger town, whose

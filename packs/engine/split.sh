@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cuts GeoNames' full list and its postcode file into one file per country, in data/packs/engine/source. Run once: cloud/run cpu=4 memory=8 -- 'sh packs/engine/split.sh'
+# Cuts GeoNames' full list and its postcode file into one file per country, in data/packs/engine/source. Run once: sh packs/engine/split.sh
 set -e
 out=data/packs/engine/source
 tmp=$(mktemp -d)

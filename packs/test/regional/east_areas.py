@@ -1,4 +1,4 @@
-"""python3 extras/regions/test/east_areas.py
+"""python3 packs/test/regional/east_areas.py
 
 Writes data/regions/test-east/outlines.jsonl: every outline Overture has for China, Japan, Australia, Hong Kong, Macau and Taiwan, with its middle,
 its size and the areas around it. The outlines are OpenStreetMap's and the names are in the local script, so neither comes from GeoNames.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# cloud/run cpu=16 memory=48 minutes=12 note=region-names -- packs/names/run.sh <folder with packs> <folder for the renamed ones> <name for the logs>
+# packs/names/run.sh <folder with packs> <folder for the renamed ones> <name for the logs>
 # Renames all packs of a folder, then compares every answer with the old packs'.
 set -e
 log=data/packs/again/names-log/$3

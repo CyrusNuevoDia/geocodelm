@@ -3,7 +3,7 @@
 Searches written the way people in each place write them, for `forward()` or `geocode()`.
 
 ```sh
-node extras/regions/test/score.ts forward/both/10mb [--group=china] [--held | --misses]
+node packs/test/regional/score.ts forward/ribbon-2mb [--group=china] [--held | --misses]
 ```
 
 `east.jsonl` holds the groups `china` (with Hong Kong, Macau and Taiwan), `japan` and `australia`. `west.jsonl` holds `canada`, `latin-america` and `europe`. Every line is one search:

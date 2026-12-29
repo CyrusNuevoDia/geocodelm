@@ -1,10 +1,10 @@
 # Country packs
 
-`geocode()` finds the place a text names. Each country is one file of at most 1,000,000 bytes after brotli: a "pack" of its towns, and behind it its best-known sights ([`packs/sights`](sights/NOTES.md)). The sights of the USA, India and Russia are a second file. A router of 995 KB picks the country when the caller doesn't say it. The two scores of addresses below are of 24 December 2026, on rows kept from the builders, before sights were added and just before the last repairs, see "The final build" in [`PLAN.md`](../PLAN.md). Everything else on this page was measured on 25 December, with sights.
+`geocode()` finds the place a text names. Each country is one file of at most 1,000,000 bytes after brotli: a "pack" of its towns, and behind it its best-known sights ([`packs/sights`](sights/NOTES.md)). The sights of the USA, India and Russia are a second file. A router of 995 KB picks the country when the caller doesn't say it. The two scores of addresses below are of 24 December 2026, on rows kept from the builders, before sights were added and just before the last repairs. Everything else on this page was measured on 25 December, with sights.
 
 - **Country given:** 98.0% of addresses land within 25 km, mean over 37 countries, and 95.9% if each town counts once. Iceland (87.5), Greenland (90.0), Estonia (92.0), Serbia (92.7) and Brazil (93.5, before its postcodes were repaired) are the weakest. Most countries have no test.
 - **Country not given:** 96.2% and 92.1%. The router costs most between neighbours that share town names: Serbia falls to 73.8, New Zealand to 85.8.
-- **Against the package for the whole world** (10 MB, `forward/both/10mb`), country not given: 97.2% against 54.7% on the regional searches. On `bench/score.ts dev`, which asks for cities by their names in many languages and with typos, the packs lose: 87.9 (88.3 before sights), which is 7.0 points (6.2 to 7.8) below the 10 MB package.
+- **Against the package for the whole world** (the former 10 MB model), country not given: 97.2% against 54.7% on the regional searches. On `bench/score.ts dev`, which asks for cities by their names in many languages and with typos, the packs lose: 87.9 (88.3 before sights), which is 7.0 points (6.2 to 7.8) below the 10 MB package.
 
 ## Use
 
@@ -21,7 +21,7 @@ type Place = { name: string; region: string | null; country: string; lat: number
 
 The first call loads what it needs and later calls reuse it. Calls at the same moment share a load, and a load that failed is tried again by the next call. Answers under a confidence of 0.2 are null, or under 0.05 with a country given. So are text over 300 characters and positions, phone numbers and dates typed as numbers alone (without a country). Wrong arguments reject with a TypeError.
 
-**When a pack can't be loaded**, the package for the whole world answers instead (`forward/final/2mb`, 1.9 MB). It knows towns, so expect the town and not the district or postcode. With a country given, its answer only counts when it lies in that country. If nothing can be loaded, the call rejects.
+**When a pack can't be loaded**, the package for the whole world answers instead (`forward/ribbon-2mb`, 2 MB). It knows towns, so expect the town and not the district or postcode. With a country given, its answer only counts when it lies in that country. If nothing can be loaded, the call rejects.
 
 **Browsers and Node** need no setup: each file is a `new URL(..., import.meta.url)`, which Vite and webpack are meant to copy along. I haven't built an app with either of them.
 
@@ -55,17 +55,11 @@ A Worker holds 50 MB with ten countries open (US GB CA AU DE FR ES IT NL BR), an
 
 ## Rebuild
 
-From the finished packs in `packs/dist` and the router in `packs/router/dist`:
-
-```sh
-cloud/run cpu=16 memory=56 minutes=10 note=packs -- packs/join/build/all.sh scores
-```
-
-This writes `packs/join/dist` (the package), all scores below and the table. `all.sh costs` measures the costs above. After a new router, see [`packs/join/NOTES.md`](join/NOTES.md). How the packs themselves are made is in `packs/engine/NOTES.md` and `packs/rules/*/NOTES.md`.
+Run `npm run build` from the repository root with compiled packs, sights, router and model inputs. The SDK and packages go to `packs/join/dist/`. See [the pack engine](engine/NOTES.md) and the notes under `packs/rules/` for country builds.
 
 ## What it gets wrong
 
-- **Texts that name no place:** 16.3% of the added set of `bench/blanks.ts` are answered above its cut-off of 0.4, as many as with the 10 MB world package. As it ships, with a cut-off of 0.2, 96 of 512 are answered on the other half (`cloud/try/nonsense.ts`), and 91 before sights. "Audi 80331", "Password 90210" and "1024 MB" find a town with a confidence of 0.2 to 0.5, "Client 75008" gives Paris at 0.68, "241105" gives Wuhu at 0.92.
+- **Texts that name no place:** 16.3% of the added set of `bench/blanks.ts` are answered above its cut-off of 0.4, as many as with the 10 MB world package. As it ships, with a cut-off of 0.2, 96 of 512 are answered on the other half, and 91 before sights. "Audi 80331", "Password 90210" and "1024 MB" find a town with a confidence of 0.2 to 0.5, "Client 75008" gives Paris at 0.68, "241105" gives Wuhu at 0.92.
 - **Postcodes without a country:** 32% of ZIP codes typed alone are right. The same digits exist in many countries, and nothing tells them apart. Give the country.
 - **Large cities by name alone:** 98.0% of the 3,000 largest, and this flatters, because the names of cities over 100,000 come from the same file as the test. The world package alone gets 99.1% (the coordinator's figure). "Guadalupe" gives Guadeloupe, "Stavropol" Tolyatti (its old name) and "Kita" Quito.
 - **States of the USA and Canada as country hints:** "Melbourne QC" still gives Australia.

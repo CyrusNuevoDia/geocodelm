@@ -114,4 +114,4 @@ What to know before quoting them:
 
 ## Running it
 
-`fetch.py` and `companies.py` download, `addresses.py` builds the typed addresses, `draw.py` and `searches.py` handle the Bing searches, and `score.ts` scores. `cloud/try/world.sh` does the last three steps for the typed addresses.
+`fetch.py` and `companies.py` download, `addresses.py` builds the typed addresses, `draw.py` and `searches.py` handle the Bing searches, and `score.ts` scores.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# cloud/run cpu=4 memory=32 minutes=8 note=region-names -- packs/names/more.sh
+# packs/names/more.sh
 # The scores and the share of regions that agree, with the packs of data/packs/again/packs and its option/ put over packs/dist, before and after renaming.
 set -e
 mkdir -p /tmp/before /tmp/after

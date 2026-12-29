@@ -1,4 +1,4 @@
-// Fitted by build/fit.ts on tuning searches, in the order of the features in choose.ts. ALONE is for the packs by themselves, BOTH for when the
+// Fitted on tuning searches, in the order of the features in choose.ts. ALONE is for the packs by themselves, BOTH for when the
 // package for the whole world was asked as well.
 export type Weights = { rank: number[]; sure: number[] }
 export const ALONE: Weights = {
@@ -10,7 +10,7 @@ export const BOTH: Weights = {
   sure: [-1.37, 0.383, 0.269, 0.423, -0.611, 0.977, -0.126, 0.19, -0.074, -0.103, 0.25, 0.138, -1.495, 0.399, 0.364, -1.155, -0.101, 0.238, 0.756, 0.375, 0.194, -0.287],
 }
 
-/** A place at the caller's point gains this much, and it fades with distance. Chosen with build/near.ts, where one caller in five is elsewhere. */
+/** A place at the caller's point gains this much, and it fades with distance. Calibrated with one caller in five elsewhere. */
 export const NEAR = { gain: 2.3, km: 100 }
 
 // Four L2-regularized tanh units fitted by build/fit-abstention.ts in abstentionFeatures order.

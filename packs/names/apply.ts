@@ -1,6 +1,6 @@
 // UV_THREADPOOL_SIZE=16 node packs/names/apply.ts <folder with packs> <folder for the renamed ones> [ISO codes, or all there are]
 //
-// Gives the regions of finished packs the names that forward/final and reverse/final use: the second column of
+// Gives the regions of finished packs the names that the forward and reverse engines use: the second column of
 // GeoNames' admin1CodesASCII.txt. Names that searches are matched with stay as they are, so both the choice of an answer
 // and its confidence do too. A region that is itself the answer is shown under its new name, because the format has one written form a place.
 //

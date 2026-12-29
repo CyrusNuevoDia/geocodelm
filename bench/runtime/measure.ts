@@ -3,7 +3,7 @@
 // Opens each package in a fresh process of Cloudflare's runtime and of Chromium, several times, and prints a table: time to
 // open, first query, later queries, memory, and points a second for label(). Run it on a machine that does nothing else:
 //
-//     cloud/run cpu=4 memory=8 minutes=10 note=runtime -- 'node bench/runtime/measure.ts reverse/table/5mb'
+//     node bench/runtime/measure.ts reverse/5mb
 //
 // Memory is what the package adds to a process that has only loaded the runtime. "Peak" is resident memory while opening, polled
 // every few milliseconds, and "peak, asking" the same during the queries. "Held" is the JavaScript heap plus every buffer and all

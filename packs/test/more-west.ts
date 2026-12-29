@@ -1,7 +1,7 @@
 // node --max-old-space-size=12000 packs/test/more-west.ts
 //
 // Writes data/packs/test-us/more-west.jsonl, which is then copied beside this file: more searches for Canada, Mexico, Brazil, Germany, France,
-// the United Kingdom, Italy and Spain. The rules, forms and names of the kinds are those of extras/regions/test/west-make.ts, on places that
+// the United Kingdom, Italy and Spain. The rules, forms and names of the kinds are those of packs/test/regional/west-make.ts, on places that
 // its rows don't have yet. Prints counts for both halves, and examples from the tuning half only.
 import { createHash } from "node:crypto"
 import { createReadStream, mkdirSync, readFileSync, writeFileSync } from "node:fs"

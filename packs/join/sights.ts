@@ -7,9 +7,7 @@ import { NET } from "./sight-weights.ts"
 
 /** What a sight is weighed against. */
 type Rival = { name: string; lat: number; lng: number; confidence: number; kind?: Found["kind"] | "sight" | "country"; covered?: number; size?: number }
-export type Seen = { sight: Sight; region: string | null; country: string; features: number[]; score: number; wins: boolean; confidence: number }
-/** Told of every choice, for build/fit-sights.py. */
-export type Watch = (text: string, sights: Seen[], rival: Rival | undefined) => void
+export type Seen = { sight: Sight; region: string | null; country: string; score: number; wins: boolean; confidence: number }
 export const NAMES = ["explained by its name", "explained by the town around it", "left over", "views", "lead", "words", "letters", "country's chance", "digits", "commas", "rival's confidence", "no rival", "rival's size", "rival is the text", "rival explains", "rival is an area", "rival is there too", "rival is the text, and views", "name is the text", "taken for a place", "three letters", "only alike", "how much alike", "near that town", "a common word", "a town", "an area", "an airport or station", "nature"] as const
 
 const AROUND = 60 // km from a sight to a town that is named with it
@@ -63,7 +61,7 @@ export function weigh(text: string, asked: { probability: number; matches: Retur
         rival ? logit(rival.confidence) / 7 : 0, rival ? 0 : 1, (rival?.size ?? 3) / 7, is, rival?.covered ?? 0, rival?.kind === "area" ? 1 : 0, rival && kilometres(rival, sight) < SAME ? 1 : 0, is * (sight.views / 20), plain(sight.name) === whole ? 1 : 0, passes, sight.short ? 1 : 0, sight.alike < 1 ? 1 : 0, sight.alike, close, sight.common ? 1 : 0, ...(["town", "area", "stop", "nature"] as const).map((k) => (sight.kind === k ? 1 : 0)),
       ]
       const { score, sure } = judge(features)
-      out.push({ sight, country, region, features, score: score + nearness(sight, near), wins: score > 0, confidence: 1 / (1 + Math.exp(-sure)) })
+      out.push({ sight, country, region, score: score + nearness(sight, near), wins: score > 0, confidence: 1 / (1 + Math.exp(-sure)) })
     }
   }
   return out.sort((a, b) => b.score - a.score).slice(0, Math.max(MOST, 2 * limit))

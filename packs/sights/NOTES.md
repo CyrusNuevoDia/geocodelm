@@ -46,10 +46,9 @@ It costs a little elsewhere: large cities by name alone went from 98.2% to 98.0%
 Wikidata's extracts come first (`build/fetch.sh`). Each line needs the one before:
 
 ```sh
-cloud/run cpu=4 memory=60 minutes=50 -- 'python3 packs/sights/build/kinds.py && python3 packs/sights/build/places.py && python3 packs/sights/build/words.py names && python3 bench/world/lookups.py'
-cloud/run cpu=32 memory=140 minutes=50 -- node packs/sights/build/unknown.ts
-cloud/run cpu=16 memory=110 minutes=59 -- 'packs/sights/build/room.sh && node --max-old-space-size=60000 packs/sights/build/build.ts'
-cloud/run cpu=16 memory=80 minutes=50 -- 'node packs/join/build/ask-sights.ts && python3 packs/join/build/fit-sights.py' && cloud/get data/packs/join-packs/sight-weights.ts && cp data/packs/join-packs/sight-weights.ts packs/join/sight-weights.ts
+python3 packs/sights/build/kinds.py && python3 packs/sights/build/places.py && python3 packs/sights/build/words.py names && python3 bench/world/lookups.py
+node packs/sights/build/unknown.ts
+packs/sights/build/room.sh && node --max-old-space-size=60000 packs/sights/build/build.ts
 ```
 
-`cloud/try/sight-check.sh` then scores the tuning sets. If the number of signals changes, pad the old weights with zeros before `ask-sights.ts`, because it runs the geocoder.
+The SDK uses the fitted weights in `packs/join/sight-weights.ts`.
