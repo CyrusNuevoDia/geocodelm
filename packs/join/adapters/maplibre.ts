@@ -14,18 +14,18 @@ export type MaplibreGeocoderApiConfig = {
   bbox?: readonly number[]
   reverseMode?: "distance" | "score"
 }
-export type CarmenGeojsonFeature = GeoJSONFeature<PlaceProperties | NearbyProperties> & {
+export type CarmenGeojsonFeature<P = PlaceProperties | NearbyProperties> = GeoJSONFeature<P> & {
   center: [number, number]
   text: string
   place_name: string
   place_type: string[]
 }
-type Collection = { type: "FeatureCollection"; features: CarmenGeojsonFeature[] }
+type Collection<P> = { type: "FeatureCollection"; features: CarmenGeojsonFeature<P>[] }
 export type MapLibreGeocoder = {
-  forwardGeocode(config: MaplibreGeocoderApiConfig): Promise<Collection>
+  forwardGeocode(config: MaplibreGeocoderApiConfig): Promise<Collection<PlaceProperties>>
   getSuggestions(config: MaplibreGeocoderApiConfig): Promise<{ suggestions: { text: string; placeId: string }[] }>
-  searchByPlaceId(config: MaplibreGeocoderApiConfig): Promise<{ place: CarmenGeojsonFeature | undefined }>
-  reverseGeocode(config: MaplibreGeocoderApiConfig): Promise<Collection>
+  searchByPlaceId(config: MaplibreGeocoderApiConfig): Promise<{ place: CarmenGeojsonFeature<PlaceProperties> | undefined }>
+  reverseGeocode(config: MaplibreGeocoderApiConfig): Promise<Collection<NearbyProperties>>
 }
 
 export function createMapLibreGeocoder(source?: Geocoder | GeocoderConfig, options?: MapLibreAdapterOptions): MapLibreGeocoder {
@@ -40,7 +40,7 @@ export function createMapLibreGeocoder(source?: Geocoder | GeocoderConfig, optio
     if (cache.size > 256) cache.delete(cache.keys().next().value!)
   }
 
-  async function forwardGeocode(config: MaplibreGeocoderApiConfig): Promise<Collection> {
+  async function forwardGeocode(config: MaplibreGeocoderApiConfig): Promise<Collection<PlaceProperties>> {
     const options = searchOptions(config, defaults)
     const hits = options && typeof config.query === "string" ?
       await (await sdk()).candidates(config.query, options) : []
@@ -75,7 +75,7 @@ export function createMapLibreGeocoder(source?: Geocoder | GeocoderConfig, optio
   }
 }
 
-function carmen(feature: GeoJSONFeature<PlaceProperties | NearbyProperties>): CarmenGeojsonFeature {
+function carmen<P extends PlaceProperties | NearbyProperties>(feature: GeoJSONFeature<P>): CarmenGeojsonFeature<P> {
   const p = feature.properties
   return {
     ...feature, center: [...feature.geometry.coordinates], text: p.name, place_name: p.formatted,

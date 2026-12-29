@@ -1,34 +1,28 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
-import { readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { brotliCompressSync, constants, gzipSync } from "node:zlib"
-import { openSuggestions } from "./marks.ts"
-import { applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, openSuggestIndex, parseSuggestQuery, querySuggestIndex, suggestKinds, type SuggestCandidate, type SuggestIndex } from "./suggest-engine.ts"
+import { distanceKm } from "../../bench/places.ts"
+import { applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, highlightMatch, openSuggestIndex, parseSuggestQuery, querySuggestIndex, suggestKinds, type SuggestCandidate, type SuggestIndex } from "./suggest-engine.ts"
 import type { SuggestOptions } from "./types.d.ts"
 
-const path = join(tmpdir(), "geocodelm-ar3-suggest.bin")
-const cities = join(tmpdir(), "geocodelm-ar3-cities.bin")
+const installed = "packs/join/dist/suggest.bin"
+const path = process.env.SUGGEST_DIR ? join(process.env.SUGGEST_DIR, "suggest.bin") : installed
 const file = fileURLToPath(import.meta.url)
 const bytes = (path: string) => Uint8Array.from(readFileSync(path)).buffer
 let index: SuggestIndex
-let previous: ReturnType<typeof openSuggestions>
 
-// bench/autocomplete.ts imports this file as its module. Both arms have just
-// the global file, with no loaded packs, routing or postcode lookup.
+// The tuning benchmark exercises the global file without country packs.
 export function suggest(raw: string, options: SuggestOptions = {}) {
-  if (process.env.SUGGEST_BASELINE === "1") {
-    previous ??= openSuggestions(bytes("packs/join/dist/suggest.bin"))
-    return previous.search(raw, options).slice(0, options.limit ?? 5)
-  }
   index ??= openSuggestIndex(bytes(path))
-  const { country, countries, kinds, limit, bbox, near } = options
+  const { country, countries, kinds, limit, bbox, near, radiusKm } = options
   return querySuggestIndex(index, parseSuggestQuery(raw), {
     countries: country ? new Set([country]) : countries && new Set(countries),
-    kinds: kinds && new Set(kinds), limit, bbox, near,
+    kinds: kinds && new Set(kinds), limit, bbox, near, radiusKm,
   })
 }
 
@@ -76,6 +70,99 @@ const groups: Record<string, string[][]> = {
     ["Firenze", "Florence", "IT"], ["Warszawa", "Warsaw", "PL"], ["Moskva", "Moscow", "RU"],
     ["Cologne", "Köln", "DE"], ["ירושלים", "Jerusalem", "IL"], ["กรุงเทพมหานคร", "Bangkok", "TH"], ["मुंबई", "Mumbai", "IN"], ["Deutschland", "Germany", "DE"], ["富士山", "Mount Fuji", "JP"],
   ],
+}
+
+const swaps = [
+  ["Tokoy", "Tokyo", "JP"], ["Londno", "London", "GB"], ["Brelin", "Berlin", "DE"],
+  ["Chiacgo", "Chicago", "US"], ["Prais", "Paris", "FR"], ["Madird", "Madrid", "ES"],
+  ["Torotno", "Toronto", "CA"], ["Sydnye", "Sydney", "AU"], ["Amsetrdam", "Amsterdam", "NL"],
+  ["Barcleona", "Barcelona", "ES"], ["Singpaore", "Singapore", "SG"], ["Melborune", "Melbourne", "AU"],
+  ["Vancovuer", "Vancouver", "CA"], ["Philadlephia", "Philadelphia", "US"], ["Zurcih", "Zürich", "CH"],
+  ["Nwe York", "New York City", "US"], ["Parsi", "Paris", "FR"], ["Munchne", "Munich", "DE"],
+  ["Dubia", "Dubai", "AE"], ["Istnabul", "Istanbul", "TR"], ["Jakarat", "Jakarta", "ID"],
+  ["Buenos Aiers", "Buenos Aires", "AR"], ["Rio de Janerio", "Rio de Janeiro", "BR"],
+  ["Copenahgen", "Copenhagen", "DK"], ["Stockhlom", "Stockholm", "SE"], ["Helsniki", "Helsinki", "FI"],
+  ["Edinbrugh", "Edinburgh", "GB"], ["Lisobn", "Lisbon", "PT"], ["Athnes", "Athens", "GR"],
+  ["Prgaue", "Prague", "CZ"], ["Mosocw", "Moscow", "RU"], ["Warswa", "Warsaw", "PL"],
+  ["Auckalnd", "Auckland", "NZ"], ["Wellingotn", "Wellington", "NZ"], ["Montrela", "Montréal", "CA"],
+  ["Washignton", "Washington", "US"], ["Housotn", "Houston", "US"], ["Seatlte", "Seattle", "US"],
+  ["Las Veags", "Las Vegas", "US"], ["Dlehi", "Delhi", "IN"], ["Biejing", "Beijing", "CN"],
+  ["Shangahi", "Shanghai", "CN"], ["Hong Knog", "Hong Kong", "HK"], ["Cario", "Cairo", "EG"],
+]
+const picker = [...swaps,
+  ["San Fransico", "San Francisco", "US"], ["Munchen", "Munich", "DE"], ["Sao Paolo", "São Paulo", "BR"],
+  ["Dubln", "Dublin", "IE"], ["Denveer", "Denver", "US"], ["Los Angles", "Los Angeles", "US"],
+]
+
+function checkPicker() {
+  assert.equal(picker.length, 50)
+  const misses = picker.filter(([raw, name, country]) => {
+    const [hit] = suggest(raw)
+    return hit?.name !== name || hit.country !== country
+  })
+  const correct = picker.length - misses.length
+  const correctSwaps = swaps.filter(row => !misses.includes(row)).length
+  console.log("picker: %d/50 top 1, %d/%d swaps, misses: %j", correct, correctSwaps, swaps.length, misses.map(([q]) => q))
+  assert.ok(correct / picker.length >= 0.95 && correctSwaps / swaps.length >= 0.95)
+  assert.equal(suggest("Parsi")[0]?.name, "Paris")
+  const [misspelled] = suggest("San Fransisco")
+  assert.equal(misspelled?.name, "San Francisco")
+  assert.notEqual(misspelled.spelling, "alias")
+  assert.ok(!suggest("Tkooy").some(h => h.name === "Tokyo"))
+  if (path !== installed) {
+    const translations = [
+      ["三藩市", "San Francisco"], ["旧金", "San Francisco"], ["洛杉矶", "Los Angeles"], ["倫敦", "London"],
+      ["巴黎", "Paris"], ["ニューヨーク", "New York City"], ["バンクーバー", "Vancouver"],
+      ["柏林新博物馆", "Neues Museum"], ["フィールド自然史博物館", "Field Museum of Natural History"], ["中銀大廈", "Bank of China Tower"],
+    ]
+    for (const [query, name] of translations) {
+      assert.equal(suggest(query)[0]?.name, name, query)
+    }
+    console.log("translated cities and sights: %d/%d top 1", translations.length, translations.length)
+  }
+}
+
+function checkHighlights() {
+  const cases: [string, string, [number, number][]][] = [
+    ["München", "munchen", [[0, 7]]], ["São Paulo", "sao paulo", [[0, 9]]],
+    ["Zürich", "zurich", [[0, 6]]], ["San Francisco", "san fran", [[0, 8]]],
+    ["San Francisco, California, United States", "san francisco, ca", [[0, 13]]],
+    ["Montréal", "montre", [[0, 6]]], ["Łódź", "lodz", [[0, 4]]],
+    ["Kraków", "krakow", [[0, 6]]], ["東京", "東京", [[0, 2]]],
+    ["📍 東京", "東", [[3, 4]]], ["Mu\u0308nchen", "mu", [[0, 3]]],
+    ["Straße", "stras", [[0, 5]]], ["Notre-Dame", "notre da", [[0, 8]]],
+    ["Statue of Liberty", "lib", [[10, 13]]], ["San Francisco", "sa fra", [[0, 2], [4, 7]]],
+    ["Palais de Tokyo", "palais tok", [[0, 6], [10, 13]]],
+    ["Tokyo", "Tokoy", []], ["Munich", "München", []], ["San Francisco", "san frnas", []],
+    ["San Francisco", "SF", []], ["Tokyo", "", []], ["", "tok", []],
+  ]
+  for (const [label, query, expected] of cases) assert.deepEqual(highlightMatch(label, query), expected, label + " / " + query)
+  assert.deepEqual(suggest("sao pau")[0].highlights, [[0, 7]])
+  assert.deepEqual(suggest("Tokoy")[0].highlights, [])
+  assert.deepEqual(suggest("SF")[0].highlights, [])
+  console.log("highlights: %d label cases and 3 candidate checks passed", cases.length)
+}
+
+function checkRadius() {
+  const near = { lat: 42.98, lng: -81.24 }
+  const [local, distant] = suggest("London", { near })
+  assert.equal(local.country, "CA")
+  assert.equal(distant.country, "GB")
+  const boundary = distanceKm(near.lat, near.lng, local.lat, local.lng)
+  assert.deepEqual(suggest("London", { near, radiusKm: boundary }), [local])
+  assert.deepEqual(suggest("London", { near, radiusKm: boundary - 0.001 }), [])
+  assert.deepEqual(suggest("London", { near, radiusKm: 15, country: "GB" }), [])
+  assert.equal(suggest("London", { radiusKm: 1 })[0].country, "GB")
+  for (const radiusKm of [0, -1, NaN, Infinity]) assert.throws(() => suggest("San", { radiusKm }), /radiusKm/)
+  for (const [query, point, radiusKm] of [
+    ["Londno", near, 15], ["San", { lat: 37.77, lng: -122.42 }, 50],
+    ["SF", { lat: 37.77, lng: -122.42 }, 3], ["Springfield", { lat: 39.8, lng: -89.65 }, 30],
+  ] as const) {
+    const hits = suggest(query, { near: point, radiusKm, limit: 20 })
+    assert.ok(hits.length > 0, query)
+    for (const hit of hits) assert.ok(distanceKm(point.lat, point.lng, hit.lat, hit.lng) <= radiusKm, hit.name)
+  }
+  console.log("radius: soft bias, inclusive boundary, namesakes, aliases, typos and invalid radii passed")
 }
 
 function checkExamples() {
@@ -163,7 +250,7 @@ function checkContracts() {
 }
 
 function measureLatency() {
-  const suites: Record<string, string[]> = {}
+  const suites: Record<string, string[]> = { picker: picker.map(([raw]) => raw) }
   for (const [group, cases] of Object.entries(groups)) {
     suites[group] = cases.map(([raw]) => raw)
     if (group === "structured") continue
@@ -182,7 +269,7 @@ function measureLatency() {
     }
     const p95 = quantile(times, 0.95)
     console.log(`${group}: ${new Set(queries).size} distinct inputs, warm p50/p95 ${quantile(times, 0.5).toFixed(3)}/${p95.toFixed(3)} ms`)
-    assert.ok(p95 <= 3, group)
+    assert.ok(p95 <= 2, group + " p95 " + p95)
   }
 }
 
@@ -191,6 +278,7 @@ function verify() {
   global.gc()
   const before = process.memoryUsage()
   const raw = bytes(path)
+  console.log("Testing", path)
   const start = performance.now()
   index = openSuggestIndex(raw)
   const elapsed = performance.now() - start
@@ -200,6 +288,14 @@ function verify() {
   console.log(`open ${elapsed.toFixed(3)} ms, retained ${retained} bytes, cache charge ${index.bytes} bytes`)
   assert.ok(elapsed < 20)
   assert.ok(retained < 12_000_000 && index.bytes <= 12_000_000)
+  for (const [label, cases] of [["prefix", groups.exact], ["picker", picker]] as const) {
+    const times = cases.map(([raw]) => {
+      const before = performance.now()
+      suggest(raw)
+      return performance.now() - before
+    }).sort((a, b) => a - b)
+    console.log(label + " first pass p95 " + times[Math.ceil(times.length * 0.95) - 1].toFixed(3) + " ms")
+  }
   const br = brotliCompressSync(new Uint8Array(raw), { params: {
     [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: raw.byteLength,
   } })
@@ -207,15 +303,23 @@ function verify() {
   console.log(`suggest.bin: ${raw.byteLength} raw, ${br.length} brotli, ${gz.length} gzip`)
   assert.ok(br.length <= 620_000)
   checkExamples()
+  checkPicker()
+  checkHighlights()
+  checkRadius()
   checkContracts()
   checkEnvironment()
   measureLatency()
 }
 
-function tuning() {
-  const result = execFileSync(process.execPath, ["bench/autocomplete.ts", file], { encoding: "utf8" })
+function tuning(dir: string) {
+  // Tuning is the default split. The benchmark doesn't accept a --tuning flag.
+  const result = execFileSync(process.execPath, ["bench/autocomplete.ts", file], {
+    encoding: "utf8", env: { ...process.env, SUGGEST_DIR: dir },
+  })
   console.log(result)
   assert.match(result, /Duplicates in top 5: 0\/5000/)
+  const latency = result.match(/Warm repeat p50\/p95: [\d.]+\/([\d.]+) ms/)
+  assert.ok(latency && Number(latency[1]) <= 2, "tuning p95")
   for (const [group, minHalf, minFull] of [["global cities", 96, 99], ["sights", 55, 55], ["non-Latin", 68, 68]] as const) {
     const row = result.split("\n").find((line) => line.startsWith(group))
     assert.ok(row, group)
@@ -227,15 +331,19 @@ function tuning() {
 if (process.argv[1] === file) {
   if (global.gc && process.argv[2] === "--verify") verify()
   else {
-    const run = (...args: string[]) => execFileSync(process.execPath, args, { stdio: "inherit" })
+    const staged = process.env.SUGGEST_DIR
+    const dir = staged ?? mkdtempSync(join(tmpdir(), "geocodelm-picker-"))
+    const cities = join(dir, "cities.bin")
     try {
-      run("packs/join/build/cities.ts", `out=${cities}`, `suggest=${path}`)
+      if (!staged) execFileSync(process.execPath, ["packs/join/build/cities.ts", "out=" + cities], { stdio: "inherit" })
       // Pin the city router independently of the locally installed SDK.
       assert.equal(createHash("sha256").update(readFileSync(cities)).digest("hex"), "6f77ad9118e3e8d2c85bdc31b7e2489360a718e7d1557c155b08474294bb42f7")
-      run("--expose-gc", file, "--verify")
-      tuning()
+      for (const source of [dir, ""]) execFileSync(process.execPath, ["--expose-gc", file, "--verify"], {
+        stdio: "inherit", env: { ...process.env, SUGGEST_DIR: source },
+      })
+      tuning(dir)
     } finally {
-      for (const temp of [cities, path]) rmSync(temp, { force: true })
+      if (!staged) rmSync(dir, { recursive: true, force: true })
     }
   }
 }

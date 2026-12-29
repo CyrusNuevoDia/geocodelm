@@ -39,6 +39,7 @@ export type SuggestCandidate = Point & {
   postcode?: string
   size: number
   score: number
+  highlights?: readonly (readonly [start: number, end: number])[]
   spelling?: "canonical" | "alias"
   locate?: () => string | null
 }
@@ -48,6 +49,7 @@ export type SuggestIndexOptions = {
   bbox?: readonly [number, number, number, number]
   kinds?: ReadonlySet<string>
   near?: Point
+  radiusKm?: number
 }
 
 export function parseSuggestQuery(raw: string): ParsedSuggestQuery {
@@ -59,7 +61,47 @@ export function parseSuggestQuery(raw: string): ParsedSuggestQuery {
   return { placeRaw, placePrefix, contextPrefix, rawFolded, hasTrailingSpace: /\s$/u.test(raw), isNumeric: /^\d[\d ]*$/.test(placePrefix) }
 }
 
-type KeyList = { length: number; key(i: number): string; id(i: number): number }
+/** Half-open UTF-16 offsets into the original label, excluding query context. */
+export function highlightMatch(label: string, query: string): [number, number][] {
+  return highlightPrefix(label, parseSuggestQuery(query).placePrefix)
+}
+
+let graphemes: Intl.Segmenter | undefined
+function prefixEnd(word: string, key: string, length: number) {
+  if (length === key.length) return word.length
+  if (word.length === key.length && !/[\p{M}ʻʼ]/u.test(word)) return length
+  // Folding can expand one glyph (ß → ss) or remove combining marks. Never
+  // slice a displayed grapheme in half, even for a partial expansion.
+  graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  for (const { segment, index } of graphemes.segment(word)) {
+    length -= foldSuggest(segment).length
+    if (length <= 0) return index + segment.length
+  }
+  return word.length
+}
+
+function highlightPrefix(label: string, prefix: string): [number, number][] {
+  if (!prefix) return []
+  if (/^[a-z0-9 ]+$/i.test(label) && label.toLowerCase().startsWith(prefix)) return [[0, prefix.length]]
+  const tokens = prefix.split(" ")
+  const spans: [number, number][] = []
+  let next = 0, merge = false
+  for (const { 0: word, index } of label.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+    const key = foldSuggest(word), token = tokens[next]
+    if (!key.startsWith(token)) {
+      merge = false
+      continue
+    }
+    const end = index + prefixEnd(word, key, token.length)
+    if (merge) spans[spans.length - 1][1] = end
+    else spans.push([index, end])
+    if (++next === tokens.length) return spans
+    merge = key === token
+  }
+  return []
+}
+
+type KeyList = { length: number; key(i: number): string; id(i: number): number; starts?: number[] }
 export type SuggestIndex = {
   bytes: number
   name(id: number): string
@@ -239,8 +281,7 @@ export function dedupeSuggestions<T extends SuggestCandidate>(candidates: readon
   return kept.sort((a, b) => b.score - a.score)
 }
 
-function lowerBound(list: KeyList, prefix: string) {
-  let lo = 0, hi = list.length
+function lowerBound(list: KeyList, prefix: string, lo = 0, hi = list.length) {
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
     if (list.key(mid) < prefix) lo = mid + 1
@@ -249,17 +290,39 @@ function lowerBound(list: KeyList, prefix: string) {
   return lo
 }
 
-// A single mismatch leaves just four possible alignments. Return the length
-// consumed in the candidate so a correction that completes a word ranks first.
+// First-letter edits probe every Latin initial. Cache only those 27 boundaries
+// so repeated searches skip the upper levels of both binary searches.
+function correctionStart(list: KeyList, key: string) {
+  const first = key.charCodeAt(0) - 97
+  if (first < 0 || first > 25) return lowerBound(list, key)
+  const starts = list.starts ??= new Array<number>(27)
+  const lo = starts[first] ??= lowerBound(list, key[0])
+  const hi = starts[first + 1] ??= lowerBound(list, String.fromCharCode(98 + first), lo)
+  return lowerBound(list, key, lo, hi)
+}
+
+function matchesTail(prefix: string, key: string, i: number, offset: number) {
+  if (key.length < prefix.length + offset) return false
+  for (; i < prefix.length; i++) if (prefix[i] !== key[i + offset]) return false
+  return true
+}
+
+function transposed(prefix: string, key: string, i = 0) {
+  while (i < prefix.length && prefix[i] === key[i]) i++
+  return i + 1 < prefix.length && prefix[i] === key[i + 1] && prefix[i + 1] === key[i] &&
+    matchesTail(prefix, key, i + 2, 0)
+}
+
+// Inside the two-letter bucket, the first mismatch leaves four possible
+// alignments. Check the unchanged tail without allocating suffix strings.
 function editedLength(prefix: string, key: string) {
+  if (key.length < prefix.length - 1) return 0
   let i = 2
   while (i < prefix.length && key[i] === prefix[i]) i++
   if (i === prefix.length) return 0
-  if (key[i] === prefix[i + 1] && key[i + 1] === prefix[i] && key.startsWith(prefix.slice(i + 2), i + 2)) return prefix.length
-  const rest = prefix.slice(i + 1)
-  if (i < key.length && key.startsWith(rest, i + 1)) return prefix.length
-  if (key.startsWith(prefix.slice(i), i + 1)) return prefix.length + 1
-  return key.startsWith(rest, i) ? prefix.length - 1 : 0
+  if (transposed(prefix, key, i) || matchesTail(prefix, key, i + 1, 0)) return prefix.length
+  if (matchesTail(prefix, key, i, 1)) return prefix.length + 1
+  return matchesTail(prefix, key, i + 1, -1) ? prefix.length - 1 : 0
 }
 
 const sounds = ["ph f", "c k", "s z", "ie ei", "ae a", "ue u", "oe o"].flatMap((pair) => {
@@ -267,39 +330,39 @@ const sounds = ["ph f", "c k", "s z", "ie ei", "ae a", "ue u", "oe o"].flatMap((
   return [[a, b], [b, a]]
 })
 
-function corrections(prefix: string) {
-  const variants = new Set<string>()
+function corrections(prefix: string, visit: (key: string) => void) {
   // Edits touching either of the first two letters cross bucket boundaries.
   for (let i = 0; i < 2; i++) {
     const left = prefix.slice(0, i), right = prefix.slice(i + 1)
-    variants.add(left + right)
-    variants.add(left + right[0] + prefix[i] + right.slice(1))
+    visit(left + right)
+    if (right[0] !== prefix[i]) visit(left + right[0] + prefix[i] + right.slice(1))
     for (const c of "abcdefghijklmnopqrstuvwxyz") {
-      variants.add(left + c + right)
-      variants.add(left + c + prefix.slice(i))
+      if (c !== prefix[i]) visit(left + c + right)
+      if (!i || c !== prefix[i]) visit(left + c + prefix.slice(i))
     }
   }
   for (const [a, b] of sounds) {
-    for (let i = prefix.indexOf(a); i >= 0; i = prefix.indexOf(a, i + 1)) variants.add(prefix.slice(0, i) + b + prefix.slice(i + a.length))
+    for (let i = prefix.indexOf(a); i >= 0; i = prefix.indexOf(a, i + 1)) visit(prefix.slice(0, i) + b + prefix.slice(i + a.length))
   }
-  variants.delete(prefix)
-  return variants
 }
 
 export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery, options: SuggestIndexOptions = {}): SuggestCandidate[] {
   const { placePrefix: prefix, contextPrefix, hasTrailingSpace } = query
-  const { limit = 5, countries, bbox, kinds, near } = options
+  const { limit = 5, countries, bbox, kinds, near, radiusKm } = options
+  if (radiusKm !== undefined && (!Number.isFinite(radiusKm) || radiusKm <= 0)) throw new RangeError("radiusKm must be finite and positive")
   if (!prefix || limit <= 0 || !Number.isFinite(limit)) return []
   const { name, home, homes, lat, lng, ranks, lists } = index
   const hits = new Map<number, SuggestCandidate>()
   // For a single letter, thousands of hits can share a prefix. Once enough
   // distinct winners exist, discard lower scores before allocating records.
-  let floor = -Infinity, bestExact: number | undefined
+  let floor = -Infinity, bestExact: SuggestCandidate | undefined, hasWhole = false
   function consider(id: number, key: string, consumed: number, typo: boolean, alias: boolean) {
     if (typo && key.length <= 3) return
     const rank = ranks[id], kind = suggestKinds[rank >>> 6]
     if (kinds && !kinds.has(kind)) return
     const y = lat[id], x = lng[id]
+    // One degree of latitude alone is over 111 km, even across the date line.
+    if (near && radiusKm !== undefined && Math.abs(y - near.lat) * 111 > radiusKm) return
     if (bbox) {
       const [w, s, e, n] = bbox
       if (y < s || y > n || (w <= e ? x < w || x > e : x < w && x > e)) return
@@ -323,13 +386,25 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     // when the user types its name (Cambridge, Oxford, London).
     if (kind === "sight" && whole && /^University of /i.test(name(id)) && !key.startsWith("university ")) score -= 1.5
     if (whole && kind === "town" && (contextPrefix || consumed === 4)) score += 0.75
-    if (near) score += 4 / (1 + distance(near, { lat: y, lng: x }) / 30)
+    if (near) {
+      const km = distance(near, { lat: y, lng: x })
+      if (radiusKm !== undefined && km > radiusKm) return
+      score += 4 / (1 + km / 30)
+    }
     if (typo) {
-      // A dropped double letter still completes a word, e.g. Eifel → Eiffel
-      // Tower. Otherwise a genuine prefix match beats a correction.
+      // A dropped double letter still completes a word (Eifel → Eiffel Tower).
       const doubled = word && consumed === prefix.length + 1 && key.slice(0, consumed).replace(/(.)\1/, "$1") === prefix
       if (doubled && !near) score = popularity + 3.1
-      else score = Math.min(score - 1.2, bestExact === undefined ? Infinity : bestExact - 0.01)
+      else {
+        score -= 1.2
+        if (bestExact && score >= bestExact.score) {
+          // Let a larger town win on a complete swap (Parsi → Paris), but
+          // preserve strong literal prefixes like Jalan → Jalandhar.
+          const swap = !near && !hasWhole && whole && kind === "town" && size > bestExact.size &&
+            key.length === prefix.length && transposed(prefix, key)
+          if (!swap) score = bestExact.score - 0.01
+        }
+      }
     }
     if (score < floor || (hits.get(id)?.score ?? -Infinity) >= score) return
     const location = homes[home[id]], country = location.slice(0, 2)
@@ -337,7 +412,10 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     const spelling = alias ? "alias" : kind === "sight" && whole && !typo ? "canonical" : undefined
     const hit: SuggestCandidate = { name: name(id), country, region: location.slice(2) || null, kind, lat: y, lng: x, size, score, spelling }
     if (contextPrefix && !contextBonus(hit, contextPrefix)) return
-    if (!typo) bestExact = Math.max(bestExact ?? -Infinity, score)
+    if (!typo) {
+      if (!bestExact || score > bestExact.score) bestExact = hit
+      hasWhole ||= whole
+    }
     hits.set(id, hit)
     if (!contextPrefix && hits.size === Math.max(64, limit * 4)) {
       const top = dedupeSuggestions([...hits.values()].sort((a, b) => b.score - a.score), limit)
@@ -345,7 +423,8 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     }
   }
   function scan(list: KeyList, key: string, typo: boolean, alias: boolean) {
-    for (let i = lowerBound(list, key); i < list.length; i++) {
+    const start = typo ? correctionStart(list, key) : lowerBound(list, key)
+    for (let i = start; i < list.length; i++) {
       const value = list.key(i)
       if (!value.startsWith(key)) break
       consider(list.id(i), value, key.length, typo, alias)
@@ -353,11 +432,12 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
   }
   for (let li = 0; li < lists.length; li++) scan(lists[li], prefix, false, li > 0)
   if (hits.size < Math.max(5, limit) && prefix.length >= 4 && prefix.length <= 64 && /^[a-z ]+$/.test(prefix)) {
-    const variants = corrections(prefix)
+    corrections(prefix, key => {
+      for (let li = 0; li < lists.length; li++) scan(lists[li], key, true, li > 0)
+    })
     const bucket = prefix.slice(0, 2)
     for (let li = 0; li < lists.length; li++) {
       const list = lists[li], alias = li > 0
-      for (const key of variants) scan(list, key, true, alias)
       for (let i = lowerBound(list, bucket); i < list.length; i++) {
         const key = list.key(i)
         if (!key.startsWith(bucket)) break
@@ -366,7 +446,10 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
       }
     }
   }
-  return dedupeSuggestions(applyContextFilter([...hits.values()], contextPrefix), limit)
+  const ranked = contextPrefix ? applyContextFilter([...hits.values()], contextPrefix) : [...hits.values()].sort((a, b) => b.score - a.score)
+  const kept = dedupeSuggestions(ranked, limit)
+  for (const hit of kept) hit.highlights = highlightPrefix(hit.name, prefix)
+  return kept
 }
 
 // IANA tzdb 2026f zone.tab plus links (public domain). Keep territory-specific

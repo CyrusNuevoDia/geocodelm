@@ -59,14 +59,20 @@ function alternateNames(country: string, names: string, people: number) {
   const alternatives = names.split(",")
   // The first spelling can be historical (e.g. 宝安 before 深圳 for Shenzhen).
   const native = local ? alternatives.filter((name) => local.test(name)) : []
-  if (people < 1_000_000) return native.slice(0, people >= 500_000 ? 2 : 1)
+  if (people < 500_000) return native.slice(0, 1)
+  const selected = native.slice(0, people >= 1_000_000 ? 7 : 2)
+  // Translated airports and museums otherwise outrank their missing city.
+  // Keep both Han spellings where they differ (e.g. 三藩市 and 旧金山).
+  selected.push(...alternatives.filter(name => /^\p{sc=Han}+$/u.test(name)).slice(0, 2))
+  const kana = alternatives.find(name => /\p{sc=Katakana}/u.test(name))
+  if (kana) selected.push(kana)
   if (people >= 5_000_000) {
-    for (const script of [/\p{sc=Han}/u, /\p{sc=Cyrillic}/u, /\p{sc=Arabic}/u, /\p{sc=Hangul}/u]) {
+    for (const script of [/\p{sc=Cyrillic}/u, /\p{sc=Arabic}/u, /\p{sc=Hangul}/u]) {
       const name = alternatives.find((name) => script.test(name))
-      if (name) native.push(name)
+      if (name) selected.push(name)
     }
   }
-  return native.slice(0, 7)
+  return selected
 }
 
 const rows = (name: string) => readFileSync(`data/geonames/${name}.txt`, "utf8").trimEnd().split("\n").filter((l) => !l.startsWith("#")).map((l) => l.split("\t"))
@@ -145,7 +151,7 @@ places.push(...landmarks)
 // landmarks back to GeoNames by spelling and tight spatial proximity. The same
 // streaming pass supplies centres for regions with no populated place in cities500.
 const adminById = new Map(admin.map(([id, name, , geo]) => [geo, { id, name }]))
-const topLandmarks = landmarks.slice(0, 5000)
+const topLandmarks = landmarks.slice(0, 5750)
 const byKey = new Map<string, number[]>()
 const grid = new Map<string, number[]>()
 const genericWords = /^(?:the|and|for|with|from|park|hall|city|new|old|west|east|north|south|saint|mount|lake|national|international|airport|museum|university|palace|temple|church|bridge|tower|square|station|center|centre|building|street|island|mountain|river|castle|cathedral|mosque|stadium|arena|memorial|monument|garden|gardens|house|hotel|plaza|royal|grand|great|central)$/

@@ -5,6 +5,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, sy
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createGeocoder } from "../dist/index.js"
+import { highlightMatch } from "../suggest-engine.ts"
+import type { Suggestion } from "../types.d.ts"
 import { nearbyToFeature, placesToFeatureCollection, placeToFeature } from "./geojson.ts"
 import { createMapLibreGeocoder } from "./maplibre.ts"
 import { createLeafletGeocoder } from "./leaflet.ts"
@@ -111,6 +113,27 @@ for (const [raw, wrapped, hit] of [
 }
 assert.deepEqual(await leaflet.reverse({ lat: 0, lng: 0 }), [])
 assert.deepEqual(await plain.reverse({ lat: 0, lng: 0 }), [])
+
+// The installed SDK can predate highlights. Supply an enriched suggestion
+// at the adapter boundary and use the SDK's actual proximity and match data.
+const query = "sao pau"
+const [city] = await sdk.suggest(query, { near: { lat: -23.55, lng: -46.64 } })
+const enriched: Suggestion = { ...city, highlights: highlightMatch(city.name, query) }
+assert.equal(enriched.name, "São Paulo")
+assert.ok(enriched.distanceKm !== undefined && enriched.distanceKm < 10)
+const picker = { ...sdk, async suggest() { return [enriched] } }
+const widget = createMapLibreGeocoder(picker)
+const { suggestions } = await widget.getSuggestions({ query })
+const { place } = await widget.searchByPlaceId({ query: suggestions[0].placeId })
+assert.ok(place)
+const [result] = await createLeafletGeocoder(L, picker).suggest(query)
+for (const properties of [placeToFeature(enriched).properties, place.properties, result.properties]) {
+  assert.equal(properties.timezone, "America/Sao_Paulo")
+  assert.equal(properties.distanceKm, enriched.distanceKm)
+  assert.deepEqual(properties.matchCode, enriched.matchCode)
+  assert.ok("highlights" in properties)
+  assert.deepEqual(properties.highlights, [[0, 7]])
+}
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const stage = "/tmp/geocodelm-extras-test"

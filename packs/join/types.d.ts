@@ -47,6 +47,8 @@ export type Place = {
   distanceKm?: number
 }
 export type Suggestion = Omit<Place, "confidence"> & {
+  /** Half-open UTF-16 ranges in the displayed name. Empty for unmatched spellings. */
+  highlights?: readonly (readonly [start: number, end: number])[]
   /** Higher scores rank first. */
   score: number
   matchedBy: "global" | "pack" | "sight"
@@ -59,6 +61,8 @@ export type Options = {
   countries?: readonly string[]
   /** Bias ranking towards this point without excluding distant matches. */
   near?: { lat: number; lng: number }
+  /** With near, exclude suggestions farther than this positive distance in kilometres. */
+  radiusKm?: number
   bbox?: BBox
   kinds?: readonly PlaceKind[]
   /** Defaults to 0.05 with country and 0.2 otherwise. */

@@ -7,18 +7,18 @@ export type LeafletLike<C = Location, B = unknown> = {
   latLngBounds(southWest: [number, number], northEast: [number, number]): B
 }
 export type LeafletAdapterOptions = CandidateOptions & Pick<ReverseOptions, "landmarks">
-export type LeafletGeocodingResult<C = Location, B = Corners> = {
+export type LeafletGeocodingResult<C = Location, B = Corners, P = Place | Suggestion | Nearby> = {
   name: string
   center: C
   bbox: B
   html?: string
-  properties: Place | Suggestion | Nearby
+  properties: P
 }
 type Context = { signal?: AbortSignal }
 export type LeafletGeocoder<C = Location, B = Corners> = {
-  geocode(query: string, context?: Context): Promise<LeafletGeocodingResult<C, B>[]>
-  suggest(query: string, context?: Context): Promise<LeafletGeocodingResult<C, B>[]>
-  reverse(location: Location, scale?: number): Promise<LeafletGeocodingResult<C, B>[]>
+  geocode(query: string, context?: Context): Promise<LeafletGeocodingResult<C, B, Place | Suggestion>[]>
+  suggest(query: string, context?: Context): Promise<LeafletGeocodingResult<C, B, Suggestion>[]>
+  reverse(location: Location, scale?: number): Promise<LeafletGeocodingResult<C, B, Nearby>[]>
 }
 
 export function createLeafletGeocoder<C, B>(L: LeafletLike<C, B>, source?: Geocoder | GeocoderConfig, defaults?: LeafletAdapterOptions): LeafletGeocoder<C, B>
@@ -30,7 +30,7 @@ export function createLeafletGeocoder(L?: LeafletLike<unknown>, source?: Geocode
   const { landmarks, ...options } = defaults
   const { minConfidence, ...suggestOptions } = options
 
-  function result(hit: Place | Suggestion | Nearby) {
+  function result<P extends Place | Suggestion | Nearby>(hit: P) {
     const { lat, lng } = hit
     const viewport: BBox = "viewport" in hit ? hit.viewport : [lng, lat, lng, lat]
     const [west, south, east, north] = viewport

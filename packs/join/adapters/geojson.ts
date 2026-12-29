@@ -13,7 +13,7 @@ export type GeoJSONFeatureCollection<P> = {
   features: GeoJSONFeature<P>[]
 }
 export type PlaceProperties = Omit<Place, "id" | "lat" | "lng" | "viewport" | "confidence"> &
-  Partial<Pick<Place, "confidence"> & Pick<Suggestion, "score" | "matchedBy">>
+  Partial<Pick<Place, "confidence"> & Omit<Suggestion, keyof Place>>
 export type NearbyProperties = Omit<Nearby, "lat" | "lng">
 
 export function placeToFeature(place: Place | Suggestion): GeoJSONFeature<PlaceProperties> {
