@@ -36,7 +36,7 @@ function findTsc(): string | null {
   return null
 }
 
-const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 5_000_000, data: 50_000_000 }
+const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 4_960_000, data: 50_000_000 }
 type Name = keyof typeof budgets
 const shared = ["index.js", "index.d.ts", "package.json", "README.md", "LICENSE", "NOTICE"]
 const adapters = ["maplibre", "leaflet"].flatMap(n => [n + ".js", n + ".d.ts"])
@@ -60,6 +60,24 @@ const subpaths = {
   data: ["./files/*", "./manifest.json", "./package.json"],
 }
 
+// Accept only chunks reachable from an entry point, so stale chunks fail the inventory check.
+function sharedChunks(dir: string) {
+  const chunks = new Set<string>()
+  function visit(name: string) {
+    const code = readFileSync(join(dir, name), "utf8")
+    assert.doesNotMatch(code, /["'`]geocodelm\//)
+    for (const [, chunk] of code.matchAll(/["'`]\.\/(chunk-[\w-]+\.js)["'`]/g)) {
+      if (chunks.has(chunk)) continue
+      chunks.add(chunk)
+      visit(chunk)
+    }
+  }
+  visit("index.js")
+  visit("worker.js")
+  assert.ok(chunks.size, `Missing shared chunk in ${dir}`)
+  return [...chunks]
+}
+
 function pack(name: Name) {
   const cwd = join(dist, "packages", name)
   const [info] = JSON.parse(execFileSync("npm", ["pack", "--json", "--offline", "--ignore-scripts", "--pack-destination", consumer],
@@ -71,7 +89,8 @@ function pack(name: Name) {
   console.log(`${info.name} · ${bytes} bytes · ${info.entryCount} files`)
   assert.ok(bytes <= budgets[name], `${name} exceeds ${budgets[name]} bytes`)
   const entries = execFileSync("tar", ["-tzf", file], { encoding: "utf8" }).trim().split("\n")
-  assert.deepEqual(entries.sort(), [...shared, ...expected[name]].map(p => "package/" + p).sort())
+  const chunks = name === "forward" || name === "reverse" ? sharedChunks(cwd) : []
+  assert.deepEqual(entries.sort(), [...shared, ...expected[name], ...chunks].map(p => "package/" + p).sort())
   return { file, name }
 }
 
@@ -163,18 +182,25 @@ try {
   assert.ok(keys.includes("v1/br/FR.bin"))
   const broken = createGeocoder({ transport: "http", r2: { get: async () => ({ arrayBuffer: async () => new ArrayBuffer(3) }) } })
   await assert.rejects(broken.preload({ suggest: true }), /Invalid asset/)
-
-  // Load a fresh module so detection runs in a gzip-only environment.
-  globalThis.DecompressionStream = class extends DecompressionStream {
-    constructor(format) {
-      if (format !== "gzip") throw new TypeError("Unsupported codec")
-      super(format)
-    }
-  }
-  const gzip = await import(import.meta.resolve("@geocodelm/forward") + "?gzip")
-  assert.equal((await gzip.createGeocoder({ baseUrl }).geocode("75008", { country: "FR" }))?.postcode, "75008")
-  assert.ok(paths.includes("/gz/FR.bin"))
 } finally { server.close() }
+`)
+  // Codec detection is cached in the shared chunk. Start a fresh runtime for gzip.
+  check("gzip-only", `
+import { readFile } from "node:fs/promises"
+globalThis.DecompressionStream = class extends DecompressionStream {
+  constructor(format) {
+    if (format !== "gzip") throw new TypeError("Unsupported codec")
+    super(format)
+  }
+}
+const { createGeocoder } = await import("@geocodelm/forward")
+const paths = []
+const sdk = createGeocoder({ baseUrl: "https://example.test/", async fetch(url) {
+  paths.push(url.pathname)
+  return new Response(await readFile("cdn" + url.pathname))
+} })
+assert.equal((await sdk.geocode("75008", { country: "FR" }))?.postcode, "75008")
+assert.ok(paths.includes("/gz/FR.bin"))
 `)
   const browser = join(consumer, "browser.js")
   writeFileSync(browser, `import { createGeocoder } from "@geocodelm/forward"

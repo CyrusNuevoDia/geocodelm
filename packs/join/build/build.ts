@@ -1,7 +1,7 @@
 // node packs/join/build/build.ts [world=forward/ribbon-2mb] [reverse=reverse/5mb] [sights=packs/sights/dist] [out=packs/join/dist]
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { promisify } from "node:util"
@@ -116,16 +116,28 @@ async function writeData() {
 }
 
 function bundle(name: string, source: string) {
-  const entry = join(stage, name + ".ts")
-  mkdirSync(dirname(entry), { recursive: true })
-  writeFileSync(entry, source)
-  execFileSync("bun", ["build", entry, "--target=browser", "--format=esm", "--minify",
-    ...["geocodelm/*", "@geocodelm/*", "*.wasm", "*.bin", "node:*", "cloudflare:*"].map((e) => `--external=${e}`), `--outfile=${join(stage, name)}`],
+  bundleEntries(dirname(join(stage, name)), { [basename(name)]: source })
+}
+
+function bundleEntries(dir: string, sources: Record<string, string>) {
+  mkdirSync(dir, { recursive: true })
+  const entries = Object.entries(sources).map(([name, source]) => {
+    const entry = join(dir, basename(name, ".js") + ".ts")
+    writeFileSync(entry, source)
+    return entry
+  })
+  const split = entries.length > 1
+  execFileSync("bun", ["build", ...entries, "--target=browser", "--format=esm", "--minify",
+    ...["geocodelm/*", "@geocodelm/*", "*.wasm", "*.bin", "node:*", "cloudflare:*"].map((e) => `--external=${e}`),
+    ...(split ? ["--splitting", "--chunk-naming=chunk-[hash].[ext]"] : []), `--outdir=${dir}`],
     { stdio: ["ignore", "ignore", "inherit"] })
-  unlinkSync(entry)
+  for (const entry of entries) unlinkSync(entry)
   // Keep the engine modules external to avoid eagerly loading them into the browser.
-  const code = readFileSync(join(stage, name), "utf8").replace(/(["'`])geocodelm\/([\w./-]+)\1/g, '"./$2"')
-  writeFileSync(join(stage, name), code)
+  for (const name of split ? readdirSync(dir).filter(n => n.endsWith(".js")) : Object.keys(sources)) {
+    const file = join(dir, name)
+    const code = readFileSync(file, "utf8").replace(/(["'`])geocodelm\/([\w./-]+)\1/g, '"./$2"')
+    writeFileSync(file, code)
+  }
 }
 
 function entries(files: Record<string, Asset>, buildId: string) {
@@ -202,6 +214,7 @@ export function createAutocomplete(config = {}) {
 export const { suggest, preload, clearCache } = createAutocomplete()
 `)
 
+  const forward: Record<string, string> = {}, reverse: Record<string, string> = {}
   for (const isWorker of [false, true]) {
     const entry = isWorker ? "worker.js" : "index.js"
     const host = isWorker ? "locate, hostFetch" : "locate"
@@ -217,7 +230,7 @@ async function engine(reader, module, prefix, data, wasm) {
 `
     const openMap = `keep(engine(reader, import("geocodelm/reverse.js"), "reverse", ${JSON.stringify(mapData)}, ${JSON.stringify(mapWasm)}))`
     const reverseNames = mapData.map(f => "reverse-" + f)
-    bundle("packages/reverse/" + entry, `
+    reverse[entry] = `
 import { connectReverse } from "${here}/reverse.ts"
 import { assetReader } from "${here}/files.ts"
 ${isWorker ? workerAssets(mapWasm) : browser(scopedPaths(reverseNames, mapWasm))}
@@ -242,7 +255,7 @@ export function createReverseGeocoder(config = {}) {
   }
 }
 export const { reverseGeocode, reverseGeocodeBatch, preload, clearCache } = createReverseGeocoder()
-`)
+`
     for (const scoped of [false, true]) {
       const worker = `
 ${workerAssets(scoped ? worldWasm : mapWasm)}
@@ -253,7 +266,7 @@ async function worldLookup(request) {
 }
 `
       const localData = scoped && !isWorker
-      bundle((scoped ? "packages/forward/" : "") + entry, `
+      const source = `
 import { connect } from "${here}/geocoder.ts"
 import { assetReader } from "${here}/files.ts"
 ${isWorker ? worker : browser(scoped ? scopedPaths(core, worldWasm) : paths)}
@@ -304,9 +317,13 @@ export function createGeocoder(config = {}) {
 const joined = instance({})
 export const { geocode, candidates, suggest, geocodeBatch, reverseGeocode, reverseGeocodeBatch, preload, clearCache } = joined
 ${isWorker || scoped ? "" : "export const open = () => joined.open(countries)"}
-`)
+`
+      if (scoped) forward[entry] = source
+      else bundle(entry, source)
     }
   }
+  bundleEntries(join(stage, "packages/forward"), forward)
+  bundleEntries(join(stage, "packages/reverse"), reverse)
 }
 
 function metadata() {

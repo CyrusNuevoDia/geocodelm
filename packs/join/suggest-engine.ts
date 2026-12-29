@@ -80,9 +80,25 @@ function prefixEnd(word: string, key: string, length: number) {
   return word.length
 }
 
+// Return the offset in the spaced key, so word boundaries and highlights
+// use the same alignment even when several separators were omitted.
+function compactEnd(key: string, prefix: string) {
+  let end = 0
+  for (let i = 0; i < prefix.length; i++) {
+    if (key[end] === " ") end++
+    if (key[end++] !== prefix[i]) return 0
+  }
+  return end
+}
+
 function highlightPrefix(label: string, prefix: string): [number, number][] {
   if (!prefix) return []
   if (/^[a-z0-9 ]+$/i.test(label) && label.toLowerCase().startsWith(prefix)) return [[0, prefix.length]]
+  if (!prefix.includes(" ") && /[^\p{L}\p{M}\p{N}]/u.test(label)) {
+    const key = foldSuggest(label)
+    const end = compactEnd(key, prefix)
+    if (end > prefix.length) prefix = key.slice(0, end)
+  }
   const tokens = prefix.split(" ")
   const spans: [number, number][] = []
   let next = 0, merge = false
@@ -307,10 +323,23 @@ function matchesTail(prefix: string, key: string, i: number, offset: number) {
   return true
 }
 
-function transposed(prefix: string, key: string, i = 0) {
-  while (i < prefix.length && prefix[i] === key[i]) i++
+function transposed(prefix: string, key: string, i: number) {
   return i + 1 < prefix.length && prefix[i] === key[i + 1] && prefix[i + 1] === key[i] &&
     matchesTail(prefix, key, i + 2, 0)
+}
+
+// Horizontal and diagonal neighbours on a staggered QWERTY keyboard.
+const adjacent: Record<string, string> = {
+  q: "wa", w: "qeas", e: "wrsd", r: "etdf", t: "ryfg", y: "tugh", u: "yihj", i: "uojk", o: "ipkl", p: "ol",
+  a: "qwsz", s: "weadzx", d: "ersfxc", f: "rtdgcv", g: "tyfhvb", h: "yugjbn", j: "uihknm", k: "iojlm", l: "opk",
+  z: "asx", x: "sdzc", c: "dfxv", v: "fgcb", b: "ghvn", n: "hjbm", m: "jkn",
+}
+
+function keyboardEdit(prefix: string, key: string) {
+  let i = 0
+  while (i < prefix.length && prefix[i] === key[i]) i++
+  if (transposed(prefix, key, i)) return "swap"
+  if (adjacent[prefix[i]]?.includes(key[i])) return "neighbor"
 }
 
 // Inside the two-letter bucket, the first mismatch leaves four possible
@@ -353,9 +382,10 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
   if (!prefix || limit <= 0 || !Number.isFinite(limit)) return []
   const { name, home, homes, lat, lng, ranks, lists } = index
   const hits = new Map<number, SuggestCandidate>()
+  const shortPrefix = !countries && !hasTrailingSpace && /^[a-z]{2,4}$/.test(prefix)
   // For a single letter, thousands of hits can share a prefix. Once enough
   // distinct winners exist, discard lower scores before allocating records.
-  let floor = -Infinity, bestExact: SuggestCandidate | undefined, hasWhole = false
+  let floor = -Infinity, bestExact = -Infinity, strongPrefix = false
   function consider(id: number, key: string, consumed: number, typo: boolean, alias: boolean) {
     if (typo && key.length <= 3) return
     const rank = ranks[id], kind = suggestKinds[rank >>> 6]
@@ -373,9 +403,18 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     const short = consumed <= 4 && !near
     const match = whole ? (short ? 2.3 : 4) : 1 + 2 * consumed / key.length
     let score = popularity + match + (word ? (hasTrailingSpace ? 2 : 0.3) : 0)
+    // For a short global prefix, completion fraction favours short names.
+    // Give population more weight and discount broad regions and translations.
+    if (shortPrefix && !typo && !whole) {
+      if (!alias && kind === "town") score = popularity + 1.55 + 1.2 * consumed / key.length
+      else if (kind !== "sight") score -= 0.9
+    }
+    // A compact match competes with literal prefixes, but a joined fragment
+    // of a landmark's alias shouldn't get the full-name bonus.
+    if (!typo && consumed > prefix.length) score -= alias && kind === "sight" ? 3 : 0.8
     if (alias) {
       if (whole && short) {
-        if (kind === "country") score += key === "uk" ? 1.2 : key === "usa" || key === "uae" ? 0.6 : -1
+        if (kind === "country") score += key === "uk" ? 1.2 : key === "usa" || key === "uae" ? 0.6 : -1.9
         else if (kind === "sight") score += key.length === 3 ? (/airport/i.test(name(id)) ? 1.2 : -0.5) : 0.3
         else if (/^[a-z]{2,3}$/.test(key)) score += 1.2
       } else if (kind === "sight" && !whole) {
@@ -389,20 +428,25 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     if (near) {
       const km = distance(near, { lat: y, lng: x })
       if (radiusKm !== undefined && km > radiusKm) return
-      score += 4 / (1 + km / 30)
+      // Proximity is most useful for distinguishing complete namesakes.
+      score += (whole ? 5 : 4) / (1 + km / 30)
+      if (alias && kind === "sight") score -= 0.8
     }
     if (typo) {
       // A dropped double letter still completes a word (Eifel → Eiffel Tower).
       const doubled = word && consumed === prefix.length + 1 && key.slice(0, consumed).replace(/(.)\1/, "$1") === prefix
       if (doubled && !near) score = popularity + 3.1
       else {
-        score -= 1.2
-        if (bestExact && score >= bestExact.score) {
-          // Let a larger town win on a complete swap (Parsi → Paris), but
-          // preserve strong literal prefixes like Jalan → Jalandhar.
-          const swap = !near && !hasWhole && whole && kind === "town" && size > bestExact.size &&
-            key.length === prefix.length && transposed(prefix, key)
-          if (!swap) score = bestExact.score - 0.01
+        const edit = !near && kind === "town" && consumed === prefix.length && keyboardEdit(prefix, key)
+        if (edit) {
+          // A swap preserves all typed letters. Substitutions are particularly
+          // ambiguous on short inputs, where one letter changes a quarter of the query.
+          const penalty = edit === "swap" ? 0.2 : consumed === 4 ? 1.8 : 0.8
+          score = popularity + 1.9 + (whole ? 1.4 : 1.1 * consumed / key.length) - penalty
+          if (strongPrefix) score -= 1.2
+        } else {
+          score -= 2.4
+          if (bestExact > -Infinity) score = Math.min(score, bestExact - 0.01)
         }
       }
     }
@@ -413,8 +457,8 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     const hit: SuggestCandidate = { name: name(id), country, region: location.slice(2) || null, kind, lat: y, lng: x, size, score, spelling }
     if (contextPrefix && !contextBonus(hit, contextPrefix)) return
     if (!typo) {
-      if (!bestExact || score > bestExact.score) bestExact = hit
-      hasWhole ||= whole
+      bestExact = Math.max(bestExact, score)
+      strongPrefix ||= whole || size >= 5.5 || !!countries
     }
     hits.set(id, hit)
     if (!contextPrefix && hits.size === Math.max(64, limit * 4)) {
@@ -422,19 +466,32 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
       if (top.length === limit) floor = top[limit - 1].score
     }
   }
-  function scan(list: KeyList, key: string, typo: boolean, alias: boolean) {
-    const start = typo ? correctionStart(list, key) : lowerBound(list, key)
-    for (let i = start; i < list.length; i++) {
-      const value = list.key(i)
-      if (!value.startsWith(key)) break
-      consider(list.id(i), value, key.length, typo, alias)
+  function scan(key: string, match: "literal" | "compact" | "typo") {
+    for (const list of lists) {
+      const start = match === "literal" ? lowerBound(list, key) : correctionStart(list, key)
+      for (let i = start; i < list.length; i++) {
+        const value = list.key(i)
+        if (!value.startsWith(key)) break
+        const end = match === "compact" ? compactEnd(value, prefix) : key.length
+        if (end) consider(list.id(i), value, end, match === "typo", list !== lists[0])
+      }
     }
   }
-  for (let li = 0; li < lists.length; li++) scan(lists[li], prefix, false, li > 0)
-  if (hits.size < Math.max(5, limit) && prefix.length >= 4 && prefix.length <= 64 && /^[a-z ]+$/.test(prefix)) {
-    corrections(prefix, key => {
-      for (let li = 0; li < lists.length; li++) scan(lists[li], key, true, li > 0)
-    })
+  scan(prefix, "literal")
+  if (prefix.length >= 4 && prefix.length <= 64 && !prefix.includes(" ")) {
+    // Probe the first omitted space and one letter beyond it. All further
+    // breaks can be checked in a single pass over this narrow sorted range.
+    for (let split = 1; split < prefix.length; split++) {
+      scan(prefix.slice(0, split) + " " + prefix[split], "compact")
+    }
+  }
+  if (prefix.length === 4 && strongPrefix && /^[a-z]+$/.test(prefix)) {
+    // With a strong short prefix, probe only the three possible swaps.
+    for (let i = 0; i < 3; i++) {
+      if (prefix[i] !== prefix[i + 1]) scan(prefix.slice(0, i) + prefix[i + 1] + prefix[i] + prefix.slice(i + 2), "typo")
+    }
+  } else if (hits.size < Math.max(5, limit) && prefix.length >= 4 && prefix.length <= 64 && /^[a-z ]+(?: [0-9]+)?$/.test(prefix)) {
+    corrections(prefix, key => scan(key, "typo"))
     const bucket = prefix.slice(0, 2)
     for (let li = 0; li < lists.length; li++) {
       const list = lists[li], alias = li > 0

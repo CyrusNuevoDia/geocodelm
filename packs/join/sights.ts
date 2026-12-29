@@ -1,7 +1,7 @@
 // Whether a search means a sight, "Eiffel Tower, Paris", or the town or area that was found for it.
 import type { Found, Pack } from "../engine/index.ts"
 import type { Sight } from "../sights/index.ts"
-import { kilometres, logit, nearness, type World } from "./choose.ts"
+import { landmarkTerm, kilometres, logit, nearness, type World } from "./choose.ts"
 import { plain } from "./marks.ts"
 import { NET } from "./sight-weights.ts"
 
@@ -109,6 +109,14 @@ export function weigh(text: string, asked: { probability: number; matches: Retur
       } else if (exactFull && !rival && probability <= 0.0011) {
         score += 1.0
         sure += 0.5
+      }
+      // A standalone landmark may omit the type in its stored name. With
+      // address fields, the trailing town can disambiguate a namesake.
+      if (!/[,،、，\p{Nd}]/u.test(text) && sight.kind !== "town" && sight.kind !== "area" && !sight.short && !sight.common &&
+          sight.alike === 1 && sight.covered >= 0.45 && sight.lead > 0 &&
+          landmarkTerm(plain(sight.rest)) && !rivalFull && !worldRival) {
+        score += 2
+        sure += 1.5
       }
       out.push({ sight, country, region, score: score + nearness(sight, near), wins: score > 0, confidence: 1 / (1 + Math.exp(-sure)) })
     }

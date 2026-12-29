@@ -62,6 +62,8 @@ function checkSpotCases() {
     ["Indianapolis IN (no region)", "US", 39.7684, -86.1581, null, "America/Indiana/Indianapolis"],
     ["Pensacola FL", "US", 30.4213, -87.2169, "Florida", "America/Chicago"],
     ["Pensacola FL (no region)", "US", 30.4213, -87.2169, null, "America/Chicago"],
+    ["Apalachicola FL", "US", 29.73, -84.98, "Florida", "America/New_York"],
+    ["New Pekin IN", "US", 38.51, -86.02, "Indiana", "America/Indiana/Indianapolis"],
     ["Miami FL", "US", 25.7617, -80.1918, "Florida", "America/New_York"],
     ["Miami FL (no region)", "US", 25.7617, -80.1918, null, "America/New_York"],
     ["Honolulu HI", "US", 21.3069, -157.8583, "Hawaii", "Pacific/Honolulu"],

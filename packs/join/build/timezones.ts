@@ -1,7 +1,8 @@
 // node packs/join/build/timezones.ts [out=packs/join/timezone.ts]
-// Compiles GeoNames cities500.txt + admin1CodesASCII.txt + countryInfo.txt into a
+// node packs/join/build/timezones.ts --coasts
+// Compiles GeoNames cities500.txt + admin1CodesASCII.txt into a
 // zero-dependency, synchronous offline IANA timezone resolver (packs/join/timezone.ts)
-// that stays strictly <= 15 KB brotli (target <= 10 KB brotli).
+// that stays under 15 KB brotli.
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { brotliCompressSync, constants } from "node:zlib"
@@ -11,11 +12,8 @@ const outPath = resolve(
 )
 const RAD = Math.PI / 180
 const COORD_SCALE = 100 // 0.01 deg (~1.1 km) coordinate quantization
-const ANCHOR_BUDGET = 1050
-const MIN_GAIN = 1.5
 
 type City = {
-  cc: string
   lat: number
   lng: number
   x: number
@@ -30,8 +28,6 @@ type City = {
 type Anchor = {
   qlat: number
   qlng: number
-  lat: number
-  lng: number
   x: number
   y: number
   z: number
@@ -40,11 +36,8 @@ type Anchor = {
 }
 
 type CountryState = {
-  cc: string
   list: City[]
   anchors: Anchor[]
-  bestDot: Float64Array
-  pred: string[]
 }
 
 // Genuinely multi-timezone countries in cities500.txt.
@@ -170,11 +163,7 @@ function makeAnchor(lat: number, lng: number, tz: string, pinned = false): Ancho
   const qlng = Math.round(lng * COORD_SCALE)
   const rlat = qlat / COORD_SCALE
   const rlng = qlng / COORD_SCALE
-  return { qlat, qlng, lat: rlat, lng: rlng, ...toVec(rlat, rlng), tz, pinned }
-}
-
-function weightOf(city: City): number {
-  return 1 + Math.sqrt(city.pop) * 0.04 + city.pop / 30_000
+  return { qlat, qlng, ...toVec(rlat, rlng), tz, pinned }
 }
 
 function loadData() {
@@ -195,7 +184,7 @@ function loadData() {
     const lng = Number(c[5])
     const pop = Number(c[14]) || 0
     const region = admin1.get(`${cc}.${c[10]}`) ?? null
-    const city: City = { cc, lat, lng, ...toVec(lat, lng), pop, tz, region, name: c[1] }
+    const city: City = { lat, lng, ...toVec(lat, lng), pop, tz, region, name: c[1] }
     const list = citiesByCC.get(cc)
     if (list) list.push(city)
     else citiesByCC.set(cc, [city])
@@ -203,190 +192,65 @@ function loadData() {
   return citiesByCC
 }
 
-function applyAnchor(st: CountryState, a: Anchor) {
-  const { list, bestDot, pred } = st
-  for (let i = 0; i < list.length; i++) {
-    const p = list[i]
-    const d = p.x * a.x + p.y * a.y + p.z * a.z
-    if (d > bestDot[i]) {
-      bestDot[i] = d
-      pred[i] = a.tz
-    }
-  }
-}
-
-function recompute(st: CountryState) {
-  st.bestDot.fill(-2)
-  for (const a of st.anchors) applyAnchor(st, a)
-}
-
-function bestMove(st: CountryState): { gainPerAnchor: number; add: Anchor[] } {
-  const { cc, list, bestDot, pred } = st
-  const n = list.length
-  const wrongs: number[] = []
-  for (let i = 0; i < n; i++) {
-    if (pred[i] !== list[i].tz && !FOREIGN_TYPOS.has(`${cc}|${list[i].tz}`)) wrongs.push(i)
-  }
-  if (!wrongs.length) return { gainPerAnchor: 0, add: [] }
-
-  const cands = new Set<number>()
-  if (wrongs.length <= 160) {
-    for (const idx of wrongs) cands.add(idx)
-  } else {
-    wrongs.sort((a, b) => list[b].pop - list[a].pop)
-    for (let i = 0; i < 45; i++) cands.add(wrongs[i])
-    const step = Math.max(1, Math.floor(wrongs.length / 80))
-    for (let i = 0; i < wrongs.length && cands.size < 130; i += step) cands.add(wrongs[i])
-    const wrongByTz = new Map<string, number[]>()
-    for (const idx of wrongs) {
-      const tz = list[idx].tz
-      const arr = wrongByTz.get(tz)
-      if (arr) arr.push(idx)
-      else wrongByTz.set(tz, [idx])
-    }
-    for (const idxs of wrongByTz.values()) {
-      let sx = 0, sy = 0, sz = 0
-      for (const idx of idxs) {
-        const p = list[idx]
-        const w = weightOf(p)
-        sx += p.x * w
-        sy += p.y * w
-        sz += p.z * w
-      }
-      let best = idxs[0], bestD = -2
-      for (const idx of idxs) {
-        const p = list[idx]
-        const d = p.x * sx + p.y * sy + p.z * sz
-        if (d > bestD) { bestD = d; best = idx }
-      }
-      cands.add(best)
-    }
-  }
-
-  let bestScore = 0
-  let bestAdd: Anchor[] = []
-
-  for (const ci of cands) {
-    const p0 = list[ci]
-    const a1 = makeAnchor(p0.lat, p0.lng, p0.tz)
-    let gain = 0
-    let stolenByTz: Map<string, number[]> | null = null
-
-    for (let i = 0; i < n; i++) {
-      const p = list[i]
-      const d = p.x * a1.x + p.y * a1.y + p.z * a1.z
-      if (d > bestDot[i]) {
-        const wasRight = pred[i] === p.tz
-        const nowRight = a1.tz === p.tz
-        if (!wasRight && nowRight) gain += weightOf(p)
-        else if (wasRight && !nowRight) {
-          gain -= weightOf(p)
-          if (!stolenByTz) stolenByTz = new Map()
-          const arr = stolenByTz.get(p.tz)
-          if (arr) arr.push(i)
-          else stolenByTz.set(p.tz, [i])
-        }
-      }
-    }
-
-    if (gain > bestScore) {
-      bestScore = gain
-      bestAdd = [a1]
-    }
-
-    // If a single anchor steals another zone's points, pair it with a guard anchor
-    // placed at the weighted medoid of the stolen cluster to draw a clean border.
-    if (stolenByTz) {
-      let worstTz = ""
-      let worstW = 0
-      let worstIdxs: number[] | null = null
-      for (const [tz, idxs] of stolenByTz) {
-        let sw = 0
-        for (const i of idxs) sw += weightOf(list[i])
-        if (sw > worstW) { worstW = sw; worstTz = tz; worstIdxs = idxs }
-      }
-      if (worstIdxs && gain + worstW > bestScore * 2) {
-        let sx = 0, sy = 0, sz = 0
-        for (const i of worstIdxs) {
-          const p = list[i]
-          const w = weightOf(p)
-          sx += p.x * w
-          sy += p.y * w
-          sz += p.z * w
-        }
-        let gIdx = worstIdxs[0], bestD = -2
-        for (const i of worstIdxs) {
-          const p = list[i]
-          const d = p.x * sx + p.y * sy + p.z * sz
-          if (d > bestD) { bestD = d; gIdx = i }
-        }
-        const pg = list[gIdx]
-        const a2 = makeAnchor(pg.lat, pg.lng, worstTz)
-        let gain2 = 0
-        for (let i = 0; i < n; i++) {
-          const p = list[i]
-          const d1 = p.x * a1.x + p.y * a1.y + p.z * a1.z
-          const d2 = p.x * a2.x + p.y * a2.y + p.z * a2.z
-          const dm = d1 >= d2 ? d1 : d2
-          if (dm > bestDot[i]) {
-            const newTz = d1 >= d2 ? a1.tz : a2.tz
-            const wasRight = pred[i] === p.tz
-            const nowRight = newTz === p.tz
-            if (!wasRight && nowRight) gain2 += weightOf(p)
-            else if (wasRight && !nowRight) gain2 -= weightOf(p)
-          }
-        }
-        if (gain2 / 2 > bestScore) {
-          bestScore = gain2 / 2
-          bestAdd = [a1, a2]
-        }
+// Split the largest remaining gap first, even if the towns there are small.
+// Reconsider both sides after each split, since a new site moves the border.
+function refine(cc: string, list: City[], anchors: Anchor[]) {
+  const cities = list.filter(p => !FOREIGN_TYPOS.has(`${cc}|${p.tz}`) &&
+    !SPARSE_ANCHORS[cc]?.some(a => a.tz === p.tz))
+  const best = new Float64Array(cities.length).fill(-2)
+  const owner = new Array<Anchor>(cities.length)
+  function add(a: Anchor) {
+    for (let i = 0; i < cities.length; i++) {
+      const p = cities[i]
+      const dot = p.x * a.x + p.y * a.y + p.z * a.z
+      if (dot > best[i]) {
+        best[i] = dot
+        owner[i] = a
       }
     }
   }
-
-  return { gainPerAnchor: bestScore, add: bestAdd }
-}
-
-function pruneRedundant(st: CountryState) {
-  const { list } = st
-  if (!list.length || st.anchors.length <= 2) return
-  const tzCount = new Map<string, number>()
-  for (const a of st.anchors) tzCount.set(a.tz, (tzCount.get(a.tz) ?? 0) + 1)
-
-  const evalScore = (skipIdx: number) => {
-    let score = 0
-    for (let i = 0; i < list.length; i++) {
-      const p = list[i]
-      let best = -2, bestTz = ""
-      for (let j = 0; j < st.anchors.length; j++) {
-        if (j === skipIdx) continue
-        const a = st.anchors[j]
-        const d = p.x * a.x + p.y * a.y + p.z * a.z
-        if (d > best) { best = d; bestTz = a.tz }
-      }
-      if (bestTz === p.tz) score += weightOf(p)
+  for (const a of anchors) add(a)
+  // Conflicting labels can occupy the same quantized cell. Try each site once.
+  const tried = new Set<City>()
+  for (;;) {
+    let farthest = -1
+    for (let i = 0; i < cities.length; i++) {
+      if (owner[i].tz !== cities[i].tz && !tried.has(cities[i]) &&
+        (farthest < 0 || best[i] < best[farthest])) farthest = i
     }
-    return score
+    if (farthest < 0) break
+    const p = cities[farthest]
+    tried.add(p)
+    const a = makeAnchor(p.lat, p.lng, p.tz)
+    anchors.push(a)
+    add(a)
   }
 
-  let baseScore = evalScore(-1)
-  let changed = true
-  while (changed) {
-    changed = false
-    for (let j = st.anchors.length - 1; j >= 0; j--) {
-      const a = st.anchors[j]
-      if (a.pinned) continue
-      if ((tzCount.get(a.tz) ?? 0) <= 1) continue
-      const nextScore = evalScore(j)
-      if (nextScore >= baseScore - 1e-6) {
-        st.anchors.splice(j, 1)
-        tzCount.set(a.tz, (tzCount.get(a.tz) ?? 1) - 1)
-        baseScore = nextScore
-        changed = true
+  // Only towns owned by a removed site need a new nearest neighbour.
+  for (let j = anchors.length - 1; j >= 0; j--) {
+    const site = anchors[j]
+    if (site.pinned) continue
+    const replacements = new Map<number, Anchor>()
+    let redundant = true
+    for (let i = 0; i < cities.length; i++) {
+      if (owner[i] !== site) continue
+      const p = cities[i]
+      let score = -2, next: Anchor | undefined
+      for (const a of anchors) {
+        if (a === site) continue
+        const dot = p.x * a.x + p.y * a.y + p.z * a.z
+        if (dot > score) { score = dot; next = a }
       }
+      if (!next || next.tz !== p.tz) {
+        redundant = false
+        break
+      }
+      replacements.set(i, next)
     }
+    if (!redundant) continue
+    anchors.splice(j, 1)
+    for (const [i, a] of replacements) owner[i] = a
   }
-  recompute(st)
 }
 
 function build() {
@@ -438,56 +302,20 @@ function build() {
       anchors.push(makeAnchor(extra.lat, extra.lng, extra.tz, true))
     }
 
-    const st: CountryState = {
-      cc,
-      list,
-      anchors,
-      bestDot: new Float64Array(list.length).fill(-2),
-      pred: new Array<string>(list.length),
-    }
-    recompute(st)
-    states.set(cc, st)
+    refine(cc, list, anchors)
+    states.set(cc, { list, anchors })
   }
 
   // Add polar / remote multi-timezone territories absent from cities500.txt (AQ, UM).
   for (const [cc, extras] of Object.entries(SPARSE_ANCHORS)) {
     if (states.has(cc)) continue
     states.set(cc, {
-      cc,
       list: [],
       anchors: extras.map((e) => makeAnchor(e.lat, e.lng, e.tz, true)),
-      bestDot: new Float64Array(0),
-      pred: [],
     })
   }
 
-  // Global marginal-gain 1+2 anchor optimization.
-  const bestPerCC = new Map<string, { gainPerAnchor: number; add: Anchor[] }>()
-  for (const [cc, st] of states) {
-    if (st.list.length) bestPerCC.set(cc, bestMove(st))
-  }
-
-  let totalAnchors = [...states.values()].reduce((s, st) => s + st.anchors.length, 0)
-  while (totalAnchors < ANCHOR_BUDGET) {
-    let bestCC = ""
-    let bestG = 0
-    for (const [cc, cand] of bestPerCC) {
-      if (cand.gainPerAnchor > bestG) { bestG = cand.gainPerAnchor; bestCC = cc }
-    }
-    if (!bestCC || bestG < MIN_GAIN) break
-    const st = states.get(bestCC)!
-    const { add } = bestPerCC.get(bestCC)!
-    for (const a of add) {
-      st.anchors.push(a)
-      applyAnchor(st, a)
-      totalAnchors++
-    }
-    bestPerCC.set(bestCC, bestMove(st))
-  }
-
-  // Prune redundant early anchors.
-  for (const st of states.values()) pruneRedundant(st)
-  totalAnchors = [...states.values()].reduce((s, st) => s + st.anchors.length, 0)
+  const totalAnchors = [...states.values()].reduce((s, st) => s + st.anchors.length, 0)
 
   // Build Layer 1: (country, normalizedRegion) -> tz for verified single-zone admin1s.
   const regionMap = new Map<string, Map<string, string>>()
@@ -616,7 +444,7 @@ function build() {
   const tsSource = `// Generated by packs/join/build/timezones.ts — do not edit by hand.
 // Zero-dependency synchronous offline IANA timezone resolver.
 
-type Anchors = { xyz: Float32Array; tz: Uint16Array }
+type Anchors = { xyz: Float64Array; tz: Uint16Array }
 
 const RAD = Math.PI / 180
 const INV_SCALE = 1 / ${COORD_SCALE}
@@ -631,6 +459,7 @@ let zones: string[] | undefined
 let single: Map<string, number> | undefined
 let regions: Map<string, Map<string, number>> | undefined
 let anchors: Map<string, Anchors> | undefined
+let lastCountry: string, lastRegion: string, lastZone: string
 
 function decodeBase64(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -688,8 +517,7 @@ function init(): void {
   for (let ci = 0; ci < C_DATA.length; ci += 2) {
     const cc = C_DATA.slice(ci, ci + 2)
     const groupCount = readU()
-    const coords: number[] = []
-    const tzs: number[] = []
+    const sites: { x: number; y: number; z: number; id: number }[] = []
     let prevZ = 0
     for (let g = 0; g < groupCount; g++) {
       const id = prevZ + readU()
@@ -702,11 +530,12 @@ function init(): void {
         const rlat = pl * INV_SCALE * RAD
         const rlng = pg * INV_SCALE * RAD
         const clat = Math.cos(rlat)
-        coords.push(clat * Math.cos(rlng), clat * Math.sin(rlng), Math.sin(rlat))
-        tzs.push(id)
+        sites.push({ x: clat * Math.cos(rlng), y: clat * Math.sin(rlng), z: Math.sin(rlat), id })
       }
     }
-    anchors.set(cc, { xyz: Float32Array.from(coords), tz: Uint16Array.from(tzs) })
+    sites.sort((a, b) => a.z - b.z)
+    const xyz = Float64Array.from(sites.flatMap(p => [p.x, p.y, p.z]))
+    anchors.set(cc, { xyz, tz: Uint16Array.from(sites, p => p.id) })
   }
 }
 
@@ -732,6 +561,7 @@ export function timezoneOf(
   region?: string | null,
 ): string | null {
   if (typeof country !== "string" || !country) return null
+  if (country === lastCountry && region === lastRegion) return lastZone
   if (!zones) init()
 
   let cc = country
@@ -752,7 +582,13 @@ export function timezoneOf(
     const ccRegions = regions!.get(cc)
     if (ccRegions) {
       const id = ccRegions.get(normalizeRegion(region))
-      if (id !== undefined) return zones![id]
+      if (id !== undefined) {
+        // Only a verified single-zone region is safe to reuse along a track.
+        lastCountry = country
+        lastRegion = region
+        lastZone = zones![id]
+        return lastZone
+      }
     }
   }
 
@@ -775,13 +611,27 @@ export function timezoneOf(
   const qz = Math.sin(rlat)
 
   const { xyz, tz } = table
-  let best = -2
+  // Search north and south from the query latitude. The z gap alone
+  // bounds the chord distance to every remaining site in that direction.
+  let lo = 0, hi = tz.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (xyz[3 * mid + 2] < qz) lo = mid + 1
+    else hi = mid
+  }
+  let best = Infinity
   let bestTz = tz[0]
-  for (let i = 0, j = 0; i < tz.length; i++, j += 3) {
-    const d = qx * xyz[j] + qy * xyz[j + 1] + qz * xyz[j + 2]
-    if (d > best) {
-      best = d
-      bestTz = tz[i]
+  for (let step = -1; step <= 1; step += 2) {
+    for (let i = step < 0 ? lo - 1 : lo; i >= 0 && i < tz.length; i += step) {
+      const j = 3 * i
+      const dz = qz - xyz[j + 2]
+      if (dz * dz > best) break
+      const dx = qx - xyz[j], dy = qy - xyz[j + 1]
+      const d = dx * dx + dy * dy + dz * dz
+      if (d < best) {
+        best = d
+        bestTz = tz[i]
+      }
     }
   }
   return zones![bestTz]
@@ -802,4 +652,46 @@ export function timezoneOf(
   )
 }
 
-build()
+// The reverse pack omits small settlements and can give a whole island the
+// centre of its municipality. Use the shipped map's region names so a
+// nearby town never crosses an admin boundary.
+async function buildCoasts() {
+  const { open }: typeof import("../../../reverse/src/index.ts") =
+    await import(new URL("../../../reverse/5mb/dist/index.js", import.meta.url).href)
+  const map = await open()
+  const groups = new Map<string, string[]>()
+  const directions = Array.from({ length: 8 }, (_, i) => {
+    const angle = i * Math.PI / 4
+    return [Math.cos(angle) * 4 / 111.195, Math.sin(angle) * 4 / 111.195]
+  })
+  for (const [cc, cities] of loadData()) {
+    for (const { lat, lng, name } of cities) {
+      const hit = map.reverse(lat, lng)
+      if (!hit || hit.country !== cc) continue
+      const scale = Math.cos(lat * RAD)
+      const delta = Math.abs(lng - hit.lng)
+      if (hit.match !== "region" && Math.hypot(lat - hit.lat, Math.min(delta, 360 - delta) * scale) * 111.195 < 12) continue
+      // At high latitudes even inland settlements can be over 30 km from
+      // any mapped town. Elsewhere keep gaps only along open water.
+      const isolated = hit.match === "region" && Math.abs(lat) >= 60
+      if (!isolated && !directions.some(([dy, dx]) => !map.reverse(lat + dy, (lng + dx / scale + 540) % 360 - 180))) continue
+      const key = cc + "|" + hit.region
+      const rows = groups.get(key) ?? []
+      if (name.includes("|")) throw Error("Unexpected separator in " + name)
+      rows.push(`${+lat.toFixed(3)} ${+lng.toFixed(3)} ${name}`)
+      groups.set(key, rows)
+    }
+  }
+  const data = Object.fromEntries([...groups].sort().map(([key, rows]) => [key, rows.join("|")]))
+  const path = new URL("../reverse.ts", import.meta.url)
+  const source = readFileSync(path, "utf8")
+  const marker = "const coastalTowns: Record<string, string> = "
+  const start = source.indexOf(marker)
+  const end = source.indexOf("\n}", start)
+  if (start < 0 || end < 0) throw Error("Missing coastal town table")
+  writeFileSync(path, source.slice(0, start) + marker + JSON.stringify(data, null, 2) + source.slice(end + 2))
+  console.log(`Built ${groups.size} coastal regions, ${[...groups.values()].flat().length} towns`)
+}
+
+if (process.argv.includes("--coasts")) await buildCoasts()
+else build()

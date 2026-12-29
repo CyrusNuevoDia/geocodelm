@@ -2,13 +2,13 @@
 import { openPack, type Found, type Pack } from "../engine/index.ts"
 import { withRegions } from "../names/asia.ts"
 import { openRouter, passesFromNothing, type Router, type Route } from "../router/src/index.ts"
-import { calibrate, type GateAnswer, choose, countriesFor, isOneEdit, kilometres, nearness, odds, worldRank, type Asked, type World } from "./choose.ts"
+import { calibrate, landmarkTerm, type GateAnswer, choose, countriesFor, isOneEdit, kilometres, nearness, odds, worldRank, type Asked, type World } from "./choose.ts"
 import { MAGIC, parted } from "../sights/format.ts"
 import { openIndex, openSights, openWords, type Index, type Reader, type Sights, type Span } from "../sights/index.ts"
 import { observe, weigh, type Seen } from "./sights.ts"
 import { marked, openCities, plain, matchesFilters as matchesScope, suggestionScore } from "./marks.ts"
 import {
-  applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, matchesRegion, openSuggestIndex, parseSuggestQuery,
+  applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, matchesRegion, openSuggestIndex, parseSuggestQuery, suggestKinds,
   highlightMatch, querySuggestIndex, type SuggestCandidate, type SuggestIndex,
 } from "./suggest-engine.ts"
 import { BOTH } from "./weights.ts"
@@ -150,8 +150,9 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
   // A bare major city name already identifies its country. A namesake landmark abroad
   // shouldn't displace it or trigger two extra downloads. Keep alternatives on explicit requests.
   const city = hasCityMark && !near && !options.bbox && !kinds && named.length === 1 && allowed(named[0]) ? named[0].country : undefined
+  const landmark = !given && !/[,،、，\d]/.test(text) && landmarkTerm(plain(text))
   const homesIn = (index: Index) => index.countries(spans)
-    .filter((c) => c.covered >= LEAST_COVERED && (!city || c.country === city) && (!countries || countries.includes(c.country)))
+    .filter((c) => c.covered >= (landmark ? 0.3 : LEAST_COVERED) && (!city || c.country === city) && (!countries || countries.includes(c.country)))
     .map(({ country, covered }) => ({ country, covered, probability: routes.find((r) => r.country === country)?.probability ?? 0.001 }))
   const homes = router && spans.length ? homesIn(router.index) : []
   const mergeHomes = (extra: ReturnType<typeof homesIn>) => {
@@ -491,6 +492,19 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
       best = yield* answer(open, open.map((r) => r.country), useWorld)
     }
   }
+  // A translated attraction name may contain a major city in its original
+  // spelling. The router sees the language of the description instead.
+  if (landmark && router && (!best[0] || best[0].confidence < DOUBTFUL || best[0].worldOwn)) {
+    const extra = new Set<string>()
+    for (const word of plain(text).split(" ")) {
+      if (word.length < 4 || landmarkTerm(word)) continue
+      for (const code of router.cities.get(word) ?? []) {
+        if (!found.has(code) && allowed({ country: code, probability: 1 })) extra.add(code)
+      }
+    }
+    for (const country of [...extra].slice(0, 2)) open.push({ country, probability: 0.1 })
+    if (extra.size) best = yield* answer(open, open.map(r => r.country), combined)
+  }
   return finish()
 }
 
@@ -631,7 +645,7 @@ function select(text: string, list: Answer[], options: CandidateOptions, config:
   for (const a of list) {
     if (!matchesFilters({ ...a, kind: a.kind ?? "town" }, filters)) continue
     // A country alone is weak evidence for a CRM label with no recorded population (Remote, US).
-    if (!a.size && ambiguousTowns.has(text.toLowerCase())) continue
+    if (!a.size && !a.hasStateMark && ambiguousTowns.has(text.toLowerCase())) continue
     const confidence = confidenceFor(text, a)
     // Abstention is a decision about the query. A weak runner-up shouldn't reverse it.
     if (confidence < cutoff) {
@@ -699,8 +713,25 @@ const ambiguousTowns = new Set(["earth", "remote", "none", "other", "hybrid"])
 const placeholders = new Set([
   "fully remote", "work from home", "wfh", "worldwide", "global", "international",
   "anywhere", "everywhere", "n/a", "na", "null", "nil", "unknown", "unspecified",
-  "tbd", "tba", "virtual", "online", "distributed", "-", "--", "?",
+  "tbd", "tba", "virtual", "online", "distributed", "-", "--", "?", "unassigned", "not provided",
+  "emea", "apac", "latam", "dach",
 ])
+// Apply these to whole fields only. A company or department before a delivery
+// address is useful context, and two-letter suffixes can also be state codes.
+const business = /[\s,](?:ll[cp]|inc(?:orporated)?|ltd|limited|gmbh|sarl|srl|sas|bv|nv|ag|sa|ab|oy|aps|asa?|sp z oo|corp(?:oration)?|plc|kk|sdn bhd|holdings|partners|capital|ventures|advisors)$/i
+const geographicSuffix = /,\s*(?:ag|as)$/i
+function nonAddress(text: string) {
+  if (/^(?:https?:\/\/|www\.|\S+@\S+\.\S+$|\{\{.*\}\}$)/i.test(text)) return true
+  if (/^(?:inv(?:oice)?|order|ticket|sku|acct|po|receipt)[ #:-]+\d[\w-]*$/i.test(text)) return true
+  if (/^(?:remote|hybrid|distributed|work from home|wfh)(?:\s*[-–—(]| only$)|^(?:sales|support|marketing) team\b/i.test(text)) return true
+  if (/^(?:junior|senior|lead|principal|staff) [a-z ]+ (?:analyst|architect|engineer|executive|manager|designer)$/i.test(text)) return true
+  // Administrative labels also occur at the end of complete addresses.
+  if (/\d{3}|\b(?:municipal corporation|(?:distrito|regi[oó]n|provincia) capital)$/i.test(text)) return false
+  if (!business.test(text.replaceAll(".", ""))) return false
+  // AB, SA and NV are also common address suffixes. Check them against
+  // the actual region after lookup, unless punctuation spells out initials.
+  return !/[ ,](?:ab|sa|nv)$/i.test(text) && !geographicSuffix.test(text)
+}
 function isPlaceholder(value: string, corroborated = false) {
   const key = value.toLowerCase()
   return placeholders.has(key) || (!corroborated && ambiguousTowns.has(key))
@@ -710,11 +741,27 @@ const zipPlus4 = /(?<![^\s,])(\d{5})-\d{4}(?=\s*(?:$|,?\s*(?:U\.?S\.?(?:A\.?)?|U
 
 // GeoNames uses English region labels in the global index and local ones in some packs.
 const regionNames = new Map([
+  ["CH:ag", "aargau"],
   ["NL:noord holland", "North Holland"], ["NL:zuid holland", "South Holland"],
-  ["IT:lombardia", "Lombardy"], ["ES:catalunya", "Catalonia"],
+  ["IT:lombardia", "Lombardy"], ["ES:catalunya", "Catalonia"], ["PT:lisboa", "Lisbon"],
+  ["CY:paphos", "Pafos"], ["CY:famagusta", "Ammochostos"], ["BH:capital", "Manama"],
+  ["CL:metropolitana", "Santiago Metropolitan"], ["VE:distrito capital", "Distrito Federal"],
 ])
+// GeoNames numeric admin1 codes and Japanese ISO 3166-2 prefecture numbers.
+const adminCodes: Record<string, string[]> = {
+  DE: "BW BY HB HH HE NI NW RP SL SH BB MV SN ST TH BE".split(" "),
+  AU: "ACT NSW NT QLD SA TAS VIC WA".split(" "),
+  BR: "AC AL AP AM BA CE DF ES - - MS - MA MT MG PA PB PR - PI RJ RN RS RO RR SC SP SE GO PE TO".split(" "),
+  JP: ("Hokkaido Aomori Iwate Miyagi Akita Yamagata Fukushima Ibaraki Tochigi Gunma Saitama Chiba Tokyo Kanagawa Niigata " +
+    "Toyama Ishikawa Fukui Yamanashi Nagano Gifu Shizuoka Aichi Mie Shiga Kyoto Osaka Hyogo Nara Wakayama Tottori Shimane " +
+    "Okayama Hiroshima Yamaguchi Tokushima Kagawa Ehime Kochi Fukuoka Saga Nagasaki Kumamoto Oita Miyazaki Kagoshima Okinawa").split(" "),
+}
 function regionKey(country: string, name: string) {
-  const key = plain(name).replace(/^(?:state of |provincie |comunidad de )/, "")
+  if (/^\d\d$/.test(name)) return adminCodes[country]?.[+name - 1] ?? name
+  const key = plain(name).replace(/^st /, "saint ")
+    .replace(/^(?:state of|emirate of|provincie|comunidad de|kanton|region de|provincia de|region|muhafazat|commune de|municipality of|gouvernorat de|castello di|raionul|wilaya de) /, "")
+    .replace(/ (?:county|province|region|district|state|oblast|governorate|department|division|parish|(?:autonomous )?republic|megye|fylke|municipality|dzongkhag|citta)$/, "")
+    .replace(/sky kraj$/, "")
   return regionNames.get(country + ":" + key) ?? key
 }
 function sameRegion(country: string, name: string, region: string) {
@@ -722,7 +769,7 @@ function sameRegion(country: string, name: string, region: string) {
 }
 
 // Both the canonical and alias lists are sorted. Require a complete key, never a prefix or edit.
-function* exactTowns(index: SuggestIndex, city: string) {
+function* exactEntries(index: SuggestIndex, city: string) {
   const key = foldSuggest(city)
   for (const list of index.lists) {
     let lo = 0, hi = list.length
@@ -733,10 +780,10 @@ function* exactTowns(index: SuggestIndex, city: string) {
     }
     for (let i = lo; i < list.length && list.key(i) === key; i++) {
       const id = list.id(i), rank = index.ranks[id]
-      if (rank >>> 6 !== 0) continue
+      const kind = suggestKinds[rank >>> 6]
       const home = index.homes[index.home[id]]
       yield { name: index.name(id), country: home.slice(0, 2), region: home.slice(2) || null,
-        lat: index.lat[id], lng: index.lng[id], kind: "town" as const, size: rank / 4 }
+        lat: index.lat[id], lng: index.lng[id], kind, size: (rank & 63) / 4 }
     }
   }
 }
@@ -761,6 +808,54 @@ function metro(city: string, region: string, country?: string) {
 }
 
 const postalKey = (text: string) => text.toUpperCase().replace(/[\s-]/g, "")
+
+// New York ZIPs can name a neighborhood instead of its borough or parent city.
+const boroughs: Record<string, string> = {
+  "100": "Manhattan", "101": "Manhattan", "102": "Manhattan", "103": "Staten Island", "104": "The Bronx",
+  "111": "Queens", "112": "Brooklyn", "113": "Queens", "114": "Queens", "116": "Queens",
+}
+
+function postalLocality(pack: Pack, place: Place, postal: Pick<Place, "name" | "region">, city: string, key: string) {
+  const name = plain(place.name), label = plain(postal.name)
+  if (label === name || label === plain(city)) return true
+  // French arrondissement labels carry the last two digits of the postal code.
+  if (place.country === "FR" && label === name + " " + key.slice(-2)) return true
+  if (place.country === "JP" && label === name + " ku") return true
+  if (place.country === "US" && place.region === "New York") {
+    const borough = boroughs[key.slice(0, 3)]
+    if (borough && (place.name === borough || name === "new york" || name === "new york city")) return true
+  }
+  // The global and country indexes can use different canonical names for one town.
+  return pack.find(city, 20, true).some(p => p.kind === "town" && p.evidence?.exact && p.covered === 1 &&
+    p.name === postal.name && p.region === postal.region && kilometres(p, place) < 5)
+}
+
+// Some packs index only the delivery district. Validate the entire format
+// before reducing a full code to the key used by that directory.
+function postalDistrict(country: string, key: string) {
+  switch (country) {
+    case "GB": if (/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(key)) return key.slice(0, -3); break
+    case "CA": if (/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(key)) return key.slice(0, 3); break
+    case "IE": if (/^[A-Z]\d[\dW][A-Z\d]{4}$/.test(key)) return key.slice(0, 3); break
+    case "MT": if (/^[A-Z]{3}\d{4}$/.test(key)) return key.slice(0, 3); break
+    case "NL": if (/^\d{4}[A-Z]{2}$/.test(key)) return key.slice(0, 4); break
+    case "AR": if (/^[A-Z]\d{4}[A-Z]{3}$/.test(key)) return key.slice(1, 5); break
+    case "LU": if (/^L\d{4}$/.test(key)) return key.slice(1); break
+  }
+  return key
+}
+
+// GeoNames countryInfo formats for countries without a postcode directory.
+// A correctly formed code can accompany a verified city and region but cannot
+// identify a city, settle a conflict or supply coordinates on its own.
+function validUnindexedCode(country: string, key: string) {
+  if (/^0+$/.test(key)) return false
+  if (/^\d{5}$/.test(key)) return /^(BA|BL|BT|DJ|EG|EH|GR|IL|IQ|JO|XK|KW|LA|ME|MF|MM|MU|MV|NA|NI|NP|SA|SD|SN|TF|TL|TZ|UG|ZM|BB)$/.test(country)
+  if (/^\d{6}$/.test(key)) return /^(KG|KH|KP|KZ|NG|TJ|TM|TT|UZ)$/.test(country)
+  if (/^\d{4}$/.test(key)) return /^(BH|CV|ET|GE|GW|LB|LR|MZ|NE|SV|TN|VE)$/.test(country)
+  if (/^\d{3}$/.test(key)) return /^(BH|GN|LS|MG|OM|PG)$/.test(country)
+  return /^(?:BB:BB\d{5}|(?:BN|KI):[A-Z]{2}\d{4}|(?:CD|GY|IL):\d{7}|KY:KY\d{5}|LB:\d{8}|PS:P(?:\d{3}|\d{7})|SV:CP\d{4})$/.test(country + ":" + key)
+}
 
 function checkConfidence(value?: number) {
   if (value !== undefined && !(typeof value === "number" && value >= 0 && value <= 1)) throw new TypeError("minConfidence must be between 0 and 1")
@@ -801,10 +896,8 @@ function normalizeInput(input: QueryInput, options: Options): QueryInput | null 
   }
   const street = field(input.street)
   const cities = [field(input.city), field(input.locality)].filter(Boolean)
-  if (cities.some(city => isPlaceholder(city, !!(region || postcode || country)))) return null
-  if (!cities.length && !postcode && !region) {
-    if ((!street && !land) || isPlaceholder(street)) return null
-  }
+  if (cities.some(city => isPlaceholder(city, !!(region || postcode || country)) || nonAddress(city))) return null
+  if (!cities.length && !postcode && !region && !street && !land) return null
   const [city, locality] = cities.map(name => metro(name, region, country)?.city ?? name)
   return { street, city, locality, region, postcode, country }
 }
@@ -1252,7 +1345,8 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
     const index = await wait(load("suggest").catch(() => null), opts.signal) as SuggestIndex | null
     if (!index) return
     let town
-    for (const hit of exactTowns(index, city)) {
+    for (const hit of exactEntries(index, city)) {
+      if (hit.kind !== "town") continue
       if ((country && country !== hit.country) || (opts.countries && !opts.countries.includes(hit.country))) continue
       if (region && !sameRegion(hit.country, hit.region ?? "", region)) continue
       if (town) return
@@ -1269,73 +1363,172 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
   }
 
   async function structured(input: StructuredQuery, options: Options): Promise<Place | null> {
-    const { street, city, region, postcode, country } = input
-    const localities = [city, input.locality].filter((value): value is string => !!value)
-    const address = [street, city, region, postcode].filter(Boolean).join(", ")
-    if (!address) {
+    const { street, region, country } = input
+    let { city, postcode } = input
+    if (country && options.countries && !options.countries.includes(country)) return null
+    const opts = { ...options, country, countries: country ? [country] : options.countries }
+    if (street && !city && !region && !postcode) return (await freeText(street, opts))[0] ?? null
+    if (!city && !street && !postcode && !region) {
       if (!country || (options.kinds && !options.kinds.includes("country"))) return null
-      const [place] = await withParts(load => lookup(load, country, { ...options, country, kinds: ["country"] }), true)
+      const [place] = await withParts(load => lookup(load, country, { ...opts, kinds: ["country"] }), true)
       return place?.kind === "country" && place.country === country ? place : null
     }
-    // Structured country is strict. Avoid looking for US addresses in Puerto Rico
-    // and for cities among landmarks, both of which would fail validation below.
-    if (country && options.countries && !options.countries.includes(country)) return null
-    // The router ignores two-letter US states without a ZIP. For an ambiguous town
-    // with an explicit region, let the pack check the name and state together.
-    const state = city && ambiguousTowns.has(city.toLowerCase()) && region && /^[a-z]{2}$/i.test(region)
-    const opts = { ...options, country, countries: country ? [country] : options.countries ?? (state ? ["US"] : undefined) }
+    // Split only plausible postal suffixes. A number inside a locality name
+    // isn't sufficient evidence, and the extracted code must pass validation.
+    const embedded = city && !postcode && /^(.+?) (\d[\d -]{2,8}|[A-Z]{1,3}-?\d[\dA-Z -]{2,7})$/i.exec(city)
+    if (embedded) [, city, postcode] = embedded
+    const town = city
+    const code = postcode && postalKey(postcode)
     return withParts(async load => {
-      if (city && country && !street && !input.locality) {
-        const exact = await exactCity(load, city, region ?? "", country, opts)
-        if (exact) {
-          if (!postcode) return exact
-          const verified = await withPostcode(load, exact, postcode, opts.signal)
-          if (verified !== undefined) return verified
+      if (!town) {
+        const text = code && !street ? code : [street, region, code].filter(Boolean).join(", ")
+        const [place] = await lookup(load, text, opts)
+        if (!place || (country && place.country !== country)) return null
+        if (region) {
+          if (!sameRegion(place.country, place.region ?? (place.kind === "area" ? place.name : ""), region)) return null
+          place.matchCode.region = "exact"
+        }
+        return code ? await withPostcode(load, place, code, opts) : place
+      }
+      if (town.length > LONGEST) return null
+      // Resolve the locality on its own. Joining a street, suite or department
+      // to it lets the address ranker discard even an exact city match.
+      async function resolveCity(name: string, state: string, land?: string): Promise<Place | null> {
+        if (!land && state && ambiguousTowns.has(name.toLowerCase()) && /^[a-z]{2}$/i.test(state)) land = "US"
+        if (!land && state) {
+          const index = await wait(load("suggest").catch(() => null), opts.signal) as SuggestIndex | null
+          const areas = index ? [...exactEntries(index, state)].filter(h => h.kind === "area") : []
+          if (areas.length === 1) land = areas[0].country
+        }
+        if (land && opts.countries && !opts.countries.includes(land)) return null
+        const scope = land ? { ...opts, country: land, countries: [land] } : opts
+        const major = !input.locality && await exactCity(load, name, state, land, scope)
+        if (major) {
+          if (!country) major.matchCode.country = "inferred"
+          if (!code) return major
+          // Prefer the pack's own locality label when the postal record
+          // confirms the supplied spelling of a global alias.
+          return withPostcode(load, major, code, opts, name)
+        }
+        const text = [name, state].filter(Boolean).join(", ")
+        const kinds = opts.kinds ?? ["town", "area"] as const
+        if (!land || (!state && !code)) {
+          const [place] = await lookup(load, text, { ...scope, kinds })
+          land ??= place?.country
+          if (!land) return null
+          if (!state && !code && !input.locality && place && plain(place.name) === plain(name) &&
+              place.matchCode.locality !== "not_applicable") return place
+        }
+        const pack = await wait(load(land), opts.signal) as Country | null
+        if (!pack) return null
+        const whole = (p: Found) => p.covered === 1 && (p.kind === "town" || (p.kind === "area" && p.region))
+        const exact = pack.find(name, 20, true).filter(p => whole(p) && p.evidence?.exact)
+        // A small namesake can rank far below the cutoff for the bare town.
+        // Score it with its state, but still require the whole locality to match.
+        if (state) {
+          const qualified = pack.find(text, 5, true).find(p => whole(p) && p.evidence?.exact &&
+            sameRegion(land, p.region ?? "", state) && (plain(p.name) === plain(name) ||
+              exact.some(t => t.lat === p.lat && t.lng === p.lng && t.name === p.name)))
+          if (qualified) exact.unshift(qualified)
+        }
+        // Never edit an exact city into a different city to satisfy the state.
+        const candidates = exact.length || !state || name.length < 5 ? exact : pack.find(name, 10)
+          .filter(p => whole(p) && p.evidence?.edits === 1 && isOneEdit(plain(name), plain(p.name)))
+        let regionAlias: Found | undefined
+        for (const hit of candidates) {
+          if (!matchesFilters(hit, scope)) continue
+          if (state && !sameRegion(land, hit.region ?? "", state)) {
+            if (state.toUpperCase() === land) continue
+            regionAlias ??= pack.find(state, 5, true).find(p =>
+              p.kind === "area" && !p.region && p.evidence?.exact && p.covered === 1)
+            if (hit.region !== regionAlias?.name) continue
+          }
+          if (input.locality && !pack.find(input.locality, 10, true).some(p =>
+            p.evidence?.exact && p.covered === 1 && p.name === hit.name && p.region === hit.region)) continue
+          const [local] = select(name, [{ ...hit, isGivenCountry: true, hasStateMark: !!state }], scope, config)
+          if (!local) continue
+          if (!country) local.matchCode.country = "inferred"
+          if (state) local.matchCode.region = "exact"
+          if (local.matchCode.locality === "not_applicable") local.matchCode.locality = "inferred"
+          if (!code) return local
+          const verified = await withPostcode(load, local, code, opts, name)
+          if (verified) return verified
+        }
+        return null
+      }
+      const direct = await resolveCity(town, region ?? "", country)
+      if (direct) {
+        if (embedded || (region && sameRegion(direct.country, direct.region ?? "", town) && plain(town) !== plain(direct.name) &&
+            plain(region) === plain(direct.name))) direct.matchCode.locality = "inferred"
+        return direct
+      }
+      if (!region || ambiguousTowns.has(town.toLowerCase())) return null
+      // A state abbreviation takes precedence over a country in the same
+      // column. Only retry a reversal when both fields independently match.
+      const misplaced = !country && countryCodes.get(region.toUpperCase())
+      if (misplaced && region.length === 2) {
+        const index = await wait(load("suggest").catch(() => null), opts.signal) as SuggestIndex | null
+        const tried = new Set<string>()
+        for (const home of index?.homes ?? []) {
+          const land = home.slice(0, 2)
+          if (tried.has(land) || !matchesRegion(land, home.slice(2), region)) continue
+          tried.add(land)
+          const local = await resolveCity(town, region, land)
+          if (local) return local
         }
       }
-      // For a postal lookup, validate the region separately so it cannot displace the code.
-      const text = postcode && !street && !city ? postcode : address
-      const [place] = await lookup(load, text, city && !opts.kinds ? { ...opts, kinds: ["town", "area", "postcode"] } : opts)
-      if (!place || (country && place.country !== country)) return null
-      const code = { ...place.matchCode }
-      if (region) {
-        const name = place.region ?? (place.kind === "area" ? place.name : "")
-        if (!sameRegion(place.country, name, region)) return null
-        code.region = "exact"
-      }
-      for (const locality of localities) {
-        if (code.locality === "not_applicable" || place.kind === "sight") return null
-        // A region or postcode can match exactly even when the query discarded the city.
-        // Accept a different spelling only when the pack recognizes the entire alias.
-        if (plain(locality) !== plain(place.name)) {
-          const pack = await wait(load(place.country), opts.signal) as Country | null
-          if (!pack?.find(locality).some(p => p.kind === "town" && p.evidence?.exact && p.covered === 1 &&
-            p.region === place.region && plain(p.name) === plain(place.name))) return null
-        }
-        if (!code.edits) code.locality = "exact"
-      }
-      if (!postcode) return { ...place, matchCode: code }
-      return await withPostcode(load, { ...place, matchCode: code }, postcode, opts.signal) ?? null
+      if (code || input.locality) return null
+      const repaired = misplaced ? await resolveCity(town, "", misplaced) : await resolveCity(region, town, country)
+      if (!repaired || repaired.matchCode.locality !== "exact") return null
+      if (misplaced) repaired.matchCode.country = "exact"
+      repaired.matchCode.locality = "inferred"
+      return repaired
     }, true)
   }
 
-  // A town can displace its postal result. Restore the ZIP only with independent evidence.
-  async function withPostcode(load: Load, place: Place, postcode: string, signal?: AbortSignal) {
-    if (place.postcode) return place.matchCode.postcode === "exact" && postalKey(place.postcode) === postalKey(postcode) ? place : null
-    const pack = await wait(load(place.country), signal) as Country | null
-    const records = pack?.find(postcode).filter(p => p.evidence?.exact && p.evidence.postcode &&
-      postalKey(p.evidence.postcode) === postalKey(postcode))
-    if (!records?.length) return
-    // A conflicting state rules out this address. A different locality label may
-    // still be an alias, so let the full pack search decide that case.
-    if (place.matchCode.region === "exact" && records.every(p => p.region && !sameRegion(place.country, p.region, place.region ?? ""))) return null
-    const postal = records.find(p => plain(p.name) === plain(place.name) && p.region === place.region)
-    if (!postal?.evidence?.postcode) return
-    return { ...place, postcode: postal.evidence.postcode, matchCode: { ...place.matchCode, postcode: "exact" as const } }
+  async function withPostcode(load: Load, place: Place, postcode: string, opts: Options, city?: string): Promise<Place | null> {
+    const key = postalKey(postcode)
+    if (place.postcode) return place.matchCode.postcode === "exact" && postalKey(place.postcode) === key ? place : null
+    const pack = await wait(load(place.country), opts.signal) as Country | null
+    if (!pack || !/^[A-Z0-9]{3,10}$/.test(key) || !/\d/.test(key)) return null
+    const district = postalDistrict(place.country, key)
+    // The text parser can split a country prefix into an unrelated area
+    // (e.g. AD500). The sorted postal index keeps the original key.
+    const postal = pack.suggest(district, 1, { kinds: ["postcode"] }).find(p => p.postcode === district)
+      ?? pack.find(district, 5, true).find(p => p.evidence?.exact && p.evidence.postcode === district)
+    let exact = !!postal && district === key
+    if (postal) {
+      const sameState = place.region && postal.region && sameRegion(place.country, place.region, postal.region)
+      if (postal.region && place.region && !sameState && (place.country === "US" ||
+          !sameRegion(place.country, pack.regionAt(place.lat, place.lng) ?? "", postal.region))) return null
+      const distance = kilometres(place, postal)
+      if (distance > (sameState && place.matchCode.region === "exact" ? 60 : 25)) return null
+      if ((city || place.kind === "town") && !postalLocality(pack, place, postal, city || place.name, key)) {
+        // A shared district can be labelled with the nearest village when the
+        // directory has no matching town. It cannot establish an exact match.
+        if (place.country === "US" || (district === key && (postal.size ?? 0) >= 4)) return null
+        exact = false
+      }
+      if (city && plain(city) === plain(postal.name) && plain(city) !== plain(place.name)) {
+        place = { ...place, ...describe({ ...place, name: postal.name }, opts) }
+      }
+    } else if (!validUnindexedCode(place.country, key)) {
+      // Sparse directories sometimes store only a town's primary code. A
+      // neighbouring code corroborates a district, never an exact delivery.
+      if (place.matchCode.region !== "exact" || place.country === "US" || !/^\d{4,8}$/.test(key)) return null
+      const [near] = pack.find(key)
+      const stored = near?.evidence?.postcode
+      if (!near?.evidence?.guessedCode || !stored || stored.length !== key.length || stored.slice(0, 2) !== key.slice(0, 2) ||
+          !near.region || !sameRegion(place.country, place.region ?? "", near.region) || kilometres(place, near) > 40) return null
+    } else if (place.matchCode.region !== "exact" && place.region) return null
+    return { ...place, postcode: key, matchCode: { ...place.matchCode, postcode: exact ? "exact" : "inferred" } }
   }
 
   async function freeText(text: string, opts: CandidateOptions) {
-    if (text.length > LONGEST) return []
+    if (text.length > LONGEST || nonAddress(text)) return []
+    const comma = text.indexOf(",")
+    if (comma > 0 && business.test(text.slice(0, comma).replaceAll(".", "")) &&
+        nonAddress(text.slice(0, comma))) text = text.slice(comma + 1).trim()
     const zip = (!opts.country || opts.country === "US") && zipPlus4.exec(text)
     if (zip) {
       text = text.replace(zipPlus4, "$1")
@@ -1350,7 +1543,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
     const named = suffix && parts.length <= 3 ? structuredCountry(suffix) : undefined
     const country = opts.country ?? named
     const region = named && !land ? "" : context.replaceAll(".", "").replace(/\s+\d{5}$/, "")
-    if (ambiguous && !/\d/.test(text)) {
+    if ((ambiguous || (parts.length === 2 && geographicSuffix.test(text))) && !/\d/.test(text)) {
       if ((land && !named) || (named && named !== country)) return []
       const hit = await structured({ city, region, country }, opts)
       return hit ? [hit] : []
@@ -1375,10 +1568,13 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       }
       if (!opts.country && /\b[ABCEGHJ-NPRSTVXY]\d[A-Z] ?\d[A-Z]\d$/i.test(text)) opts = { ...opts, country: "CA" }
       const hits = await lookup(load, text, opts)
+      const short = /[ ,](AB|SA|NV)$/i.exec(text)
+      if (short && !/\d/.test(text)) return hits.filter(h => matchesRegion(h.country, h.region ?? "", short[1]) ||
+        plain(h.name) === plain(text) || (h.country === short[1].toUpperCase() && text.includes(",")))
       if (!zip) return hits
       const verified = []
       for (const hit of hits) {
-        const place = await withPostcode(load, hit, zip[1], opts.signal)
+        const place = await withPostcode(load, hit, zip[1], opts)
         if (place) verified.push(place)
       }
       return verified

@@ -220,6 +220,11 @@ export type GateAnswer = NonNullable<World> & {
 // A sight search can be located by its surrounding town even when no sight wins.
 // Treat geographic nouns as evidence for that interpretation, never as a bypass.
 const geographic = /\b(?:airports?|railway|stations?|terminal|port|harbou?r|pier|bridges?|parks?|gardens?|square|market|street|road|avenue|plaza|beach|island|lake|mountain|volcano|river|valley|falls|national|museums?|gallery|university|college|stadium|speedway|arena|hall|tower|castle|fort|palace|temple|cathedral|church|mosque|monastery|hotel|hospital|zoo|aquarium|monument|memorial|theat(?:er|re)|brewery|factory|centre|center|county|district|province|region|city|town|village|aeroport|aeroporto|aeropuerto|flughafen|flugplatz|bahnhof|gare|stazione|estacion|estacao|puente|pont|brucke|musee|museo|muzeum|museu|cathedrale|catedral|duomo|eglise|iglesia|chiesa|kirche|schloss|teatro|staatstheater|parque|parc|platz|piazza|universite|universidad|universitat)\b|机场|機場|空港|博物[馆館]|美術館|火[车車]站|大[學学]|教堂|大聖堂|公[园園]|קתדרל|כנסי[יה]|מוזיאון/u
+// Keep the feature used to train ABSTENTION stable as routing vocabulary grows.
+export function landmarkTerm(text: string) {
+  return geographic.test(text) || /\b(?:springs?|inlet|reservoir|parkway|cinema|planetarium|mausoleum|meczet|shrine|pagoda|synagogue|isola|parco|giardino|monumento|basilica|palais|palazzo|jardin|fortezza|statue)\b/u.test(text)
+}
+
 
 const numberedLabel = /^[a-z]+\d* \d+$/
 const syntaxNoise = /[{}"=%#@…]|https?:|www\.|\.\.\.|^\[|\]$|\b(?:llc|inc|ltd|corp|gmbh|sarl|s\.a\.|ooo|ооо)\b/iu
@@ -310,6 +315,21 @@ export function calibrate(text: string, answer: GateAnswer, weights = ABSTENTION
     answer.worldAgrees && answer.worldExact && answer.worldFull
   if (answer.evidence?.exact && answer.covered === 1 && answer.confidence >= 0.9 &&
       (code || agreedCode || (answer.hasStateMark && answer.worldAgrees) || plain(text) === plain(answer.name))) return answer.confidence
+  // A full sight alias is checked against the country file, independently
+  // of the shorter routing fingerprint. Retain its own confidence.
+  const query = plain(text), name = plain(answer.name)
+  if (answer.evidence?.exact && answer.covered === 1) {
+    if (answer.kind === "sight" && answer.confidence >= 0.65 && query.length >= 6 &&
+        (query === name || landmarkTerm(query))) return answer.confidence
+    if (answer.kind === "area" && query.includes(name) && landmarkTerm(query)) return answer.confidence
+  }
+  // When the only evidence is an unverified world-model echo of a multiword
+  // landmark, it cannot locate that sight reliably without a matching pack.
+  if (answer.worldOwn && !answer.worldVerified && query.includes(" ") && landmarkTerm(query) &&
+      !/[,،、，\d]/.test(text) && !answer.hasCountryMark) return Math.min(answer.confidence, answer.worldConfidence ?? 0, 0.1)
+  if (answer.evidence?.exact && (answer.size ?? 0) >= 5 && (answer.kind === "town" || answer.kind === "area") &&
+      landmarkTerm(query) && !landmarkTerm(name) && name.length >= 4 && query.split(" ").includes(name) &&
+      (answer.worldAgrees || query.startsWith(name + " "))) return Math.max(answer.confidence, 0.25)
   const x = abstentionFeatures(text, answer)
   let score = 0
   for (let base = 0; base < weights.length; base += x.length + 1) {

@@ -45,6 +45,8 @@ const groups: Record<string, string[][]> = {
     ["São Paulo, SP", "São Paulo", "BR"], ["London, ENG", "London", "GB"], ["Monterrey, NLE", "Monterrey", "MX"],
   ],
   typo: [
+    ["befl", "Belfast", "GB"], ["cnabe", "Canberra", "AU"], ["edinbutg", "Edinburgh", "GB"],
+    ["secror 3", "Sector 3", "RO"],
     ["San Frans", "San Francisco", "US"], ["Tokoy", "Tokyo", "JP"], ["Londno", "London", "GB"],
     ["Amsterdma", "Amsterdam", "NL"], ["Chicgao", "Chicago", "US"], ["Eifel", "Eiffel Tower", "FR"],
     ["Coloseum", "Colosseum", "IT"], ["Munchen", "Munich", "DE"], ["oTkyO", "Tokyo", "JP"],
@@ -131,16 +133,27 @@ function checkHighlights() {
     ["Kraków", "krakow", [[0, 6]]], ["東京", "東京", [[0, 2]]],
     ["📍 東京", "東", [[3, 4]]], ["Mu\u0308nchen", "mu", [[0, 3]]],
     ["Straße", "stras", [[0, 5]]], ["Notre-Dame", "notre da", [[0, 8]]],
+    ["Notre-Dame", "notreda", [[0, 8]]], ["📍 Bad Straße", "badstras", [[3, 12]]],
+    ["Sa\u0303o Paulo", "saop", [[0, 6]]], ["San Francisco", "safran", []],
     ["Statue of Liberty", "lib", [[10, 13]]], ["San Francisco", "sa fra", [[0, 2], [4, 7]]],
     ["Palais de Tokyo", "palais tok", [[0, 6], [10, 13]]],
     ["Tokyo", "Tokoy", []], ["Munich", "München", []], ["San Francisco", "san frnas", []],
     ["San Francisco", "SF", []], ["Tokyo", "", []], ["", "tok", []],
   ]
   for (const [label, query, expected] of cases) assert.deepEqual(highlightMatch(label, query), expected, label + " / " + query)
-  assert.deepEqual(suggest("sao pau")[0].highlights, [[0, 7]])
-  assert.deepEqual(suggest("Tokoy")[0].highlights, [])
-  assert.deepEqual(suggest("SF")[0].highlights, [])
-  console.log("highlights: %d label cases and 3 candidate checks passed", cases.length)
+  const queries = [
+    ["sao pau", "São Paulo", [[0, 7]]], ["saopau", "São Paulo", [[0, 7]]],
+    ["newyork", "New York City", [[0, 8]]], ["sanfran", "San Francisco", [[0, 8]]],
+    ["hongk", "Hong Kong", [[0, 6]]], ["saltlake", "Salt Lake City", [[0, 9]]],
+    ["saltlakeci", "Salt Lake City", [[0, 12]]], ["buenosaires", "Buenos Aires", [[0, 12]]],
+    ["Tokoy", "Tokyo", []], ["SF", "San Francisco", []], ["edinbutg", "Edinburgh", []],
+  ] as const
+  for (const [query, name, expected] of queries) {
+    const [hit] = suggest(query)
+    assert.equal(hit?.name, name, query)
+    assert.deepEqual(hit.highlights, expected, query)
+  }
+  console.log("highlights: %d label cases and %d candidate checks passed", cases.length, queries.length)
 }
 
 function checkRadius() {

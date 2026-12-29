@@ -3,6 +3,9 @@ import type { open } from "../../reverse/src/index.ts"
 import { connectReverse } from "./reverse.ts"
 import { timezoneOf } from "./timezone.ts"
 
+const coast: [number, number, string][] = [
+  [-27.07, 153.21, "AU"], [56.814, -132.95, "US"], [56.814, -133.02, "US"],
+]
 const sites: [number, number, string | null][] = [
   [-16.8, 179.99, "FJ"], [-16.8, -179.99, "FJ"], [-18.1416, 178.4419, "FJ"], // Taveuni, Suva
   [51.88, -176.65, "US"], [58.3019, -134.4197, "US"], [61.2181, -149.9003, "US"], // three Alaska zones
@@ -10,6 +13,7 @@ const sites: [number, number, string | null][] = [
   [35.635, 139.79, "JP"], [35.5, 139.85, null], [50.3, -1.2, null], // Tokyo waterfront, bay, English Channel
   [37.8199, -122.4783, "US"], [0, -140, null], [48.8584, 2.2945, "FR"],
   [69.1828, 30.5546, "RU"], [66.586, -178.9467, "RU"], [64.6777, 178.1274, "RU"],
+  ...coast,
 ]
 for (const lng of [-180, 180]) {
   // Both edges clip the coastline. Just north of Taveuni the seam is open water.
@@ -30,6 +34,17 @@ for (const size of ["5mb", "2mb"]) {
   for (const [i, [lat, lng, country]] of sites.entries()) {
     assert.equal(hits[i]?.country ?? null, country, `${size} at ${lat}, ${lng}`)
   }
+  // A distant municipal centre and a region-only hit both have a local
+  // settlement. Farther out in the same Alaskan region there is no centre.
+  const [beach, harbour, channel] = await reverseGeocodeBatch(coast.map(([lat, lng]) => ({ lat, lng })))
+  assert.equal(beach?.formatted, "Woorim, Queensland, Australia")
+  assert.equal(beach.match, "near")
+  assert.equal(beach.distanceKm, 0.6)
+  assert.equal(harbour?.name, "Petersburg")
+  assert.equal(harbour.match, "near")
+  assert.equal(harbour.distanceKm, 0.38)
+  assert.equal(channel?.match, "region")
+  assert.equal(channel.distanceKm, null)
   // At high latitudes a planar approximation can swap towns or cross the 30 km cutoff.
   if (size === "5mb") {
     const near = await reverseGeocode(69.1828, 30.5546)
