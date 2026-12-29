@@ -636,7 +636,7 @@ Remote</textarea>
       <button class="install" aria-label="Copy install command for @geocodelm/reverse"><span>npm install @geocodelm/reverse</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
-      <h3>@geocodelm/forward<span>4.99 MB</span></h3>
+      <h3>@geocodelm/forward<span>4.94 MB</span></h3>
       <p>Cities, regions and countries work offline. Fetch country packs on demand for finer detail. Use <code>geocode(string | StructuredQuery)</code> for both input formats.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/forward"><span>npm install @geocodelm/forward</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
@@ -685,12 +685,12 @@ Remote</textarea>
   <h2>Accuracy on held-out data</h2>
   <div class="metrics">
     <div class="metric"><span>Reverse · locality</span><b>99.7%</b><p>Population-weighted accuracy. This demo uses the lighter 2 MB map at 99.4%.</p></div>
-    <div class="metric"><span>IANA timezone</span><b>99.7%</b><p>Across 237,941 cities with the region supplied. Accuracy was 99.6% from coordinates alone.</p></div>
+    <div class="metric"><span>IANA timezone</span><b>99.98%</b><p>Across 237,941 GeoNames cities in 13.1 KB Brotli (0.0005 ms p95, coordinates-only or with region).</p></div>
     <div class="metric"><span>Forward · sealed</span><b>98.2%</b><p>Overture address localities with a country supplied.</p></div>
     <div class="metric"><span>Ambiguous names</span><b>50 / 51</b><p>Namesake cases passed. Autocomplete returned 0% duplicate hits.</p></div>
   </div>
   <p class="note">Against Nominatim, @geocodelm resolved 413 vs 422 of 500 Bing queries, 1,302 vs 1,015 of 1,393 real searches, and 55 vs 66 of 99 landmarks and stations. Locality tests allow 25 km or the place’s own size, whichever is larger.</p>
-  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>63.6 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.8 MB of memory and runs without WebAssembly.</p>
+  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>69.0 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.8 MB of memory and runs without WebAssembly.</p>
 </section>
 <section class="band" id="playground">
   <span class="kicker">05 / Playground</span>

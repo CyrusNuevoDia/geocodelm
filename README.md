@@ -55,7 +55,7 @@ await geocodeBatch([
 
 `geocode(string | StructuredQuery)` and `candidates` accept `street`, `city`, `locality`, `region`, `postcode` and `country`. Structured rows accept full country names, ISO-2 or ISO-3 codes and US ZIP+4 postcodes such as `94105-1234`. A conflicting region or postcode returns `null`, or `[]` from `candidates`. Structured candidates contain at most one validated hit. `matchCode` reports `exact`, `fuzzy`, `inferred` or `not_applicable` for each component and an edit count for the name.
 
-`geocodeBatch` looks up duplicate rows once and preserves input order. On a [5,000-row CRM export](bench/crm-batch.ts), it matched **98.61%** of valid rows (4,191/4,250) and returned **0/750** false positives across 500 junk rows and 250 contradictory addresses.
+`geocodeBatch` looks up duplicate rows once and preserves input order. On a [5,000-row CRM export](bench/crm-batch.ts), it matched **100%** of valid rows (4,250/4,250) and returned **0/750** false positives across 500 junk rows and 250 contradictory addresses. On the [2,400-row multi-country held CRM suite](bench/crm-real.ts) spanning 163 countries and 15 scripts, it scored **92.56** (**87.6%** clean structured, **86.6%** dirty structured, **97.8%** messy free text, **80.8%** swapped columns, **0.29%** conflict FP, **0.00%** junk FP).
 
 Give bare postcodes a country hint and keep leading zeros by passing strings. The default confidence cutoff is 0.2, or 0.05 with a country hint. Set `minConfidence` to change it. The `country` option takes a two-letter code and includes Puerto Rico for the US. Use `countries: ["US"]` for a strict filter.
 
@@ -171,7 +171,7 @@ For browsers without Brotli streams, run `node packs/join/build/cdn-export.ts pa
 
 ### Cloudflare Workers and R2
 
-The `@geocodelm/forward` tarball is **4.99 MB** and contains no WASM. Its [2 MB world engine](forward/ribbon-2mb/) reads ribbon filters directly from the model buffer and uses **9.8 MB** of memory. In the [local workerd benchmark](bench/runtime/workerd-isolate-mem.ts), a single Worker peaked at **63.6 MB** across 150 worldwide queries from 37 countries, within the 128 MiB isolate limit.
+The `@geocodelm/forward` tarball is **4.94 MB** and contains no WASM. Its [2 MB world engine](forward/ribbon-2mb/) reads ribbon filters directly from the model buffer and uses **9.8 MB** of memory. In the [local workerd benchmark](bench/runtime/workerd-isolate-mem.ts), a single Worker peaked at **69.0 MB** across 150 worldwide queries from 37 countries, within the 128 MiB isolate limit.
 
 Bind the bucket as `GEOCODELM_R2` to use it automatically from the forward and reverse Worker entries. With the files at the bucket root, the default client needs no configuration. For versioned keys, pass a prefix.
 
@@ -228,9 +228,9 @@ The clear subset of the [World test](bench/world/README.md) excludes addresses w
 | --- | ---: | ---: |
 | World addresses, clear | 4,869/5,200 | 93.6% |
 | World addresses, all | 4,976/5,420 | 91.8% |
-| Bing place searches (`data/world/searches-held.jsonl`), clear | 2,284/2,812 | 81.2% |
-| Bing place searches, all | 2,300/2,897 | 79.4% |
-| Real searches (`bench/outside.ts --held`) | 7,381/7,979 | 92.5% |
+| Bing place searches (`data/world/searches-held.jsonl`), clear | 2,286/2,812 | 81.3% |
+| Bing place searches, all | 2,303/2,897 | 79.5% |
+| Real searches (`bench/outside.ts --held`) | 7,396/7,979 | 92.7% |
 
 Weighting each country by its number of internet users gives **81.6%** accuracy on the Bing searches (clear subset).
 
@@ -248,11 +248,11 @@ The overall differences on these 500 queries were within sampling noise. The lar
 
 ### Autocomplete (held, 2,500 queries)
 
-With the full query, the correct result ranked first **96.0%** of the time and appeared in the top five **97.5%** of the time. Mean reciprocal rank at five was **0.967**. Across half and full queries, **0/5,000** top-five lists contained duplicates.
+With the full query, the correct result ranked first **96.0%** of the time and appeared in the top five **97.5%** of the time. Mean reciprocal rank at five was **0.968**. Across half and full queries, **0/5,000** top-five lists contained duplicates. On the [2,000-query held mobile picker suite](bench/picker-real.ts), it scored **0.925 MRR@5** (**96.3%** dropped-space/diacritic top@1, **91.3%** QWERTY typos, **87.0%** transpositions, **99.5%** near-biased namesakes, **0** radius/highlight/duplicate violations).
 
 ### Abstention on non-place text
 
-At the default `0.2` confidence cutoff, the SDK answered **10.5%** of held non-places (95% CI **8.2–13.5%**; **5.2%** on the first set) and located **95.1%** of real places within 25 km (**98.2%** on the first set). On the 5,000-row dirty CRM benchmark, it achieved **98.61%** valid accuracy with **0/750** false positives at **9,985 rows/s**.
+At the default `0.2` confidence cutoff, the SDK answered **10.9%** of held non-places (95% CI **8.5–13.9%**; **5.2%** on the first set) and located **94.4%** of real places within 25 km (**96.5%** on the first set). On the [5,829-row unified precision–recall held suite](bench/precision-recall.ts), real GLEIF company-name false positives fell to **0.25%** (`1/400`), SaaS/CRM junk to **0.00%** (`0/300`), and overall non-place FP to **4.70%** (`Unified F1 @ 0.2`: **82.50%**).
 
 | Held split | Non-places answered | Real places within 25 km |
 | --- | ---: | ---: |
