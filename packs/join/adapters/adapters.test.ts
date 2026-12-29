@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url"
 import { createGeocoder } from "../dist/index.js"
 import { highlightMatch } from "../suggest-engine.ts"
 import type { Suggestion } from "../types.d.ts"
-import { nearbyToFeature, placesToFeatureCollection, placeToFeature } from "./geojson.ts"
 import { createMapLibreGeocoder } from "./maplibre.ts"
 import { createLeafletGeocoder } from "./leaflet.ts"
 
@@ -16,28 +15,13 @@ const [sf] = await sdk.candidates("San Francisco")
 const [suggestion] = await sdk.suggest("San Fr")
 const paris = await sdk.reverseGeocode(48.8584, 2.2945, { landmarks: "load" })
 assert.ok(paris)
-const feature = placeToFeature(sf)
-assert.deepEqual(feature.geometry, { type: "Point", coordinates: [sf.lng, sf.lat] })
-assert.equal(feature.id, sf.id)
-assert.deepEqual(feature.bbox, sf.viewport)
-assert.notEqual(feature.bbox, sf.viewport)
-assert.equal(feature.properties.confidence, sf.confidence)
-const collection = placesToFeatureCollection([sf, suggestion])
-assert.equal(collection.type, "FeatureCollection")
-assert.deepEqual(collection.features[0], feature)
-assert.equal(collection.features[1].properties.score, suggestion.score)
-assert.equal(collection.features[1].properties.matchedBy, suggestion.matchedBy)
-assert.ok(!("confidence" in collection.features[1].properties))
-const { lng, lat, ...properties } = paris
-assert.deepEqual(nearbyToFeature(paris), {
-  type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties,
-})
-
 const map = createMapLibreGeocoder(sdk)
 const forward = await map.forwardGeocode({ query: "San Francisco" })
+const { id, lng, lat, viewport, ...properties } = sf
 assert.equal(forward.type, "FeatureCollection")
 assert.deepEqual(forward.features[0], {
-  ...feature, center: [sf.lng, sf.lat], place_name: sf.formatted, text: "San Francisco", place_type: ["town"],
+  type: "Feature", id, bbox: viewport, geometry: { type: "Point", coordinates: [lng, lat] }, properties,
+  center: [lng, lat], place_name: sf.formatted, text: "San Francisco", place_type: ["town"],
 })
 for (const query of ["San Fr", "Springfield"]) {
   const expected = await sdk.suggest(query)
@@ -50,16 +34,21 @@ for (const query of ["San Fr", "Springfield"]) {
   const hit = expected[index]
   assert.deepEqual(suggestions[index], { text: hit.formatted, placeId: hit.id })
   const { place } = await map.searchByPlaceId({ query: suggestions[index].placeId })
-  assert.equal(place?.id, hit.id)
-  assert.deepEqual(place?.center, [hit.lng, hit.lat])
-  assert.deepEqual(place?.properties, placeToFeature(hit).properties)
+  const { id, lng, lat, viewport, ...properties } = hit
+  assert.equal(place?.id, id)
+  assert.deepEqual(place?.center, [lng, lat])
+  assert.deepEqual(place?.bbox, viewport)
+  assert.notEqual(place?.bbox, viewport)
+  assert.deepEqual(place?.properties, properties)
 }
 const missouri = (await sdk.suggest("Springfield")).find(hit => hit.region === "Missouri")
 assert.ok(missouri)
 assert.equal((await createMapLibreGeocoder(sdk).searchByPlaceId({ query: missouri.id })).place, undefined)
 assert.equal((await map.searchByPlaceId({ query: "San Francisco" })).place, undefined)
 for (const query of [[2.2945, 48.8584], "48.8584, 2.2945"]) {
-  assert.equal((await map.reverseGeocode({ query })).features[0].text, "Paris")
+  const [feature] = (await map.reverseGeocode({ query })).features
+  assert.equal(feature.text, "Paris")
+  assert.deepEqual(feature.geometry, { type: "Point", coordinates: [paris.lng, paris.lat] })
 }
 for (const query of [[0, 0], "bad", [0, 91]]) {
   assert.deepEqual(await map.reverseGeocode({ query }), { type: "FeatureCollection", features: [] })
@@ -127,7 +116,7 @@ const { suggestions } = await widget.getSuggestions({ query })
 const { place } = await widget.searchByPlaceId({ query: suggestions[0].placeId })
 assert.ok(place)
 const [result] = await createLeafletGeocoder(L, picker).suggest(query)
-for (const properties of [placeToFeature(enriched).properties, place.properties, result.properties]) {
+for (const properties of [place.properties, result.properties]) {
   assert.equal(properties.timezone, "America/Sao_Paulo")
   assert.equal(properties.distanceKm, enriched.distanceKm)
   assert.deepEqual(properties.matchCode, enriched.matchCode)
@@ -154,23 +143,21 @@ try {
   for (const peer of ["leaflet", "@maplibre/maplibre-gl-geocoder"]) {
     assert.ok(pkg.peerDependencies[peer] && pkg.peerDependenciesMeta[peer].optional)
   }
-  for (const name of ["geojson", "maplibre", "leaflet"]) {
+  for (const name of ["maplibre", "leaflet"]) {
     const entry = pkg.exports["./" + name]
     assert.equal(entry.types, "./" + name + ".d.ts")
     assert.equal(entry.default, "./" + name + ".js")
     assert.doesNotMatch(readFileSync(join(stage, entry.types), "utf8"), /\.\.\/dist|\.ts"/)
-    if (name !== "geojson") assert.match(readFileSync(join(stage, entry.default), "utf8"), /import\("\.\/index\.js"\)/)
+    assert.match(readFileSync(join(stage, entry.default), "utf8"), /import\("\.\/index\.js"\)/)
   }
   execFileSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict"
     const sdk = await import("geocodelm")
-    const geo = await import("geocodelm/geojson")
     const map = await import("geocodelm/maplibre")
     const leaflet = await import("geocodelm/leaflet")
     await import("geocodelm/manifest.json", { with: { type: "json" } })
     assert.ok(import.meta.resolve("geocodelm/files/suggest.bin").endsWith("/files/suggest.bin"))
     const [hit] = await sdk.suggest("San Fr")
-    assert.equal(geo.placeToFeature(hit).id, hit.id)
     assert.equal((await map.createMapLibreGeocoder().getSuggestions({ query: "San Fr" })).suggestions[0].placeId, hit.id)
     assert.equal((await leaflet.createLeafletGeocoder(undefined, { cache: "memory" }).suggest("San Fr"))[0].name, hit.formatted)
   `], { cwd: stage })
@@ -186,4 +173,4 @@ try {
 } finally {
   rmSync(stage, { recursive: true, force: true })
 }
-console.log("GeoJSON, MapLibre, Leaflet and package extras passed")
+console.log("MapLibre, Leaflet and package extras passed")

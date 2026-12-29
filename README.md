@@ -1,11 +1,11 @@
 # geocodelm
 
-Geocode telemetry and photos, enrich CRM exports, or build a location picker without sending queries to a geocoding API. The local models resolve places down to a town, district, postcode or landmark. A street address can identify its locality, but the coordinates won't locate a particular building.
+Geocode GPS points from tracks and photos, enrich CRM exports, or build a location picker without sending queries to a geocoding API. The local models resolve places down to a town, district, postcode or landmark. A street address can identify its locality, but the coordinates won't locate a particular building.
 
 | Install | What you get |
 | --- | --- |
-| `@geocodelm/autocomplete` | A global index, a headless combobox and adapters for GeoJSON, MapLibre and Leaflet. |
-| `@geocodelm/reverse` | An offline map for GPS points, EXIF photos, GPX tracks and GeoJSON. |
+| `@geocodelm/autocomplete` | A global suggestion index with MapLibre and Leaflet adapters. |
+| `@geocodelm/reverse` | An offline map for looking up localities and time zones from GPS coordinates. |
 | `@geocodelm/forward` | A world model, structured and free-text lookup, batch CLI, map adapters and Google / Mapbox v6 compatibility. |
 | `@geocodelm/data` | All 250 country packs and three separate sights files for offline use with forward. |
 
@@ -14,24 +14,18 @@ Node and Bun read bundled files locally. In browsers and Workers, serve or bind 
 ## GPS points and photos
 
 ```ts
-import * as reverse from "@geocodelm/reverse"
-import { reverseExifPhoto, enrichGpxTrack, enrichGeoJson } from "@geocodelm/reverse/telemetry"
+import { reverseGeocode, reverseGeocodeBatch } from "@geocodelm/reverse"
 
-const tokyo = await reverse.reverseGeocode(35.6895, 139.6917)
+const tokyo = await reverseGeocode(35.6895, 139.6917)
 console.log(tokyo?.name, tokyo?.timezone) // Tokyo Asia/Tokyo
 
-const places = await reverse.reverseGeocodeBatch({
+const places = await reverseGeocodeBatch({
   lats: new Float64Array([48.8584, 35.6895]),
   lngs: new Float64Array([2.2945, 139.6917]),
 })
-
-// Pass JPEG bytes, GPX text or a GeoJSON Feature or FeatureCollection.
-const photo = await reverseExifPhoto(reverse, jpegBytes)
-const track = await enrichGpxTrack(reverse, gpxText)
-const enriched = await enrichGeoJson(reverse, geojson)
 ```
 
-Use `extractExifGps(jpegBytes)` from `./telemetry` for coordinates alone. `reverseExifPhoto` adds the place, and `enrichGpxTrack` returns the points plus a summary of stops, countries and time zones.
+For a photo, pass the latitude and longitude from `exifr.gps(file)` to `reverseGeocode`. GeoJSON stores coordinates as `[lng, lat]`, so swap them before calling `reverseGeocode(lat, lng)`.
 
 The [telemetry benchmark](bench/reverse-telemetry.ts) measured **828,000 points/s** on warm 100,000-point batches with separate `Float64Array` columns. You can also pass interleaved latitude/longitude pairs in a `Float32Array` or `Float64Array`, or an array of `{ lat, lng }` objects. Results stay in input order. A point at sea can return `null`. The coordinates on a hit usually describe the locality centre, while the time zone uses the original point. For nearby landmarks, install reverse alongside forward and data, then call forward's `reverseGeocode` with `{ landmarks: "load" }`.
 
@@ -84,25 +78,31 @@ Use `--field` for free-text JSONL. Supplying any street, city, region or postcod
 ## Location pickers and “near me”
 
 ```ts
-import { suggest, preload } from "@geocodelm/autocomplete"
-import { createLocationPicker } from "@geocodelm/autocomplete/combobox"
+import { useEffect, useState } from "react"
+import { suggest, type Suggestion } from "@geocodelm/autocomplete"
 
-await preload()
-const picker = createLocationPicker({ suggest }, {
-  near: { lat: 39.8, lng: -89.65 },
-  filter: { radiusKm: 50 },
-})
-picker.subscribe(() => console.log(picker.getState().items))
-picker.setQuery("Springfield")
+function usePlaces(query: string, lat: number, lng: number, radiusKm = 50) {
+  const [items, setItems] = useState<Suggestion[]>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const near = { lat, lng }
+    suggest(query, { signal, near, radiusKm }).then(setItems).catch(error => {
+      if (!signal.aborted) console.error(error)
+    })
+    return () => controller.abort()
+  }, [query, lat, lng, radiusKm])
+  return items
+}
 ```
 
-Both autocomplete and forward export a **2.3 KB** headless WAI-ARIA picker (minified and Brotli-compressed) at `./combobox`. Bind its input, listbox and option props to your elements and forward key events to `onKeyDown`. Warm global index searches measured **0.2 ms p95**.
+Pass your input value to `usePlaces(query, lat, lng)` and render the results in Radix, Base UI, cmdk or plain React. Use `item.id` as the key and `item.formatted` as the label. Warm global index searches measured **0.2 ms p95**.
 
 `suggest("Tokoy")` handles the transposition and returns Tokyo first. Each result’s `highlights` contains half-open UTF-16 ranges into `name`, or an empty array when the spelling doesn't match. `near` biases ranking. Add `radiusKm` to exclude results beyond that great-circle distance, or use `bbox` for a rectangle.
 
-The standalone picker searches one global index. For postcode suggestions or more local coverage, use `suggest` from forward with country packs and a `country` hint or `loadPacks: true`.
+Autocomplete searches one global index. For postcode suggestions or more local coverage, use `suggest` from forward with country packs and a `country` hint or `loadPacks: true`.
 
-Both packages export `createMapLibreGeocoder` from `./maplibre`, `createLeafletGeocoder` from `./leaflet` and point converters from `./geojson`. The standalone adapters use prefix search for selections and return no reverse results. Use forward with the reverse peer for maps that need reverse lookup.
+Both packages export `createMapLibreGeocoder` from `./maplibre` and `createLeafletGeocoder` from `./leaflet`. The standalone adapters use prefix search for selections and return no reverse results. Use forward with the reverse peer for maps that need reverse lookup.
 
 ## Google Geocoding and Mapbox Geocoding v6
 
@@ -302,7 +302,7 @@ The code is **MIT** licensed (`LICENSE`). Bundled geographic data carries upstre
 
 | Path | Contents |
 | --- | --- |
-| [`packs/`](packs/NOTES.md) | Country packs, router, sights, SDK, adapters (`combobox`, `telemetry`, `geojson`, `maplibre`, `leaflet`, `compat`), and CLI |
+| [`packs/`](packs/NOTES.md) | Country packs, router, sights, SDK, adapters (`maplibre`, `leaflet`, `compat`), and CLI |
 | `reverse/final2/` | Reverse-geocoding WASM engine and maps (5 MB in the reverse package) |
 | `forward/final/` | Single-file worldwide fallback models (2 MB ships as fallback) |
 | [`bench/`](bench/README.md) | Sealed address, world, autocomplete, abstention, reverse, and `workerd` memory benchmarks |

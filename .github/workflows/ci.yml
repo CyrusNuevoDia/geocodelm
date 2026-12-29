@@ -85,10 +85,6 @@ jobs:
         run: node packs/join/adapters/compat.test.ts
       - name: test[adapters]
         run: node packs/join/adapters/adapters.test.ts
-      - name: test[combobox]
-        run: node packs/join/adapters/combobox.test.ts
-      - name: test[telemetry]
-        run: node packs/join/adapters/telemetry.test.ts
       - name: test[cli]
         run: node packs/join/cli/cli.test.ts
 

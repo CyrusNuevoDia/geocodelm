@@ -344,7 +344,7 @@ async function verify() {
   if (pkg.exports["./world-worker"] !== "./world-worker.js" || !statSync(join(stage, "world-worker.js")).size)
     throw new Error("Missing WORLD worker")
   if (pkg.bin?.geocodelm !== "./cli.js" || !(statSync(join(stage, "cli.js")).mode & 0o111)) throw new Error("Missing CLI")
-  for (const name of ["geojson", "maplibre", "leaflet"]) {
+  for (const name of ["maplibre", "leaflet"]) {
     const entry = pkg.exports["./" + name]
     if (entry?.default !== `./${name}.js` || entry.types !== `./${name}.d.ts` ||
         !statSync(join(stage, entry.types)).size) throw new Error("Missing adapter: " + name)

@@ -39,18 +39,25 @@ function findTsc(): string | null {
 const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 5_000_000, data: 50_000_000 }
 type Name = keyof typeof budgets
 const shared = ["index.js", "index.d.ts", "package.json", "README.md", "LICENSE", "NOTICE"]
-const adapters = ["geojson", "maplibre", "leaflet", "combobox"].flatMap(n => [n + ".js", n + ".d.ts"])
+const adapters = ["maplibre", "leaflet"].flatMap(n => [n + ".js", n + ".d.ts"])
 const worker = ["worker.js", "worker.d.ts"]
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"))
 const countries = Object.keys(manifest.files).filter(n => /^[A-Z]{2}$/.test(n))
 const br = (...names: string[]) => names.map(name => "files/br/" + name + ".bin")
 const expected = {
   autocomplete: [...adapters, ...br("suggest")],
-  reverse: [...worker, "reverse.js", "telemetry.js", "telemetry.d.ts", "files/wasm/map.wasm", ...br("reverse-map.bin", "reverse-names.bin")],
+  reverse: [...worker, "reverse.js", "files/wasm/map.wasm", ...br("reverse-map.bin", "reverse-names.bin")],
   forward: [...worker, ...adapters, "world-worker.js", "world.js", "cli.js", "compat.js", "compat.d.ts",
     ...br("router", "cities", "suggest", "words", "index", "rare", ...Object.keys(manifest.files).filter(n => n.startsWith("world-"))),
     ...["engine", "kernel", "nibbles"].map(n => "files/wasm/" + n + ".wasm")],
   data: ["manifest.json", ...br(...countries, "IN-sights", "RU-sights", "US-sights")],
+}
+
+const subpaths = {
+  autocomplete: ["./leaflet", "./maplibre"],
+  reverse: [],
+  forward: ["./compat", "./leaflet", "./maplibre", "./world-worker"],
+  data: ["./files/*", "./manifest.json", "./package.json"],
 }
 
 function pack(name: Name) {
@@ -74,10 +81,11 @@ function unpack(...packages: ReturnType<typeof pack>[]) {
     const dir = join(consumer, "node_modules/@geocodelm", name)
     mkdirSync(dir, { recursive: true })
     execFileSync("tar", ["-xzf", file, "--strip-components=1", "-C", dir])
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", ...subpaths[name]])
     if (name === "forward") {
       const bin = join(consumer, "node_modules/.bin")
       mkdirSync(bin)
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
       symlinkSync(join(dir, pkg.bin.geocodelm), join(bin, "geocodelm"))
     }
   }
@@ -182,34 +190,19 @@ assert.equal((await lookup(new URL("./cdn/", import.meta.url).href)).country, "F
   unpack(autocomplete, reverse)
   check("standalone", `
 import { createAutocomplete, suggest, preload, clearCache } from "@geocodelm/autocomplete"
-import { createLocationPicker } from "@geocodelm/autocomplete/combobox"
 import { createMapLibreGeocoder } from "@geocodelm/autocomplete/maplibre"
 import { createLeafletGeocoder } from "@geocodelm/autocomplete/leaflet"
-import { placeToFeature } from "@geocodelm/autocomplete/geojson"
 import { reverseGeocode, reverseGeocodeBatch, createReverseGeocoder } from "@geocodelm/reverse"
-import { extractExifGps, reverseExifPhoto, enrichGpxTrack, enrichGeoJson } from "@geocodelm/reverse/telemetry"
 globalThis.DecompressionStream = undefined
 await preload()
 const [sf] = await suggest("San Fr")
 assert.equal(sf.name, "San Francisco")
 assert.deepEqual(sf.highlights, [[0, 6]])
-const picker = createLocationPicker({ suggest }, { near: { lat: 35.69, lng: 139.69 }, filter: { radiusKm: 50 } })
-async function search(text) {
-  picker.setQuery(text)
-  if (picker.getState().loading) await new Promise(resolve => {
-    const unsubscribe = picker.subscribe(() => {
-      if (!picker.getState().loading) { unsubscribe(); resolve() }
-    })
-  })
-  const { error, items } = picker.getState()
-  assert.equal(error, null)
-  return items
-}
-assert.equal((await search("Tokoy"))[0].name, "Tokyo")
-assert.deepEqual((await search("Tok"))[0].highlights, [[0, 3]])
-assert.deepEqual(await search("San Fr"), [])
-picker.destroy()
-assert.equal(placeToFeature(sf).properties.timezone, "America/Los_Angeles")
+assert.equal(sf.timezone, "America/Los_Angeles")
+const nearby = { near: { lat: 35.69, lng: 139.69 }, radiusKm: 50 }
+assert.equal((await suggest("Tokoy", nearby))[0].name, "Tokyo")
+assert.deepEqual((await suggest("Tok", nearby))[0].highlights, [[0, 3]])
+assert.deepEqual(await suggest("San Fr", nearby), [])
 await clearCache()
 assert.equal((await suggest("Tokyo"))[0].timezone, "Asia/Tokyo")
 const map = createMapLibreGeocoder(createAutocomplete())
@@ -223,18 +216,7 @@ const batch = await reverseGeocodeBatch([{ lat: 35.6895, lng: 139.6917 }, { lat:
 assert.deepEqual(batch.map(x => x.timezone), ["Asia/Tokyo", "Europe/Paris"])
 const columns = { lats: new Float64Array([35.6895, 48.8584]), lngs: new Float64Array([139.6917, 2.2945]) }
 assert.deepEqual(await reverseGeocodeBatch(columns), batch)
-const reverse = { reverseGeocode, reverseGeocodeBatch }
-// JPEG APP1 with little-endian EXIF GPS at 35°41′22″ N, 139°41′30″ E.
-const jpeg = Buffer.from("/9j/4QCIRXhpZgAASUkqAAgAAAABACWIBAABAAAAGgAAAAAAAAAEAAEAAgACAAAATgAAAAIABQADAAAAUAAAAAMAAgACAAAARQAAAAQABQADAAAAaAAAAAAAAAAjAAAAAQAAACkAAAABAAAAFgAAAAEAAACLAAAAAQAAACkAAAABAAAAHgAAAAEAAAD/2Q==", "base64")
-const gps = extractExifGps(jpeg)
-assert.ok(Math.abs(gps.lat - 35.68944) < 0.00001 && Math.abs(gps.lng - 139.69167) < 0.00001)
-assert.equal((await reverseExifPhoto(reverse, jpeg)).place.name, "Tokyo")
-const track = await enrichGpxTrack(reverse, '<gpx><trk><trkseg><trkpt lat="48.8584" lon="2.2945"/></trkseg></trk></gpx>')
-assert.equal(track.points[0].place.timezone, "Europe/Paris")
-const feature = await enrichGeoJson(reverse, {
-  type: "Feature", geometry: { type: "Point", coordinates: [139.6917, 35.6895] }, properties: null,
-})
-assert.equal(feature.properties.geocodelm.name, "Tokyo")
+assert.deepEqual(await reverseGeocodeBatch(new Float64Array([35.6895, 139.6917, 48.8584, 2.2945])), batch)
 const bad = createReverseGeocoder({ transport: "http", r2: { async get(key) {
   const bytes = key.endsWith(".wasm") ? new ArrayBuffer(5) : await import("node:fs/promises").then(async fs =>
     Uint8Array.from(await fs.readFile(process.env.DIST + "/files/" + key)).buffer)
@@ -299,17 +281,15 @@ assert.equal(keys.length, before)
   check("country-packs", `
 import { countries, manifest, filesUrl } from "@geocodelm/data"
 import { createGeocoder, geocode, geocodeBatch, reverseGeocode, suggest } from "@geocodelm/forward"
-import { createLocationPicker } from "@geocodelm/forward/combobox"
 import { createGoogleCompat, createMapboxCompat } from "@geocodelm/forward/compat"
 import { createMapLibreGeocoder } from "@geocodelm/forward/maplibre"
 import { createLeafletGeocoder } from "@geocodelm/forward/leaflet"
-import { nearbyToFeature } from "@geocodelm/forward/geojson"
 assert.equal(countries.length, 250)
 assert.equal(Object.keys(manifest.files).length, 253)
 assert.ok(filesUrl.href.endsWith("/files/"))
-const picker = createLocationPicker({ suggest })
-assert.equal(picker.getInputProps().role, "combobox")
-picker.destroy()
+const [sf] = await suggest("San Fr", { near: { lat: 37.8, lng: -122.4 }, radiusKm: 50 })
+assert.deepEqual(sf.highlights, [[0, 6]])
+assert.ok(sf.distanceKm < 50)
 const crm = await geocodeBatch(["94105-1234", { city: "San Francisco", country: "United States" }, "Remote"])
 assert.deepEqual([crm[0].postcode, crm[1].country, crm[2]], ["94105", "US", null])
 let misses = 0
@@ -327,7 +307,7 @@ assert.equal(hit.matchCode.region, "exact")
 assert.equal(hit.timezone, "America/Detroit")
 assert.equal((await geocode("Statue of Liberty", { country: "US" })).kind, "sight")
 const paris = await reverseGeocode(48.8584, 2.2945, { landmarks: "load" })
-assert.equal(nearbyToFeature(paris).properties.landmarks[0].name, "Eiffel Tower")
+assert.equal(paris.landmarks[0].name, "Eiffel Tower")
 assert.equal((await createMapLibreGeocoder().forwardGeocode({ query: "San Francisco" })).features[0].text, "San Francisco")
 assert.equal((await createLeafletGeocoder().geocode("Springfield, Illinois"))[0].properties.region, "Illinois")
 const g = createGoogleCompat(undefined, { hybrid: { escalate: async () => ({ status: "ZERO_RESULTS", results: [] }) } })
@@ -355,26 +335,19 @@ for (const client of [g, m]) {
   const ts = join(consumer, "consumer.ts")
   writeFileSync(ts, `
 import { createAutocomplete, type Suggestion } from "@geocodelm/autocomplete"
-import { createLocationPicker } from "@geocodelm/autocomplete/combobox"
-import { placeToFeature } from "@geocodelm/autocomplete/geojson"
 import { createMapLibreGeocoder } from "@geocodelm/autocomplete/maplibre"
 import { createLeafletGeocoder } from "@geocodelm/autocomplete/leaflet"
 import { createReverseGeocoder, type Nearby } from "@geocodelm/reverse"
-import { extractExifGps, reverseExifPhoto, enrichGpxTrack, enrichGeoJson } from "@geocodelm/reverse/telemetry"
 import { createGeocoder, type QueryInput, type StructuredQuery, type MatchCode, type MatchStatus, type Place } from "@geocodelm/forward"
 import { createGoogleCompat, createMapboxCompat } from "@geocodelm/forward/compat"
-import { createLocationPicker as createForwardPicker } from "@geocodelm/forward/combobox"
 import { createMapLibreGeocoder as createForwardMap } from "@geocodelm/forward/maplibre"
 import { createLeafletGeocoder as createForwardLeaflet } from "@geocodelm/forward/leaflet"
-import { placesToFeatureCollection } from "@geocodelm/forward/geojson"
 import { countries, filesUrl, manifest } from "@geocodelm/data"
 const picker = createAutocomplete()
 createMapLibreGeocoder(picker)
 createLeafletGeocoder(undefined, picker)
 const hits: Suggestion[] = await picker.suggest("San Fr", { near: { lat: 37.8, lng: -122.4 }, radiusKm: 50 })
-createLocationPicker(picker, { filter: { radiusKm: 50 } }).select(hits[0])?.highlights
-placeToFeature(hits[0])
-placesToFeatureCollection(hits)
+const highlights: readonly (readonly [number, number])[] | undefined = hits[0].highlights
 const reverse = createReverseGeocoder()
 const point: Nearby | null = await reverse.reverseGeocode(35, 139)
 const coords = new Float64Array([35, 139])
@@ -382,13 +355,8 @@ await reverse.reverseGeocodeBatch(coords)
 await reverse.reverseGeocodeBatch(new Float32Array(coords))
 await reverse.reverseGeocodeBatch({ lats: coords.subarray(0, 1), lngs: coords.subarray(1) })
 await reverse.reverseGeocodeBatch([{ lat: 35, lng: 139 }] as const)
-const jpeg = new Uint8Array()
-extractExifGps(jpeg)
-await reverseExifPhoto(reverse, jpeg)
-await enrichGpxTrack(reverse, "<gpx/>")
-await enrichGeoJson(reverse, { type: "FeatureCollection", features: [] })
 const sdk = createGeocoder({ r2: { get: async key => null }, r2Prefix: "v1" })
-createForwardPicker(sdk).setQuery("Tokoy")
+await sdk.suggest("Tokoy", { near: { lat: 35.69, lng: 139.69 }, radiusKm: 50 })
 createForwardMap(sdk)
 createForwardLeaflet(undefined, sdk)
 const input: StructuredQuery = { locality: "Paris", country: "France" }
@@ -400,7 +368,7 @@ const code: MatchCode = (await sdk.candidates(input))[0].matchCode
 const status: MatchStatus = code.locality
 const zone: string | null = (await createMapboxCompat(sdk).forward(input)).features[0].properties.timezone ?? null
 await createGoogleCompat(sdk).geocode({ address: input })
-console.log(point?.timezone, results, status, zone, countries.length, filesUrl.href, manifest.buildId)
+console.log(highlights, point?.timezone, results, status, zone, countries.length, filesUrl.href, manifest.buildId)
 `)
   const tsc = findTsc()
   assert.ok(tsc, "A working TypeScript compiler is required")

@@ -10,8 +10,8 @@ const root = fileURLToPath(new URL("../", import.meta.url))
 const repoRoot = resolve(root, "../..")
 const manifest = join(dist, "package.json")
 const pkg = JSON.parse(readFileSync(manifest, "utf8"))
-const picker = ["geojson", "maplibre", "leaflet", "combobox"]
-const forwardAdapters = [...picker, "compat"]
+const mapAdapters = ["maplibre", "leaflet"]
+const forwardAdapters = [...mapAdapters, "compat"]
 
 const MIT_LICENSE = `MIT License
 
@@ -56,7 +56,7 @@ function declarations(entry: string) {
   const source = readFileSync(entry, "utf8")
   const header = source.slice(0, source.indexOf("export function "))
     .replace(/^import \{.*\n/gm, "")
-    .replaceAll("../dist/index.js", "./index.js").replaceAll("./geojson.ts", "./geojson.js")
+    .replaceAll("../dist/index.js", "./index.js")
   const signatures = source.match(/^export function .+$/gm) ?? []
   const overloads = signatures.filter(line => !line.endsWith(" {"))
   if (!signatures.length) throw new Error("Missing adapter signatures in " + entry)
@@ -65,7 +65,7 @@ function declarations(entry: string) {
   ).join("\n") + "\n"
 }
 
-for (const name of [...forwardAdapters, "telemetry"]) {
+for (const name of forwardAdapters) {
   const entry = join(root, "adapters", name + ".ts")
   bundle(entry, name)
   writeFileSync(join(dist, name + ".d.ts"), declarations(entry))
@@ -87,7 +87,7 @@ const readme = join(repoRoot, "README.md")
 if (existsSync(readme)) copyFileSync(readme, join(dist, "README.md"))
 
 pkg.license = "MIT"
-pkg.keywords = [...new Set([...(pkg.keywords ?? []), "geocoding", "reverse-geocoding", "autocomplete", "geojson", "maplibre", "leaflet", "offline"])]
+pkg.keywords = [...new Set([...(pkg.keywords ?? []), "geocoding", "reverse-geocoding", "autocomplete", ...mapAdapters, "offline"])]
 pkg.private = true
 pkg.files = [
   "suggest.bin",
@@ -142,7 +142,7 @@ function packages() {
     }
     const metadata = {
       name: "@geocodelm/" + name, version, description, type: "module", license: "MIT", sideEffects: false,
-      types: entry.types, exports: { ...exports, "./package.json": "./package.json", "./files/*": "./files/*" },
+      types: entry.types, exports,
       publishConfig: { access: "public" },
       ...(name === "forward" && { bin: pkg.bin }),
       ...(peers.length && {
@@ -155,7 +155,7 @@ function packages() {
   }
 
   const data = create("data", "Offline country packs for @geocodelm/forward", country, [], [],
-    { ".": entry, "./manifest.json": "./manifest.json" })
+    { ".": entry, "./manifest.json": "./manifest.json", "./package.json": "./package.json", "./files/*": "./files/*" })
   const packs = Object.fromEntries(country.map(name => {
     const { raw, br, sha256 } = files[name]
     return [name, { raw, br, sha256 }]
@@ -172,7 +172,7 @@ export const manifest: { version: string; buildId: string; files: Record<string,
 `)
 
   const map = create("reverse", "Offline reverse geocoding with IANA time zones", reverse, ["map.wasm"],
-    ["reverse.js", "telemetry.js", "telemetry.d.ts"], { ".": worker, ...subpaths(["telemetry"]) })
+    ["reverse.js"], { ".": worker })
   const mapTypes = reverseTypes + assetTypes + `
 export type ReverseGeocoder = {
   reverseGeocode(lat: number, lng: number, options?: Pick<ReverseOptions, "language" | "signal">): Promise<Nearby | null>
@@ -189,7 +189,7 @@ export const clearCache: ReverseGeocoder["clearCache"]
   for (const file of ["index.d.ts", "worker.d.ts"]) writeFileSync(join(map, file), mapTypes)
 
   const suggest = create("autocomplete", "Offline global place suggestions for location pickers", ["suggest"], [],
-    ["geojson.js", "combobox.js", ...picker.map(n => n + ".d.ts")], { ".": entry, ...subpaths(picker) }, mapPeers)
+    mapAdapters.map(n => n + ".d.ts"), { ".": entry, ...subpaths(mapAdapters) }, mapPeers)
   writeFileSync(join(suggest, "index.d.ts"), shared + `
 export type GeocoderConfig = AssetConfig
 export type Autocomplete = {
@@ -203,7 +203,7 @@ export const suggest: Autocomplete["suggest"]
 export const preload: Autocomplete["preload"]
 export const clearCache: Autocomplete["clearCache"]
 `)
-  for (const name of ["leaflet", "maplibre"]) pickerAdapter(suggest, name)
+  for (const name of mapAdapters) pickerAdapter(suggest, name)
 
   const sdk = create("forward", "Forward geocoding, structured batch enrichment and global place search",
     forward, inventory.wasm.filter(f => f !== "map.wasm"),

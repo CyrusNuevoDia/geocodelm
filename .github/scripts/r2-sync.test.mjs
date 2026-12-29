@@ -431,8 +431,7 @@ test("PR checks build Pages and the SDK, typecheck strictly and run the fast sui
   assert(step(geocodelm, "restore[inputs]").run.includes("gh release download build-inputs -p fixtures.tar.gz"))
   assert.equal(step(geocodelm, "build[sdk]").run, "node packs/join/build/build.ts")
   assert.match(step(geocodelm, "typecheck").run, /\btsc\b[^\n]*--strict/)
-  for (const path of ["timezone", "suggest-engine", "sdk", "reverse", "adapters/compat", "adapters/adapters",
-    "adapters/combobox", "adapters/telemetry", "cli/cli"]) {
+  for (const path of ["timezone", "suggest-engine", "sdk", "reverse", "adapters/compat", "adapters/adapters", "cli/cli"]) {
     assert(geocodelm.steps.some(step => step.run === `node packs/join/${path}.test.ts`), path)
   }
 })
