@@ -99,9 +99,12 @@ export type GateAnswer = NonNullable<World> & {
 
 // A sight search can be located by its surrounding town even when no sight wins.
 // Treat geographic nouns as evidence for that interpretation, never as a bypass.
-const geographic = /\b(?:airport|station|railway|terminal|port|harbou?r|pier|bridge|park|garden|square|market|street|road|avenue|plaza|beach|island|lake|mountain|river|valley|falls|national|museum|gallery|university|college|stadium|arena|hall|tower|castle|fort|palace|temple|cathedral|church|mosque|monastery|hotel|hospital|zoo|aquarium|monument|memorial|theat(?:er|re)|centre|center|county|district|province|region|city|town|village)\b/
+const geographic = /\b(?:airports?|railway|stations?|terminal|port|harbou?r|pier|bridges?|parks?|gardens?|square|market|street|road|avenue|plaza|beach|island|lake|mountain|volcano|river|valley|falls|national|museums?|gallery|university|college|stadium|speedway|arena|hall|tower|castle|fort|palace|temple|cathedral|church|mosque|monastery|hotel|hospital|zoo|aquarium|monument|memorial|theat(?:er|re)|brewery|factory|centre|center|county|district|province|region|city|town|village|aeroport|aeroporto|aeropuerto|flughafen|flugplatz|bahnhof|gare|stazione|estacion|estacao|puente|pont|brucke|musee|museo|muzeum|museu|cathedrale|catedral|duomo|eglise|iglesia|chiesa|kirche|schloss|teatro|staatstheater|parque|parc|platz|piazza|universite|universidad|universitat)\b|机场|機場|空港|博物[馆館]|美術館|火[车車]站|大[學学]|教堂|大聖堂|公[园園]|קתדרל|כנסי[יה]|מוזיאון/u
 
-export function abstentionFeatures(text: string, answer: GateAnswer) {
+const numberedLabel = /^[a-z]+\d* \d+$/
+
+export function abstentionFeatures(input: string, answer: GateAnswer) {
+  const text = input.toLowerCase()
   const { nothing = 0, passes = 1, covered = 0, evidence, name, kind, size = 0 } = answer
   const letters = (text.match(/\p{L}/gu) ?? []).length
   const digits = (text.match(/\p{Nd}/gu) ?? []).length
@@ -110,40 +113,41 @@ export function abstentionFeatures(text: string, answer: GateAnswer) {
   const sight = kind === "sight", area = kind === "area", full = covered >= 0.999
   const codeOnly = !!evidence?.codeOnly || (kind === "postcode" && !covered && letters > 0)
   const marked = answer.hasCountryMark || answer.hasStateMark || answer.hasCityMark
-  const comma = /[,،、，]/.test(text), capital = /\p{Lu}/u.test(text)
+  const comma = /[,،、，]/.test(text)
   const nonLatin = /[^\p{Script=Latin}\P{L}]/u.test(text)
   // Folding punctuation into spaces would turn a single hyphenated name into a pair.
   const words = text.trim().split(/\s+/).length
   const single = words === 1, pair = words === 2 && !comma && !digits
   const unmarked = !comma && !marked && !digits
   const partial = unmarked && !same && !sight && !single
-  const label = /^[a-z]+\d* \d+$/.test(query)
+  const label = numberedLabel.test(query)
   const router = Math.log(Math.max(1e-8, nothing) / Math.max(1e-8, 1 - nothing)) / 10
   return [
     1, router, passes, logit(answer.confidence) / 7, covered, +!!evidence?.exact, (evidence?.edits ?? 0) / 2,
     +!!evidence?.guessedCode, +!!evidence?.farCode, +codeOnly, +(kind === "postcode"), +sight,
     +!!answer.hasCountryMark, +!!answer.hasStateMark, +!!answer.hasCityMark, +!!answer.worldAgrees,
     digits / Math.max(1, digits + letters), Math.min(1, letters / 20), size / 8, +!!answer.isGivenCountry,
-    +same, +starts, +ends, +!!digits, +!!letters, +comma, +capital, +/^[A-Z]{2,}$/.test(text),
-    +area, +!!answer.region, +!!evidence, +!!evidence?.postcode,
+    +(unmarked && !evidence), +(unmarked && full && !same && pair), +(single && letters <= 3),
+    +(sight && size < 5), +(geographic.test(match) && !geographic.test(query)),
+    +same, +starts, +ends, +!!digits, +!!letters, +comma,
+    +(kind === "country"), +area, +!!answer.region, +!!evidence, +!!evidence?.postcode,
     +/^\d{6}$/.test(query), +/^\d{5}(?: \d{4})?$/.test(query),
-    +(same && text.trim() === name), match.length / Math.max(query.length, match.length, 1),
+    match.length / Math.max(query.length, match.length, 1),
     +nonLatin, +single, +pair, +(words >= 3), +(pair && !same && unmarked), +(pair && !same && (starts || ends)),
-    +(pair && !same && /^\p{Lu}\p{Ll}+ \p{Ll}/u.test(text)), +(size > 0 && same),
+    +(size > 0 && same),
     // For sights, size is log10 annual views. Keep popularity separate from town population.
     +(sight && full), sight ? size / 6 : 0, +(area && full),
     +(!evidence && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)),
-    +/^\p{Ll}+$/u.test(text), +(query.slice(0, 2) === match.slice(0, 2)), +/^\s*(?:=|<[^>]+>\s*$)/.test(text),
-    +(partial && pair), +(partial && !nonLatin && !capital), +(single && !!answer.worldAgrees),
+    +(query.slice(0, 2) === match.slice(0, 2)), +/^\s*(?:=|<[^>]+>\s*$)/.test(text),
+    +(partial && pair), +(partial && !nonLatin), +(single && !!answer.worldAgrees),
     +(single && size >= 4), +(single && query.includes(" ")), +geographic.test(query),
-    +(pair && !same && !sight && /^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u.test(text)),
-    +(partial && pair && text.includes(name)), +(partial && words > 2 && !full), +(partial && !full && !text.includes(name)),
+    +(partial && pair && query.includes(match)), +(partial && words > 2 && !full), +(partial && !full && !query.includes(match)),
     +(!single && sight && match.length < query.length / 2), +(single && !size),
     // Distinguish postal evidence from dates, product labels and measurements.
     +/^\p{L}+ \d{4,6}$/u.test(query), +/^\d{2}(?:0[1-9]|1[012])(?:0[1-9]|[12]\d|3[01])$/.test(query),
     +/\(\d+\)/.test(text), +(label && !marked && !starts), +/^\d+ [a-z]{1,3}( |$)/.test(query),
     +(area && /^\d+$/.test(query)), +/^\d+\s*(?:[kmgpt]i?b|[kmg]hz|[ckm]m|kg|oz|lb|mg|ml|kw|mph|gbps)\b/i.test(text),
-    +/^[a-z]{1,4}\d+\s+[a-z]{2,}$/i.test(text), +/^[A-Z]{2,}\s+\p{L}+$/u.test(text), +(label && !evidence?.exact),
+    +/^[a-z]{1,4}\d+\s+[a-z]{2,}$/i.test(text), +(label && !evidence?.exact),
   ]
 }
 
@@ -165,7 +169,10 @@ export function calibrate(text: string, answer: GateAnswer, weights = ABSTENTION
   }
   // The weighted classifier's even odds correspond to the automatic shipping cutoff (0.2).
   // Keep the separate country-given calibration, which has no router evidence.
-  const place = 1 / (1 + (answer.isGivenCountry ? 1 : 4) * Math.exp(-score))
+  // A country hint does not corroborate a product-like label whose number
+  // matched no postcode and whose word only partially matched a town.
+  const unsupported = !code && !answer.evidence?.exact && numberedLabel.test(plain(text))
+  const place = 1 / (1 + (answer.isGivenCountry && !unsupported ? 1 : 4) * Math.exp(-score))
   // A country hint skips the router. If only a postcode supports a mixed query,
   // discount the pack by the chance the unexplained words belong to an address.
   if (answer.isGivenCountry && answer.evidence?.codeOnly) return answer.confidence * place

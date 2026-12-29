@@ -5,6 +5,26 @@ export type { Nearby, NearbyLandmark, ReverseOptions } from "./reverse.ts"
 export type BBox = readonly [west: number, south: number, east: number, north: number]
 export type PlaceKind = "country" | "area" | "town" | "postcode" | "sight"
 
+export type MatchStatus = "exact" | "fuzzy" | "inferred" | "not_applicable"
+export type MatchCode = {
+  country: MatchStatus
+  region: MatchStatus
+  locality: MatchStatus
+  postcode: MatchStatus
+  edits: 0 | 1 | 2
+}
+
+export type StructuredQuery = {
+  street?: string
+  city?: string
+  locality?: string
+  region?: string
+  postcode?: string
+  country?: string
+}
+export type QueryInput = string | StructuredQuery
+export type BatchQuery = QueryInput | { query: QueryInput; options?: Options } | { text: string; options?: Options }
+
 export type Place = {
   /** Stable for this build. */
   id: string
@@ -13,6 +33,8 @@ export type Place = {
   region: string | null
   /** Two-letter ISO country code. */
   country: string
+  timezone: string | null
+  matchCode: MatchCode
   kind: PlaceKind
   lat: number
   lng: number
@@ -65,14 +87,19 @@ export type PreloadOptions = Pick<Options, "country" | "countries" | "signal"> &
   suggest?: boolean
   reverse?: boolean
 }
-export type GeocoderConfig = {
-  /** Root of the files directory, including the br, gz and wasm subdirectories. */
+export type AssetConfig = {
+  /** Read objects from an R2 bucket instead of fetching URLs. */
+  r2?: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null> }
+  r2Prefix?: string
+  /** Root of the files directory. */
   baseUrl?: string
   /** Opaque streams are decompressed locally. HTTP delegates Content-Encoding to fetch. */
   transport?: "opaque" | "http"
   /** Persistent caching uses the browser Cache API when available. */
   cache?: "memory" | "persistent"
   fetch?: typeof fetch
+}
+export type GeocoderConfig = AssetConfig & {
   /** The world model is the default. A callback runs when local lookup has no answer. */
   fallback?: "world" | "none" | ((text: string, options: Options) => Promise<Place | null>)
   minConfidence?: number
@@ -81,10 +108,10 @@ export type GeocoderConfig = {
 }
 
 export type Geocoder = {
-  geocode(text: string, options?: Options): Promise<Place | null>
-  candidates(text: string, options?: CandidateOptions): Promise<Place[]>
+  geocode(query: QueryInput, options?: Options): Promise<Place | null>
+  candidates(query: QueryInput, options?: CandidateOptions): Promise<Place[]>
   suggest(prefix: string, options?: SuggestOptions): Promise<Suggestion[]>
-  geocodeBatch(queries: readonly (string | { text: string; options?: Options })[], options?: BatchOptions): Promise<(Place | null)[]>
+  geocodeBatch(queries: readonly BatchQuery[], options?: BatchOptions): Promise<(Place | null)[]>
   reverseGeocode(lat: number, lng: number, options?: ReverseOptions): Promise<Nearby | null>
   reverseGeocodeBatch(points: readonly { lat: number; lng: number }[], options?: ReverseOptions): Promise<(Nearby | null)[]>
   preload(options?: PreloadOptions): Promise<void>
@@ -100,6 +127,7 @@ export const geocodeBatch: Geocoder["geocodeBatch"]
 export const reverseGeocode: Geocoder["reverseGeocode"]
 export const reverseGeocodeBatch: Geocoder["reverseGeocodeBatch"]
 export const preload: Geocoder["preload"]
+export const clearCache: Geocoder["clearCache"]
 /** Node scorer interface. Loads every country up front for synchronous lookups. */
 export type Scorer = {
   forward(text: string, options?: Options): Place | null

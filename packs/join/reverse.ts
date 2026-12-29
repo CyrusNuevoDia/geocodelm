@@ -1,3 +1,5 @@
+import { timezoneOf } from "./timezone.ts"
+
 export type NearbyLandmark = {
   name: string
   kind: "sight" | "stop" | "nature" | "town" | "area"
@@ -24,6 +26,7 @@ export type Nearby = {
   formatted: string
   region: string | null
   country: string
+  timezone: string | null
   lat: number
   lng: number
   match: "inside" | "near" | "region"
@@ -111,6 +114,7 @@ export function connectReverse(open: () => Promise<ReverseMap>, hooks?: Hooks) {
       formatted: [name, region !== name && region, land.toLowerCase() !== name.toLowerCase() && land].filter(Boolean).join(", "),
       region: region || null,
       country,
+      timezone: timezoneOf(country, lat, lng, region),
       match,
       distanceKm: lost || match === "region" ? null : distance(lat, lng, hit),
       lat: round(lost ? lat : hit.lat),

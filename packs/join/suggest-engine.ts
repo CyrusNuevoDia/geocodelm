@@ -23,6 +23,7 @@ export function foldSuggest(text: string): string {
 }
 
 export type ParsedSuggestQuery = {
+  placeRaw: string
   placePrefix: string
   contextPrefix: string
   hasTrailingSpace: boolean
@@ -38,6 +39,7 @@ export type SuggestCandidate = Point & {
   postcode?: string
   size: number
   score: number
+  spelling?: "canonical" | "alias"
   locate?: () => string | null
 }
 export type SuggestIndexOptions = {
@@ -49,11 +51,12 @@ export type SuggestIndexOptions = {
 }
 
 export function parseSuggestQuery(raw: string): ParsedSuggestQuery {
-  const comma = raw.search(/[,，、]/)
+  const comma = raw.search(/[,،，、]/)
+  const placeRaw = (comma < 0 ? raw : raw.slice(0, comma)).trim()
   const rawFolded = foldSuggest(raw)
-  const placePrefix = comma < 0 ? rawFolded : foldSuggest(raw.slice(0, comma))
+  const placePrefix = comma < 0 ? rawFolded : foldSuggest(placeRaw)
   const contextPrefix = comma < 0 ? "" : foldSuggest(raw.slice(comma + 1))
-  return { placePrefix, contextPrefix, rawFolded, hasTrailingSpace: /\s$/u.test(raw), isNumeric: /^\d[\d ]*$/.test(placePrefix) }
+  return { placeRaw, placePrefix, contextPrefix, rawFolded, hasTrailingSpace: /\s$/u.test(raw), isNumeric: /^\d[\d ]*$/.test(placePrefix) }
 }
 
 type KeyList = { length: number; key(i: number): string; id(i: number): number }
@@ -78,24 +81,21 @@ export function openSuggestIndex(bytes: ArrayBuffer): SuggestIndex {
   if (!count || count > 65536 || start >= bytes.byteLength) throw Error("Invalid SUG2 header")
   const data = new Uint8Array(bytes, 12)
   const ranks = data.subarray(6 * count, 7 * count)
-  const text = new TextDecoder().decode(new Uint8Array(bytes, start))
-  const first = text.indexOf("\0"), second = text.indexOf("\0", first + 1)
+  const decoder = new TextDecoder()
+  const text = new Uint8Array(bytes, start)
+  const first = text.indexOf(0), second = text.indexOf(0, first + 1)
   if (first < 0 || second < 0) throw Error("Invalid SUG2 names")
-  const homes = text.slice(0, first).split("\n")
+  const homes = decoder.decode(text.subarray(0, first)).split("\n")
   // Index line boundaries without allocating 65,000 separate strings at open.
   function strings(from: number, end: number, length: number) {
     const offsets = new Uint32Array(length + 1)
-    for (let i = 0; i < length; i++) {
-      offsets[i] = from
-      if (i + 1 === length) break
-      const newline = text.indexOf("\n", from)
-      if (newline < 0 || newline >= end) throw Error("Truncated SUG2 names")
-      from = newline + 1
-    }
-    const extra = text.indexOf("\n", from)
-    if (extra >= 0 && extra < end) throw Error("Extra SUG2 names")
+    let lines = 0
+    if (from < end) offsets[lines++] = from
+    for (let i = from; i < end; i++) if (text[i] === 10) offsets[lines++] = i + 1
+    if (lines !== length) throw Error("Invalid SUG2 name count")
     offsets[length] = end + 1
-    return (i: number) => text.slice(offsets[i], offsets[i + 1] - 1)
+    const values = new Array<string>(length)
+    return (i: number) => values[i] ??= decoder.decode(text.subarray(offsets[i], offsets[i + 1] - 1))
   }
   const name = strings(first + 1, second, count)
   const key = strings(second + 1, text.length, aliases)
@@ -116,6 +116,7 @@ export function openSuggestIndex(bytes: ArrayBuffer): SuggestIndex {
     }
     lat[i] = (y - 90 * scale) / scale
     lng[i] = (x - 180 * scale) / scale
+    if (Math.abs(lat[i]) > 90 || Math.abs(lng[i]) > 180) throw new RangeError("Invalid SUG2 coordinates")
   }
   const ids = new Uint16Array(aliases)
   for (let i = 0; i < aliases; i++) {
@@ -142,17 +143,29 @@ const regions: Record<string, string> = {
   GB: "eng england,sct scotland,sco scotland,wls wales,wal wales,nir northern ireland,ni northern ireland",
   MX: "agu aguascalientes,bcn baja california,bcs baja california sur,cam campeche,chp chiapas,chh chihuahua,cmx mexico city,cdmx mexico city,coa coahuila,col colima,dur durango,gua guanajuato,gro guerrero,hid hidalgo,jal jalisco,mex mexico,mic michoacan,mor morelos,nay nayarit,nle nuevo leon,oax oaxaca,pue puebla,que queretaro,roo quintana roo,slp san luis potosi,sin sinaloa,son sonora,tab tabasco,tam tamaulipas,tla tlaxcala,ver veracruz,yuc yucatan,zac zacatecas",
 }
-const abbreviations = new Set<string>()
-for (const [country, list] of Object.entries(regions)) for (const entry of list.split(",")) abbreviations.add(country + entry)
+const regionCodes = new Map<string, string>()
+for (const [country, list] of Object.entries(regions)) for (const entry of list.split(",")) {
+  const split = entry.indexOf(" "), code = entry.slice(0, split), name = entry.slice(split + 1)
+  const key = regionCodes.get(country + name) ?? code
+  regionCodes.set(country + name, key)
+  regionCodes.set(country + code, key)
+}
 const countryAliases: Record<string, string> = { uk: "GB", britain: "GB", usa: "US", uae: "AE", gbr: "GB" }
 const countryNames = new Map<string, string>()
 let display: Intl.DisplayNames | undefined
+
+export function matchesRegion(country: string, name: string, input: string) {
+  const region = foldSuggest(name), key = foldSuggest(input)
+  if (!region || !key) return false
+  const code = regionCodes.get(country + region)
+  return region === key || (code !== undefined && regionCodes.get(country + key) === code)
+}
 
 function contextBonus(hit: SuggestCandidate, context: string): number {
   const code = hit.country
   if (code.toLowerCase() === context || countryAliases[context] === code) return 2
   const region = foldSuggest(hit.region ?? hit.locate?.() ?? "")
-  if (region && (region === context || abbreviations.has(code + context + " " + region))) return 2
+  if (matchesRegion(code, region, context)) return 2
   if (region.startsWith(context)) return 1
   let country = countryNames.get(code)
   if (country === undefined) {
@@ -186,6 +199,12 @@ function distance(a: Point, b: Point) {
 
 /** Input is ranked. A town and its enclosing area often share a label. */
 export function dedupeSuggestions<T extends SuggestCandidate>(candidates: readonly T[], limit = 5): T[] {
+  // Apply precedence after filters, including for fingerprint aliases from warm packs.
+  const canonical = candidates.find(h => h.spelling === "canonical")
+  if (canonical && candidates.some(h => h.spelling === "alias" && h.score >= canonical.score)) {
+    candidates = candidates.map(h => h.spelling === "alias" && h.score >= canonical.score ? { ...h, score: canonical.score - 0.01 } : h)
+      .sort((a, b) => b.score - a.score)
+  }
   const kept: T[] = []
   const groups = new Map<string, T[]>()
   let areas = 0
@@ -217,7 +236,7 @@ export function dedupeSuggestions<T extends SuggestCandidate>(candidates: readon
     if (hit.kind === "area") areas++
     kept.push(hit)
   }
-  return kept
+  return kept.sort((a, b) => b.score - a.score)
 }
 
 function lowerBound(list: KeyList, prefix: string) {
@@ -315,7 +334,8 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     if (score < floor || (hits.get(id)?.score ?? -Infinity) >= score) return
     const location = homes[home[id]], country = location.slice(0, 2)
     if (countries && !countries.has(country)) return
-    const hit = { name: name(id), country, region: location.slice(2) || null, kind, lat: y, lng: x, size, score }
+    const spelling = alias ? "alias" : kind === "sight" && whole && !typo ? "canonical" : undefined
+    const hit: SuggestCandidate = { name: name(id), country, region: location.slice(2) || null, kind, lat: y, lng: x, size, score, spelling }
     if (contextPrefix && !contextBonus(hit, contextPrefix)) return
     if (!typo) bestExact = Math.max(bestExact ?? -Infinity, score)
     hits.set(id, hit)

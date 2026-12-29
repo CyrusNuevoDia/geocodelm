@@ -9,7 +9,7 @@ import { dirname, join } from "node:path"
 import { createInterface } from "node:readline"
 import { openPack } from "../../engine/index.ts"
 import { withRegions } from "../../names/asia.ts"
-import { openSights } from "../../sights/index.ts"
+import { openSights, type Sight } from "../../sights/index.ts"
 import { plain } from "../marks.ts"
 import { foldSuggest, suggestKinds } from "../suggest-engine.ts"
 
@@ -111,19 +111,19 @@ const sightAliases: Record<string, string[]> = {
   "Paris-Charles de Gaulle Airport": ["CDG", "Charles de Gaulle"],
   "Tokyo International Airport": ["HND", "Haneda Airport"],
   "Singapore Changi Airport": ["SIN", "Changi"], "Dubai International Airport": ["DXB"],
-  "Golden Gate Bridge": ["Golden Gate"], "Notre-Dame de Paris": ["Notre Dame"],
+  "Notre-Dame de Paris": ["Notre Dame"],
   "Eiffel Tower": ["Tour Eiffel", "エッフェル塔", "埃菲尔铁塔", "برج إيفل"],
   "Statue of Liberty": ["Statue de la Liberté", "自由の女神", "自由女神像"],
   "Mount Fuji": ["富士山", "Fujisan"], "Taj Mahal": ["ताज महल", "تاج محل"],
   "Colosseum": ["Colosseo", "Coliseum"], "Museo del Prado": ["Prado Museum"],
 }
-const featured: Entry[] = []
+const featured: (Entry & { feature: Sight["kind"] })[] = []
 for (const dir of [sights, join(sights, "apart")]) {
   for (const file of readdirSync(dir).filter((name) => /^[A-Z]{2}\.bin$/.test(name)).sort()) {
     const source = openSights(readFileSync(join(dir, file)), plain)
-    for (const { name, lat, lng, views } of source.nearby(0, 0, { radiusMeters: 21e6, limit: Infinity })) {
+    for (const { name, lat, lng, views, kind } of source.nearby(0, 0, { radiusMeters: 21e6, limit: Infinity })) {
       if (/\b(heliport|helipad|airstrip|airfield|aerodrome)\b/i.test(name) || (views < 17 && /\bairport\b/i.test(name))) continue
-      featured.push({ country: file.slice(0, 2), name, kind: "sight", lat, lng, size: views * Math.log10(2) })
+      featured.push({ country: file.slice(0, 2), name, kind: "sight", feature: kind, lat, lng, size: views * Math.log10(2) })
     }
   }
 }
@@ -150,9 +150,21 @@ const byKey = new Map<string, number[]>()
 const grid = new Map<string, number[]>()
 const genericWords = /^(?:the|and|for|with|from|park|hall|city|new|old|west|east|north|south|saint|mount|lake|national|international|airport|museum|university|palace|temple|church|bridge|tower|square|station|center|centre|building|street|island|mountain|river|castle|cathedral|mosque|stadium|arena|memorial|monument|garden|gardens|house|hotel|plaza|royal|grand|great|central)$/
 const landmarkKeys = topLandmarks.map((p) => foldSuggest(p.name))
-const landmarkWords = landmarkKeys.map((k) => k.split(" ").filter((w) => w.length >= 4 && !genericWords.test(w)))
+const distinctive = (key: string) => new Set(key.split(" ").filter(w => w.length >= 4 && !genericWords.test(w)))
+const landmarkWords = landmarkKeys.map(distinctive)
+function equivalent(a: Set<string>, b: Set<string>) {
+  const shared = a.intersection(b).size
+  return shared >= 2 && shared / (a.size + b.size - shared) >= 0.75
+}
+function compatible(feature: Sight["kind"], fc: string, code: string) {
+  if (feature === "nature") return /^[HTVL]$/.test(fc)
+  if (feature === "town") return fc === "P"
+  if (feature === "area") return fc === "A" || fc === "L"
+  const stop = /^(?:AIR|RST|BUST|MTRO|STNB|PRT)/.test(code)
+  return feature === "stop" ? stop : fc === "S" && !stop
+}
 const addKey = (k: string, idx: number) => {
-  if (k.length < 2) return
+  if (k.length < 2 || genericWords.test(k)) return
   let list = byKey.get(k)
   if (!list) byKey.set(k, list = [])
   list.push(idx)
@@ -161,16 +173,14 @@ for (let i = 0; i < topLandmarks.length; i++) {
   const p = topLandmarks[i], key = landmarkKeys[i]
   addKey(key, i)
   const short = key.replace(prefixStrip, "")
-  if (short !== key && short.length >= 3) addKey(short, i)
+  if (short !== key && landmarkWords[i].size) addKey(short, i)
   const gk = `${Math.round(p.lat * 20)},${Math.round(p.lng * 20)}`
   let cell = grid.get(gk)
   if (!cell) grid.set(gk, cell = [])
   cell.push(i)
 }
 type Match = { names: string[]; score: number }
-const bestDirect = new Map<number, Match>()
-const bestSpatial = new Map<number, Match>()
-const bestAdmin = new Map<number, Match>()
+const matches = new Map<number, Match>()
 const broadCode = /^(?:SEA|OCN|CONT|MTS|RNG|ISLS|RGN|GULF|STRT|PEN|LK|ISL|STM|FLLS|VLC|VAL|PLN|PLAT|DSRT|BAY|BAYS|CHN|GLCR|CNYN|CAPE|HDLD|R)$/
 const unzip = spawn("unzip", ["-p", "data/geonames-all/allCountries.zip", "allCountries.txt"])
 const finished = new Promise<number | null>((resolve, reject) => unzip.on("close", resolve).on("error", reject))
@@ -185,54 +195,44 @@ createInterface({ input: unzip.stdout }).on("line", (line) => {
     adminById.delete(geo)
   }
   if (!line.includes(",")) return
-  const [, name, ascii, others, latRaw, lngRaw, fc, fcode, country] = line.split("\t")
+  const [, name, ascii, others, latRaw, lngRaw, fc, fcode] = line.split("\t")
   if (!others || (fc === "P" && fcode !== "PPLQ" && fcode !== "PPLX")) return
   const names = [name, ascii, ...others.split(",")]
   if (names.length < 3) return
   const lat = +latRaw, lng = +lngRaw
   const broad = fc === "L" || broadCode.test(fcode)
   const isAdmin = fc === "A" || fc === "P"
-  const seen = new Set<number>()
-  for (const spelling of names) {
-    const k = foldSuggest(spelling)
-    const candidates = byKey.get(k)
+  // A translation must identify the same feature on its own. Combining words
+  // across spellings can manufacture a match that no individual name supports.
+  const keys = names.map(foldSuggest)
+  function consider(idx: number, quality: number, dist: number) {
+    const score = quality + Math.log2(names.length) - dist * 2
+    if (score > (matches.get(idx)?.score ?? -Infinity)) matches.set(idx, { names, score })
+  }
+  for (const key of keys) {
+    const candidates = byKey.get(key)
     if (!candidates) continue
     for (const idx of candidates) {
-      if (seen.has(idx)) continue
-      seen.add(idx)
       const p = topLandmarks[idx]
       const dist = Math.abs(lat - p.lat) + Math.abs(lng - p.lng)
-      const maxDist = broad ? 25 : isAdmin ? 3 : 0.35
-      if (dist > maxDist) continue
-      if (country && country !== p.country && !broad && dist > 0.35) continue
-      const exactMain = k === landmarkKeys[idx]
-      if (isAdmin && !exactMain && dist > 1) continue
-      const score = names.length + (exactMain ? 50 : 0) - dist * 2
-      const target = isAdmin ? bestAdmin : bestDirect
-      const prev = target.get(idx)
-      if (!prev || score > prev.score) target.set(idx, { names, score })
+      const full = key === landmarkKeys[idx]
+      if (!full && !compatible(p.feature, fc, fcode)) continue
+      if (dist > (broad ? 25 : isAdmin ? 3 : 0.35)) continue
+      consider(idx, full ? 40 : 20, dist)
     }
   }
-  if (!isAdmin && names.length >= 3) {
-    const gy = Math.round(lat * 20), gx = Math.round(lng * 20)
-    let joined: string | undefined
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const cell = grid.get(`${gy + dy},${gx + dx}`)
-        if (!cell) continue
-        for (const idx of cell) {
-          if (seen.has(idx)) continue
-          const p = topLandmarks[idx]
-          const dist = Math.abs(lat - p.lat) + Math.abs(lng - p.lng)
-          if (dist > 0.008) continue
-          const words = landmarkWords[idx]
-          if (joined === undefined) joined = " " + names.slice(0, 20).map(foldSuggest).join(" ") + " "
-          const overlap = words.length > 0 && words.some((w) => joined!.includes(" " + w + " "))
-          if (!overlap && (dist > 0.002 || names.length < 10)) continue
-          const score = names.length + (overlap ? 40 : 0) - dist * 5000
-          const prev = bestSpatial.get(idx)
-          if (!prev || score > prev.score) bestSpatial.set(idx, { names, score })
-        }
+  const gy = Math.round(lat * 20), gx = Math.round(lng * 20)
+  let words: Set<string>[] | undefined
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const cell = grid.get(`${gy + dy},${gx + dx}`)
+      if (!cell) continue
+      for (const idx of cell) {
+        const p = topLandmarks[idx]
+        const dist = Math.abs(lat - p.lat) + Math.abs(lng - p.lng)
+        if (dist > 0.008 || landmarkWords[idx].size < 2 || !compatible(p.feature, fc, fcode)) continue
+        words ??= keys.map(distinctive)
+        if (words.some(w => equivalent(landmarkWords[idx], w))) consider(idx, 0, dist)
       }
     }
   }
@@ -255,9 +255,7 @@ const majorAccent = /[éèêàáíóúñçüöäößãõłśźżşğıđươă]/
 
 let translated = 0
 for (let i = 0; i < topLandmarks.length; i++) {
-  const d = bestDirect.get(i), s = bestSpatial.get(i), a = bestAdmin.get(i)
-  const chosen = d && (!s || d.names.length >= s.names.length) && (!a || d.names.length >= a.names.length * 0.5)
-    ? d : s && (!a || s.names.length >= a.names.length * 0.5) ? s : a
+  const chosen = matches.get(i)
   if (!chosen) continue
   translated++
   const p = topLandmarks[i], mainKey = landmarkKeys[i], names = chosen.names
@@ -340,8 +338,9 @@ for (const row of rows("countryInfo")) {
 // smaller alias list independently sorted so only aliases need record IDs.
 const compare = (a: { key: string }, b: { key: string }) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0
 const main = places.map((p) => ({ key: foldSuggest(p.name), p })).sort(compare)
+const canonicalSights = new Set(landmarks.map(p => foldSuggest(p.name)))
 const other = main.flatMap(({ key, p }, id) =>
-  [...new Set(p.aliases?.map(foldSuggest))].filter((a) => a && a !== key).map((key) => ({ key, id }))
+  [...new Set(p.aliases?.map(foldSuggest))].filter((a) => a && a !== key && (p.kind !== "sight" || !canonicalSights.has(a))).map((key) => ({ key, id }))
 ).sort(compare)
 const homeCounts = new Map<string, number>()
 for (const { p } of main) {

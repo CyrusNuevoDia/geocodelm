@@ -9,7 +9,6 @@ const REGIONS: Record<string, string> = {
   AU: "new south wales,queensland,victoria,tasmania,south australia,western australia,northern territory,australian capital territory",
   GB: "u k,great britain,northern ireland",
 }
-/** Written in capitals, or in a search without any. */
 const SHORT: Record<string, string> = {
   US: "al,ak,az,ar,ca,co,ct,de,dc,fl,ga,hi,id,il,in,ia,ks,ky,la,me,md,ma,mi,mn,ms,mo,mt,ne,nv,nh,nj,nm,ny,nc,nd,oh,ok,or,pa,ri,sc,sd,tn,tx,ut,vt,va,wa,wv,wi,wy",
   CA: "on,qc,bc,ab,mb,sk,ns,nb,nl,pe,pei,yt,nu,nt",
@@ -132,7 +131,7 @@ export function marked(text: string, cities: Map<string, string[]>): Marked {
     }
   }
   const last = /(?:^|[\s,(])(\p{L}{2,3})[.)]?\s*$/u.exec(rest)?.[1]
-  if (last && (words.length > 1 || code) && (last === last.toUpperCase() || text === text.toLowerCase())) {
+  if (last && (words.length > 1 || code)) {
     // Half of these are words or countries too, so the states of the USA count only beside a postcode. The router knows them well otherwise.
     for (const country of short.get(last.toLowerCase()) ?? []) if (country !== "US" || /\d{5}/.test(text)) {
       hasStateMark = true

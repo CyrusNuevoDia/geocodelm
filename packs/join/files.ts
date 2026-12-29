@@ -1,6 +1,6 @@
-// Workers can't create streams at startup. Probe the first time an opaque asset is requested.
 import type { GeocoderConfig } from "./types.d.ts"
 
+// Workers can't create streams at startup. CDN exports include gzip for runtimes without Brotli.
 let format: "br" | "gz" | undefined
 function packedAs() {
   if (format) return format
@@ -12,58 +12,78 @@ function packedAs() {
   }
 }
 
-async function local(url: URL) {
+async function local(url: URL, compressed: boolean) {
   const { readFile } = await import("node:fs/promises")
-  return new Response(await readFile(url))
+  const file = await readFile(url)
+  const bytes = compressed ? (await import("node:zlib")).brotliDecompressSync(file) : file
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer
 }
 
-async function decode(response: Response, opaque: boolean) {
-  if (!opaque) return response.arrayBuffer()
-  const codec = packedAs() === "br" ? "brotli" : "gzip"
+async function decode(response: Response, codec?: string) {
+  if (!codec) return response.arrayBuffer()
   return new Response(response.body!.pipeThrough(new DecompressionStream(codec as CompressionFormat))).arrayBuffer()
 }
 
+type Host = {
+  locate(path: string): URL | undefined
+  fallbackLocate?: (path: string) => Promise<URL | null> | URL | null
+  hostFetch?: (url: URL) => Promise<Response>
+  brotliOnly?: boolean
+}
+
 /** The host resolves package assets (including bundler rewrites) or supplies a Worker binding. */
-export function assetReader(config: GeocoderConfig, buildId: string, sizes: Record<string, number>, locate: (path: string) => URL, hostFetch?: (url: URL) => Promise<Response>) {
+export function assetReader(config: GeocoderConfig, buildId: string, sizes: Record<string, number>, host: Host) {
   const bucket = "geocodelm:" + buildId
   const persistent = config.cache === "persistent"
-  const opaque = config.transport !== "http"
-  const base = config.baseUrl && new URL(config.baseUrl.replace(/\/?$/, "/"), globalThis.location?.href ?? import.meta.url)
-  const request = config.fetch ?? (base ? undefined : hostFetch)
+  const prefix = config.r2Prefix?.replace(/^\/+|\/+$/g, "")
+  const base = !config.r2 && config.baseUrl && new URL(config.baseUrl.replace(/\/?$/, "/"), globalThis.location?.href ?? import.meta.url)
+  const request = config.fetch ?? (base ? undefined : host.hostFetch)
   let generation = 0
 
-  async function load(path: string, expected?: number, compressed = false) {
-    const url = base ? new URL(path, base) : locate(path)
-    // The build embeds the manifest's raw sizes. HTTP may already have decoded
-    // Content-Encoding, so Content-Length is not a check on the bytes we use.
-    async function validated(response: Response) {
-      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-      const bytes = await decode(response, compressed)
+  async function load(path: string, expected?: number, codec?: string) {
+    function validate(bytes: ArrayBuffer) {
       if (!bytes.byteLength || (expected === undefined ? !WebAssembly.validate(bytes) : bytes.byteLength !== expected))
-        throw new Error(`Invalid asset ${url} (${bytes.byteLength} bytes)`)
+        throw new Error(`Invalid asset ${path} (${bytes.byteLength} bytes)`)
       return bytes
     }
+    if (config.r2) {
+      const key = prefix ? prefix + "/" + path : path
+      const object = await config.r2.get(key)
+      if (!object) throw new Error("Missing R2 object " + key)
+      const bytes = await object.arrayBuffer()
+      return validate(codec ? await decode(new Response(bytes), codec) : bytes)
+    }
+    const url = base ? new URL(path, base) : host.locate(path) ?? await host.fallbackLocate?.(path)
+    if (!url) throw new Error("Missing asset " + path)
+    if (!request && url.protocol === "file:") return validate(await local(url, !!codec))
+
+    // HTTP may have already decoded Content-Encoding. Validate the bytes we use.
     const started = generation
     let cache: Cache | undefined
     if (persistent) {
       try {
         cache = await globalThis.caches?.open(bucket)
         const cached = await cache?.match(url.href)
-        if (cached) {
+        if (cached?.ok) {
           try {
-            return await validated(cached)
+            return validate(await decode(cached, codec))
           } catch {
             await cache!.delete(url.href)
           }
         }
       } catch {
-        // CacheStorage may be disabled, or the cached body damaged. Fetch a fresh copy.
+        // CacheStorage may be disabled, or the cached body damaged.
       }
     }
-
-    const response = await (request ? request(url) : url.protocol === "file:" ? local(url) : fetch(url))
-    const copy = cache && response.ok && response.clone()
-    const bytes = await validated(response)
+    const response = await (request ? request(url) : fetch(url))
+    if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+    let copy: Response | undefined
+    try {
+      if (cache) copy = response.clone()
+    } catch {
+      // Some host responses cannot be cloned.
+    }
+    const bytes = validate(await decode(response, codec))
     if (cache && copy && generation === started) {
       try {
         await cache.put(url.href, copy)
@@ -75,7 +95,12 @@ export function assetReader(config: GeocoderConfig, buildId: string, sizes: Reco
   }
 
   return {
-    read: (name: string) => load(opaque ? `${packedAs()}/${name}.bin` : `${name}.bin`, sizes[name], opaque),
+    read(name: string) {
+      if (config.transport === "http") return load(name + ".bin", sizes[name])
+      const native = !config.r2 && !request && (base ? base.protocol === "file:" : import.meta.url.startsWith("file:"))
+      const br = native || (host.brotliOnly && !base && !config.r2) || packedAs() === "br"
+      return load((br ? "br/" : "gz/") + name + ".bin", sizes[name], br ? "brotli" : "gzip")
+    },
     wasm: (file: string) => load("wasm/" + file),
     async clear() {
       generation++

@@ -1,13 +1,16 @@
-// [DIST=/path/to/build] node packs/join/sdk.test.ts — exercise only the published entry point and its assets.
+// [DIST=/path/to/build] node packs/join/sdk.test.ts — exercise the published entry point and check the unrounded calibration directly.
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { brotliDecompressSync } from "node:zlib"
+import { calibrate } from "./choose.ts"
+import type { connect } from "./geocoder.ts"
 import type { CandidateOptions, GeocoderConfig, SuggestOptions } from "./types.d.ts"
 
 const dist = process.env.DIST ?? resolve(import.meta.dirname, "dist")
-const sdk: typeof import("./types.d.ts") = await import(pathToFileURL(resolve(dist, "index.js")).href)
+type Controller = Omit<ReturnType<typeof connect>, "open">
+const sdk: Omit<Controller, "clearCache"> & { createGeocoder(config?: GeocoderConfig): Controller } = await import(pathToFileURL(resolve(dist, "index.js")).href)
 const {
   candidates, createGeocoder, geocode, geocodeBatch, preload, reverseGeocode, reverseGeocodeBatch, suggest,
 } = sdk
@@ -43,6 +46,7 @@ function cdn(beforeRead?: (name: string) => Promise<Response | void>) {
 const tower = await geocode("Eiffel Tower", { near: eiffel, language: "es" })
 assert.ok(tower)
 assert.deepEqual([tower.name, tower.country, tower.kind], ["Eiffel Tower", "FR", "sight"])
+assert.deepEqual(tower.matchCode, { country: "inferred", region: "inferred", locality: "exact", postcode: "not_applicable", edits: 0 })
 assert.equal(tower.formatted, "Eiffel Tower, Île-de-France, Francia")
 assert.equal(tower.distanceKm, 0.06)
 assert.ok(tower.id && tower.confidence >= 0.2 && tower.confidence <= 1)
@@ -52,7 +56,20 @@ assert.equal((await geocode("Eiffel Tower"))?.id, tower.id)
 const statue = await geocode("Statue of Liberty")
 assert.ok(statue && statue.kind === "sight" && statue.country === "US" && statue.name === "Statue of Liberty")
 assert.equal((await geocode("1600 Pennsylvania Ave NW, Washington DC 20500"))?.region, "District of Columbia")
-assert.equal((await geocode("Germany"))?.kind, "country")
+for (const [name, country] of [
+  ["France", "FR"], ["Germany", "DE"], ["Brazil", "BR"], ["United Kingdom", "GB"], ["Spain", "ES"], ["Japan", "JP"],
+  ["California", "US"], ["Bavaria", "DE"], ["Tuscany", "IT"], ["Hokkaido", "JP"], ["Ontario", "CA"],
+]) {
+  const lower = name.toLowerCase()
+  const hit = await geocode(lower)
+  assert.ok(hit && hit.country === country && hit.confidence >= 0.75, lower)
+  if (name === "Germany") assert.equal(hit.kind, "country")
+  for (const variant of [name, name.toUpperCase()]) {
+    assert.deepEqual(await geocode(variant), hit, variant)
+    // A Place has no internal coverage or exact-match shortcut. Exercise the learned gate too.
+    assert.equal(calibrate(variant, hit), calibrate(lower, hit), variant)
+  }
+}
 for (const [name, country] of [
   ["California", "US"], ["Bavaria", "DE"], ["Tuscany", "IT"], ["Quebec", "CA"], ["Ontario", "CA"],
   ["Hokkaido", "JP"], ["Scotland", "GB"], ["Andalusia", "ES"], ["Guangdong", "CN"], ["Île-de-France", "FR"],
@@ -95,6 +112,69 @@ for (const options of [
 }
 await assert.rejects(suggest("Par", { limit: -1 }), TypeError)
 await assert.rejects(geocodeBatch(["Paris"], { concurrency: 0 }), TypeError)
+// @ts-expect-error Batch options need a query or text.
+await assert.rejects(geocodeBatch([{ options: { country: "US" } }]), TypeError)
+
+const darwin = await geocode("Darwin nt")
+assert.deepEqual([darwin?.name, darwin?.country], ["Darwin", "AU"])
+for (const text of ["darwin nt", "DARWIN NT"]) assert.deepEqual(await geocode(text), darwin)
+
+assert.equal(await geocode({}), null)
+assert.equal(await geocode({ city: " ", postcode: "   " }), null)
+await assert.rejects(geocode(null!), TypeError)
+assert.equal(await geocode({ country: "Atlantis", city: "Paris" }), null)
+assert.equal((await geocode({ country: "fr" }))?.kind, "country")
+for (const country of ["SG", "LU", "MC"]) {
+  const hit = await geocode({ country })
+  assert.deepEqual([hit?.kind, hit?.country], ["country", country])
+  assert.deepEqual(await candidates({ country }, { kinds: ["town", "country"] }), [hit])
+  assert.equal(await geocode({ country }, { kinds: ["town"] }), null)
+}
+const illinois = await geocode({ city: "Springfield", region: "IL", country: "US" })
+assert.deepEqual([illinois?.name, illinois?.region, illinois?.country], ["Springfield", "Illinois", "US"])
+assert.deepEqual(illinois?.matchCode, { country: "exact", region: "exact", locality: "exact", postcode: "not_applicable", edits: 0 })
+assert.deepEqual(await geocode({ postcode: "75008", country: "France" }), zip)
+assert.deepEqual(zip.matchCode, { country: "exact", region: "inferred", locality: "inferred", postcode: "exact", edits: 0 })
+const tokyo = await geocode({ country: "JP", postcode: "100-0001" })
+assert.equal(tokyo?.postcode, "1000001")
+assert.equal(tokyo?.matchCode.locality, "inferred")
+const guessed = await geocode("1008999", { country: "JP" })
+assert.equal(guessed?.matchCode.postcode, "fuzzy")
+assert.equal(await geocode({ country: "JP", postcode: "1008999" }), null)
+const address = { street: "100 Main St", city: "San Francisco", region: "CA", postcode: "94105", country: "US" }
+const sf = await geocode(address)
+assert.deepEqual([sf?.name, sf?.region, sf?.postcode, sf?.country], ["San Francisco", "California", "94105", "US"])
+assert.deepEqual(sf?.matchCode, { country: "exact", region: "exact", locality: "exact", postcode: "exact", edits: 0 })
+assert.deepEqual(await geocode({ ...address, country: "United States" }), sf)
+assert.equal(await geocode({ ...address, region: "NY" }), null)
+assert.equal(await geocode({ ...address, postcode: "90001" }), null)
+const conflict = { city: "Miami", region: "New York", postcode: "10001", country: "US" }
+assert.equal(await geocode(conflict), null)
+assert.deepEqual(await candidates(conflict), [])
+assert.equal(await geocode({ ...conflict, city: undefined, locality: "Miami" }), null)
+const newYork = { city: "New York", region: "NY", postcode: "10001", country: "US" }
+const sanFrancisco = { city: "San Francisco", region: "CA", postcode: "94105", country: "US" }
+const cities = await geocodeBatch([conflict, sanFrancisco, newYork])
+assert.deepEqual(cities.map(p => p && [p.name, p.postcode, p.matchCode.locality]),
+  [null, ["San Francisco", "94105", "exact"], ["New York", "10001", "exact"]])
+assert.equal((await geocode({ ...newYork, city: "NYC" }))?.name, "New York")
+assert.equal(await geocode({ ...newYork, locality: "Miami" }), null)
+assert.equal(await geocode({ ...newYork, city: "Miami New York" }), null)
+assert.equal(await geocode(address, { countries: ["FR"] }), null)
+assert.equal((await geocode({ postcode: "94105", region: "CA", country: "us" }))?.name, "San Francisco")
+assert.equal(await geocode({ postcode: "94105", region: "NY", country: "us" }), null)
+assert.equal((await geocode({ city: "Munich", region: "Bayern", country: "DE" }))?.region, "Bavaria")
+assert.equal(sf?.timezone, "America/Los_Angeles")
+assert.deepEqual(await candidates({ ...address, region: "NY" }), [])
+assert.deepEqual(await candidates({ locality: "Springfield", region: "IL", country: "US" }), [illinois])
+assert.equal(await geocode(address, { country: "FR" }), null)
+assert.deepEqual(await geocodeBatch([
+  address, { query: { locality: "Springfield", region: "IL" }, options: { country: "US" } },
+  { text: "75008", options: { country: "FR" } }, { ...address, postcode: "90001" },
+]), [sf, illinois, zip, null])
+const typo = await geocode("San Francsico", { country: "US" })
+assert.equal(typo?.name, "San Francisco")
+assert.deepEqual(typo?.matchCode, { country: "exact", region: "inferred", locality: "fuzzy", postcode: "not_applicable", edits: 1 })
 
 const louvre = await candidates("Louvre", { country: "FR", kinds: ["sight"], limit: 2 })
 assert.equal(louvre.length, 2)
@@ -102,6 +182,7 @@ assert.notEqual(louvre[0].id, louvre[1].id)
 assert.ok(louvre.every(h => h.kind === "sight" && Math.abs(h.lat - 48.86) < 0.05 && Math.abs(h.lng - 2.34) < 0.05))
 const springfields = await candidates("Springfield", { country: "US", limit: 20 })
 assert.equal(springfields.length, 20)
+assert.ok(springfields.every(h => h.matchCode.country === "exact" && h.matchCode.region === "inferred"))
 assert.equal(new Set(springfields.map(h => h.id)).size, 20)
 const confident = await candidates("Springfield", { country: "US", minConfidence: 0.7, limit: 12 })
 assert.ok(confident.length > 0 && confident.length < 12 && confident.every(h => h.confidence >= 0.7))
@@ -167,6 +248,17 @@ async function autocomplete() {
   const scoped = await sdk.suggest("Port", { countries: ["US", "CA"], bbox: [-71, 43, -70, 44], kinds: ["town"], limit: 1, near: maine })
   assert.equal(scoped[0]?.region, "Maine")
   assert.ok(scoped[0].distanceKm! < 2)
+  for (const [code, state] of [["MI", "Michigan"], ["FL", "Florida"]]) {
+    const [hit] = await sdk.suggest("Springfield, " + code, { country: "US" })
+    assert.deepEqual([hit?.name, hit?.region], ["Springfield", state])
+  }
+  for (const [raw, name] of [["綴喜郡", "Tsuzuki-gun"], ["員弁郡", "Inabe-gun"]]) {
+    const [hit] = await sdk.suggest(raw, { country: "JP" })
+    assert.deepEqual([hit?.name, hit?.matchedBy], [name, "pack"])
+  }
+  const asturias = await sdk.suggest("Asturias", { country: "ES" })
+  assert.ok(asturias.length > 1 && asturias.every((hit, i) => !i || hit.score <= asturias[i - 1].score))
+  assert.equal((await sdk.suggest("Golden Gate", { country: "US" }))[0]?.name, "Golden Gate")
   const texas = await sdk.suggest("Paris, TX", { country: "US" })
   assert.equal(texas[0]?.name, "Paris")
   assert.ok(texas.every(hit => hit.region === "Texas"))

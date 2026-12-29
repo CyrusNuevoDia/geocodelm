@@ -1,14 +1,17 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { brotliCompressSync, constants, gzipSync } from "node:zlib"
 import { openSuggestions } from "./marks.ts"
-import { applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, openSuggestIndex, parseSuggestQuery, querySuggestIndex, type SuggestCandidate, type SuggestIndex } from "./suggest-engine.ts"
+import { applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, openSuggestIndex, parseSuggestQuery, querySuggestIndex, suggestKinds, type SuggestCandidate, type SuggestIndex } from "./suggest-engine.ts"
 import type { SuggestOptions } from "./types.d.ts"
 
-const path = "/tmp/geocodelm-ar3-suggest.bin"
-const cities = "/tmp/geocodelm-ar3-cities.bin"
+const path = join(tmpdir(), "geocodelm-ar3-suggest.bin")
+const cities = join(tmpdir(), "geocodelm-ar3-cities.bin")
 const file = fileURLToPath(import.meta.url)
 const bytes = (path: string) => Uint8Array.from(readFileSync(path)).buffer
 let index: SuggestIndex
@@ -39,6 +42,7 @@ const groups: Record<string, string[][]> = {
     ["USA", "United States", "US"], ["UAE", "United Arab Emirates", "AE"],
   ],
   structured: [
+    ["القاهرة، EG", "Cairo", "EG"], ["東京， JP", "Tokyo", "JP"],
     ["Springfield, IL", "Springfield", "US", "Illinois"], ["Springfield, I", "Springfield", "US", "Illinois"],
     ["Springfield, M", "Springfield", "US", "Massachusetts|Missouri"], ["Paris, TX", "Paris", "US", "Texas"],
     ["Cambridge, UK", "Cambridge", "GB", "England"], ["San Jose, CR", "San José", "CR", "San José"],
@@ -55,7 +59,11 @@ const groups: Record<string, string[][]> = {
   sights: [
     ["Eiff", "Eiffel Tower", "FR"], ["Liberty", "Statue of Liberty", "US"], ["Fuji", "Mount Fuji", "JP"],
     ["Taj", "Taj Mahal", "IN"], ["Sagrada", "Sagrada Família", "ES"], ["Prado", "Museo del Prado", "ES"],
-    ["Golden Gate", "Golden Gate Bridge", "US"], ["Notre Dame", "Notre-Dame de Paris", "FR"],
+    ["Tokyo National Museum", "Tokyo National Museum", "JP"], ["Sistine Chapel", "Sistine Chapel", "VA"],
+    ["Field Museum of Natural History", "Field Museum of Natural History", "US"],
+    ["Field Museum", "Field Museum of Natural History", "US"],
+    ["Euston Station", "Euston Station", "GB"], ["Rio Grande", "Rio Grande", "US"],
+    ["Golden Gate", "Golden Gate", "US"], ["Golden Gate Br", "Golden Gate Bridge", "US"], ["Notre Dame", "Notre-Dame de Paris", "FR"],
     ["Alhambra", "Alhambra", "ES"], ["JFK", "John F. Kennedy International Airport", "US"],
     ["LAX", "Los Angeles International Airport", "US"], ["LHR", "London Heathrow Airport", "GB"],
     ["CDG", "Paris-Charles de Gaulle Airport", "FR"], ["HND", "Tokyo International Airport", "JP"],
@@ -102,7 +110,7 @@ function checkEnvironment() {
 
 function checkContracts() {
   assert.deepEqual(parseSuggestQuery("  São José, CR "), {
-    placePrefix: "sao jose", contextPrefix: "cr", hasTrailingSpace: true, isNumeric: false, rawFolded: "sao jose cr",
+    placeRaw: "São José", placePrefix: "sao jose", contextPrefix: "cr", hasTrailingSpace: true, isNumeric: false, rawFolded: "sao jose cr",
   })
   assert.equal(parseSuggestQuery("94107").isNumeric, true)
   assert.equal(parseSuggestQuery("SW1A").isNumeric, false)
@@ -117,9 +125,22 @@ function checkContracts() {
   assert.equal(suggest("Eifel", { country: "DE" })[0]?.name, "Eifel")
   assert.equal(suggest("Tokoy, Japan")[0]?.country, "JP")
   assert.equal(suggest("Tokoy", { kinds: ["town"], limit: 1 })[0]?.name, "Tokyo")
+  assert.equal(suggest("Kiev", { country: "UA", kinds: ["town"] })[0]?.name, "Kyiv")
   assert.equal(suggest("Paris", { kinds: ["town"], countries: ["US"], bbox: [-96, 33, -95, 34] })[0]?.region, "Texas")
   assert.throws(() => openSuggestIndex(new ArrayBuffer(8)), /SUG2/)
   assert.throws(() => openSuggestIndex(new ArrayBuffer(12)), /SUG2/)
+  const [main, aliases] = index.lists
+  const canonical = new Set<string>()
+  for (let i = 0; i < main.length; i++) if (suggestKinds[index.ranks[i] >> 6] === "sight") canonical.add(main.key(i))
+  for (let i = 0; i < aliases.length; i++) {
+    if (suggestKinds[index.ranks[aliases.id(i)] >> 6] === "sight") assert.ok(!canonical.has(aliases.key(i)), aliases.key(i))
+  }
+  for (const mask of [0x0f, 0xf0]) {
+    const corrupt = bytes(path)
+    const count = new DataView(corrupt).getUint32(4, true)
+    new Uint8Array(corrupt)[12 + 7 * count] |= mask
+    assert.throws(() => openSuggestIndex(corrupt), RangeError)
+  }
   const place: SuggestCandidate = { name: "Springfield", country: "US", kind: "town", region: "Illinois", lat: 39.8, lng: -89.6, size: 5, score: 8 }
   const other = { ...place, region: "Missouri", lat: 37.2, lng: -93.3 }
   const sight = { ...place, name: "Museum", kind: "sight" as const, region: null, locate: () => "Illinois" }
@@ -209,7 +230,8 @@ if (process.argv[1] === file) {
     const run = (...args: string[]) => execFileSync(process.execPath, args, { stdio: "inherit" })
     try {
       run("packs/join/build/cities.ts", `out=${cities}`, `suggest=${path}`)
-      assert.deepEqual(readFileSync(cities), readFileSync("packs/join/dist/cities.bin"))
+      // Pin the city router independently of the locally installed SDK.
+      assert.equal(createHash("sha256").update(readFileSync(cities)).digest("hex"), "6f77ad9118e3e8d2c85bdc31b7e2489360a718e7d1557c155b08474294bb42f7")
       run("--expose-gc", file, "--verify")
       tuning()
     } finally {

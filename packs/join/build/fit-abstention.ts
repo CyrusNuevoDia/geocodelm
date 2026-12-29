@@ -124,6 +124,10 @@ async function collect() {
     samples.push({ group, text, key, fold: parseInt(key.slice(0, 8), 16) % 5, positive: !!truth, answer, right })
     return answer
   }
+  function withLowercase(group: string, text: string, truth: Truth | string) {
+    add(group, text, truth)
+    add(group + " lowercase", text.toLowerCase(), truth)
+  }
   for (const { name, negatives, positives } of blanks) {
     for (const { text } of negatives) add("blanks", text)
     for (const row of positives) add("blanks real", row.text, row)
@@ -133,24 +137,25 @@ async function collect() {
     const hit = add("synthetic", text)
     if (hit && /\d/.test(text)) add("synthetic given", text, undefined, hit.country)
   }
-  const positives = (group: string, source: Search[], every: number, given = false) => {
+  const positives = (group: string, source: Search[], every: number, copy?: "given" | "lowercase") => {
     for (let i = 0; i < source.length; i += every) {
       const row = source[i]
-      add(group, row.query, row)
-      if (given) add(group + " given", row.query, row, row.country)
+      if (copy === "lowercase") withLowercase(group, row.query, row)
+      else add(group, row.query, row)
+      if (copy === "given") add(group + " given", row.query, row, row.country)
     }
     console.log(group, samples.length)
   }
-  positives("addresses", examples("data/addresses/tuning.jsonl"), 8, true)
+  positives("addresses", examples("data/addresses/tuning.jsonl"), 8, "given")
   const region = (r: typeof regional[number]) => r.kind === "state alone" || r.kind === "region"
-  positives("regional", regional.filter(r => !region(r)), 8, true)
-  positives("regions", regional.filter(region), 1, true)
+  positives("regional", regional.filter(r => !region(r)), 8, "given")
+  positives("regions", regional.filter(region), 1, "given")
   positives("world", examples("data/world/addresses-tuning.jsonl"), 5)
-  positives("sights", examples("data/world/sights-tuning.jsonl"), 5)
+  positives("sights", examples("data/world/sights-tuning.jsonl"), 5, "lowercase")
   // Canonical GeoNames spellings alone miss translated and transliterated names.
   const lookups = examples("data/world/lookups-tuning.jsonl")
-  positives("area names", lookups.filter(r => r.kind === "area"), 2)
-  positives("town names", lookups.filter(r => r.kind === "town"), 2)
+  positives("area names", lookups.filter(r => r.kind === "area"), 2, "lowercase")
+  positives("town names", lookups.filter(r => r.kind === "town"), 2, "lowercase")
   const forward = outside.filter(r => !r.kind.startsWith("reverse"))
   for (let i = 0; i < forward.length; i += 6) add("outside", forward[i].query, forward[i].truth)
 
@@ -158,26 +163,26 @@ async function collect() {
   // whether the gate kept the answer. Use the coordinate labels where available.
   for (const line of read("data/geonames/admin1CodesASCII.txt").trimEnd().split("\n")) {
     const [code, name] = line.split("\t")
-    add("admin1", name, code.slice(0, 2))
+    withLowercase("admin1", name, code.slice(0, 2))
   }
   for (const line of read("data/geonames/countryInfo.txt").trimEnd().split("\n")) {
     if (line.startsWith("#")) continue
     const [code, , , , name] = line.split("\t")
-    if (code !== "AN" && code !== "CS") add("countries", name, code)
+    if (code !== "AN" && code !== "CS") withLowercase("countries", name, code)
   }
   const cities: string[] = []
   const encoding: { query: string; lat: number; lng: number }[] = []
   for (const line of read("data/geonames/cities500.txt").trimEnd().split("\n")) {
     const c = line.split("\t")
     if (+c[14] < 250_000 || c[7] === "PPLX") continue
-    add("towns", c[1], { lat: +c[4], lng: +c[5] })
+    withLowercase("towns", c[1], { lat: +c[4], lng: +c[5] })
     if (/^[A-Z][a-z]+$/.test(c[1])) cities.push(c[1])
     if (/^[\p{Script=Latin} ]+$/u.test(c[1]) && /[^\x00-\x7f]/.test(c[1])) {
       encoding.push({ query: Buffer.from(c[1]).toString("latin1"), lat: +c[4], lng: +c[5] })
     }
   }
 
-  positives("lookup sights", lookups.filter(r => r.kind === "sight"), 3)
+  positives("lookup sights", lookups.filter(r => r.kind === "sight"), 3, "lowercase")
   for (const text of distractors(cities)) add("distractors", text)
   // A UTF-8 name read as Latin-1 can look like two unrelated tokens.
   for (const row of encoding) add("encoding", row.query, row)
@@ -192,10 +197,10 @@ async function collect() {
 const hidden = 4, l2 = 0.001, epochs = 40
 // Weight the scarce ambiguous cases more than straightforward gazetteer matches.
 const costs: Record<string, number> = {
-  blanks: 32, "blanks real": 24, synthetic: 3, "synthetic given": 6,
-  distractors: 4, formats: 3, encoding: 3, regional: 3,
-  addresses: 4, "addresses given": 4, "area names": 4, "town names": 4,
-  sights: 8, "lookup sights": 8, outside: 8,
+  blanks: 256, "blanks real": 24, synthetic: 3, "synthetic given": 6,
+  countries: 6, admin1: 3, distractors: 16, formats: 8, encoding: 3, regional: 3,
+  addresses: 4, "addresses given": 4, "area names": 12, "town names": 8,
+  sights: 40, "lookup sights": 8, outside: 8,
 }
 const cutoff = (a: GateAnswer) => (a.isGivenCountry ? 0.05 : 0.2)
 const samples = await collect()
@@ -206,7 +211,7 @@ function fit(samples: Sample[]) {
   // correctly located positives, giving the small lookalike sets extra weight.
   const train = samples.flatMap(({ answer, positive, right, text, group }) => {
     if (!answer || answer.confidence < cutoff(answer) || (positive && !right)) return []
-    return [{ x: abstentionFeatures(text, answer), y: +positive, weight: costs[group] ?? 1 }]
+    return [{ x: abstentionFeatures(text, answer), y: +positive, weight: costs[group.replace(/ lowercase$/, "")] ?? 1 }]
   })
   // Each unit stores input weights (including bias) followed by its output weight.
   // Use seeded shuffles and Adam on weighted binary cross-entropy.
@@ -268,22 +273,28 @@ const folds = Array.from({ length: 5 }, (_, i) => {
 const weights = fit(samples)
 const same = weights.length === ABSTENTION.length && weights.every((w, i) => w === ABSTENTION[i])
 console.log(`${samples.length} tuning examples. Fitted weights ${same ? "match" : "differ from"} weights.ts.`)
+const failures: string[] = []
 for (const [group, of] of Map.groupBy(samples, (row) => row.group)) {
   const before = of.filter(({ right, answer, positive }) => (!positive || right) && answer && answer.confidence >= cutoff(answer))
   const accepted = (r: Sample, w: number[]) => r.answer && confidenceFor(r.text, r.answer, w) >= cutoff(r.answer)
   const after = before.filter(r => accepted(r, weights))
   const cv = before.filter(r => accepted(r, folds[r.fold]))
   const count = (n: number) => `${n}/${of.length} (${((100 * n) / of.length).toFixed(2)}%)`
-  const measure = !of[0].positive ? "false positives" : group === "admin1" || group === "countries" ? "correct country" : "within radius"
+  const measure = !of[0].positive ? "false positives" : /^(admin1|countries)\b/.test(group) ? "correct country" : "within radius"
   console.log(group, measure, "before", count(before.length), "fit", count(after.length), "5-fold CV", count(cv.length))
-  if (group === "admin1" || group === "regions") {
+  if (/^(admin1|countries|regions)\b/.test(group)) {
     console.log(group, "answered", count(of.filter(r => accepted(r, weights)).length), "5-fold CV", count(of.filter(r => accepted(r, folds[r.fold])).length))
   }
+  if (group === "blanks" && cv.length > 0.045 * of.length) failures.push(group)
   if (of[0].positive) {
+    const minRetention = /^(countries|admin1) lowercase$/.test(group) ? 0.995 :
+      /^(area names|town names|lookup sights|sights)( lowercase)?$/.test(group) ? 0.98 : 0
+    if (minRetention && (!before.length || cv.length < minRetention * before.length)) failures.push(group)
     const retained = (n: number) => `${n}/${before.length} (${(100 * n / before.length).toFixed(2)}%)`
     console.log(group, "correct answers retained", retained(after.length), "5-fold CV", retained(cv.length))
   }
 }
+if (failures.length) throw Error(`5-fold CV failed: ${failures.join(", ")}`)
 if (process.argv.includes("write")) {
   const path = new URL("../weights.ts", import.meta.url)
   const stride = weights.length / hidden
