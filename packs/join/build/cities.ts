@@ -11,7 +11,7 @@ import { openPack } from "../../engine/index.ts"
 import { withRegions } from "../../names/asia.ts"
 import { openSights, type Sight } from "../../sights/index.ts"
 import { plain } from "../marks.ts"
-import { foldSuggest, suggestKinds } from "../suggest-engine.ts"
+import { encodeSuggestRank, foldSuggest, suggestKinds } from "../suggest-engine.ts"
 
 const out = process.argv.find((a) => a.startsWith("out="))?.slice(4) ?? "packs/join/dist/cities.bin"
 const sights = process.argv.find((a) => a.startsWith("sights="))?.slice(7) ?? "packs/sights/dist"
@@ -379,7 +379,7 @@ main.forEach(({ p }, i) => {
     data[12 + (2 * col + 1) * count + i] = n >> 8
   }
   data[12 + 7 * count + i] = (y >> 16) | ((x >> 16) << 4)
-  data[12 + 6 * count + i] = (suggestKinds.indexOf(p.kind) << 6) | Math.round(p.size * 4)
+  data[12 + 6 * count + i] = encodeSuggestRank(p.kind, p.size)
 })
 if (homes.size > 65536 || count > 65536) throw Error("suggest.bin column overflow")
 other.forEach(({ id }, i) => data.writeUInt16LE(id, 12 + 8 * count + 2 * i))

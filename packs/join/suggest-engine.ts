@@ -2,6 +2,17 @@
 // those records, so a translated landmark never gets a second set of coordinates.
 export const suggestKinds = ["town", "area", "country", "sight"] as const
 
+// A town never reaches 10^8 people. Spend its unused upper half of the
+// six-bit rank on finer population differences between large cities.
+export function encodeSuggestRank(kind: typeof suggestKinds[number], size: number) {
+  if (kind === "town" && size >= 5) return Math.min(63, 32 + Math.round((size - 5) * 12))
+  return (suggestKinds.indexOf(kind) << 6) | Math.round(size * 4)
+}
+
+function suggestSize(rank: number) {
+  return rank >= 32 && rank < 64 ? 5 + (rank - 32) / 12 : (rank & 63) / 4
+}
+
 // Common Traditional / Japanese Shinjitai → Simplified Han pairs so zh-Hant,
 // zh-Hans and jp Kanji share one index key and match interchangeably.
 const hanPairs = "亞亚億亿儀仪優优儲储兒儿兩两冊册軍军農农凱凯劃划劉刘劍剑劇剧勸劝動动勵励勞劳勢势區区協协單单衛卫卻却廠厂歷历壓压參参雙双發发變变敘叙臺台葉叶號号聽听啟启吳吴員员問问喚唤喪丧喬乔嚴严圖图團团園园圓圆國国圍围聖圣堅坚場场墊垫墜坠壇坛壘垒壞坏壩坝壯壮壽寿夠够夢梦獎奖奧奥奪夺奮奋婦妇媽妈孫孙學学寧宁實实審审寫写寬宽寵宠寶宝將将專专尋寻對对導导層层屆届屬属岡冈島岛峽峡崑昆崗岗嵐岚嶺岭嶼屿嶽岳巔巅師师帥帅帳帐帶带幣币幫帮幹干幾几庫库廁厕廂厢廈厦廚厨廝厮廟庙廢废廣广廳厅開开異异棄弃張张強强彈弹歸归當当錄录彙汇徑径從从復复徹彻徵征憶忆應应懷怀懸悬戀恋憲宪慶庆憂忧憑凭戰战戲戏戶户擴扩掃扫揚扬換换揮挥損损搖摇搶抢撐撑撲扑擁拥擇择擊击擋挡擔担據据擠挤擬拟擺摆擾扰攝摄攜携攤摊攪搅敗败敵敌數数斷断齊齐齋斋於于無无舊旧昇升時时晉晋晝昼暫暂曆历曉晓書书會会機机殺杀雜杂權权條条來来楊杨東东極极構构樞枢槍枪楓枫標标棧栈棟栋欄栏樹树棲栖樣样橋桥檢检棗枣業业樓楼榮荣盤盘樂乐樺桦橫横檔档檜桧櫻樱歡欢歐欧歲岁殘残殼壳毀毁氣气漢汉湯汤決决沒没沖冲溝沟況况淺浅漿浆澆浇濁浊測测濟济瀏浏渾浑濃浓湧涌濤涛淨净淪沦淵渊減减溫温滅灭滾滚滯滞滿满漁渔漲涨漸渐潔洁潛潜潤润潰溃澤泽濱滨濺溅濾滤瀕濒灘滩灣湾燈灯靈灵災灾燦灿爐炉點点煉炼熾炽爛烂烏乌煙烟煩烦燒烧熱热營营燭烛爭争愛爱爺爷爾尔牆墙牽牵犧牺狀状猶犹獨独狹狭獅狮獄狱獵猎獲获獸兽獻献瑪玛環环現现瓊琼產产電电畢毕畫画療疗確确碼码磚砖礎础礙碍礦矿礫砾禮礼禪禅禦御禱祷稅税種种稱称穀谷積积穎颖穩稳窮穷窯窑競竞筆笔築筑簡简簫箫簽签簾帘籃篮籌筹籠笼類类粵粤糧粮糾纠紀纪約约紅红紋纹納纳紐纽純纯紗纱紙纸級级紛纷細细紳绅紹绍終终組组結结絕绝繞绕繪绘給给絡络統统絲丝經经綜综綠绿綢绸維维綱纲網网綴缀綸纶綿绵緊紧緒绪線线緩缓締缔編编緣缘縛缚縫缝縮缩縱纵總总績绩織织繕缮繳缴繼继續续纜缆羅罗罰罚罷罢羨羡義义習习聯联聰聪聲声職职肅肃脈脉脫脱脹胀臘腊腦脑腫肿腳脚腸肠膠胶膩腻臉脸膽胆臨临與与興兴舉举艦舰艙舱艱艰艷艳藝艺節节蘇苏範范莊庄莖茎萊莱蓮莲萬万葦苇蔥葱蔭荫蕭萧薩萨藍蓝藥药蘭兰蘿萝處处虛虚虜虏虧亏蟲虫蠻蛮術术衝冲裝装補补裡里製制複复褲裤見见規规視视親亲覺觉覽览觀观觸触訂订計计訊讯討讨訓训託托記记訟讼訪访設设許许訴诉診诊証证評评詞词詢询試试詩诗話话該该詳详誌志認认誕诞語语誠诚誤误說说誰谁課课調调談谈請请諒谅論论諸诸諾诺謀谋謂谓謝谢謠谣謙谦講讲謹谨證证識识譜谱譯译議议護护譽誉讀读讓让讚赞豐丰貝贝貞贞負负財财貢贡貧贫貨货販贩貪贪貫贯責责貴贵買买貸贷費费貼贴貿贸賀贺資资賈贾賊贼賓宾賞赏賢贤賣卖賦赋質质賴赖賺赚賽赛贊赞贈赠贏赢趙赵趕赶趨趋跡迹躍跃車车軌轨軒轩軟软較较載载輔辅輕轻輛辆輝辉輩辈輪轮輯辑輸输轉转轟轰辭辞辦办辨辩辯辩邊边遼辽達达遷迁過过邁迈運运還还這这進进遠远違违連连遲迟選选遜逊遞递適适遭遭遺遗遙遥鄭郑鄰邻郵邮鄉乡醫医釋释針针釣钓銀银銅铜銘铭銳锐銷销鋒锋鋼钢錦锦錫锡錯错鍋锅鍛锻鍵键鍾钟鎮镇鏡镜鐵铁鑄铸鑒鉴長长門门閃闪閉闭閑闲間间閘闸鬧闹閣阁閥阀閱阅闊阔關关闡阐隊队陽阳陰阴陣阵階阶際际陸陆陳陈險险隨随隱隐隸隶隻只雞鸡離离難难雲云霧雾靜静鞏巩韓韩韻韵響响頁页頂顶項项順顺須须頌颂預预頑顽頓顿頗颇領领頭头頻频顆颗題题額额顏颜願愿顛颠顧顾顯显風风飄飘飛飞飢饥飯饭飲饮飽饱飾饰餅饼養养館馆馬马駐驻駕驾駛驶駝驼駿骏騎骑驅驱驕骄驚惊驛驿體体鬱郁魚鱼魯鲁鮮鲜鯨鲸鳥鸟鳳凤鳴鸣鴻鸿鵝鹅鶴鹤鷹鹰麗丽麥麦麵面黃黄黨党齒齿龍龙龜龟姫姬広广桜樱沢泽浜滨渋涩県县円圆竜龙仏佛図图鉄铁関关駅驿絵绘経经総总続续変变辺边伝传転转読读売卖発发滝泷縄绳齢龄霊灵様样両两歴历暦历労劳録录囲围営营栄荣塩盐応应仮假価价拡扩覚觉楽乐勧劝観观気气帰归偽伪戯戏拠据挙举駆驱軽轻芸艺撃击検检権权険险顕显験验厳严鉱矿済济斎斋剤剂桟栈賛赞歯齿児儿従从獣兽縦纵処处奨奖焼烧浄净譲让醸酿瀬濑斉齐摂摄専专戦战繊纤銭钱荘庄騒骚臓脏対对帯带択择単单団团弾弹遅迟鋳铸庁厅聴听逓递闘斗悩恼脳脑廃废払拂弁辩豊丰満满訳译薬药揺摇頼赖覧览猟猎緑绿涙泪隷隶練练錬炼"
@@ -126,6 +137,7 @@ export type SuggestIndex = {
   lat: Float64Array
   lng: Float64Array
   ranks: Uint8Array
+  size(id: number): number
   lists: KeyList[]
 }
 
@@ -138,7 +150,11 @@ export function openSuggestIndex(bytes: ArrayBuffer): SuggestIndex {
   const start = 12 + count * 8 + aliases * 2
   if (!count || count > 65536 || start >= bytes.byteLength) throw Error("Invalid SUG2 header")
   const data = new Uint8Array(bytes, 12)
-  const ranks = data.subarray(6 * count, 7 * count)
+  const packed = data.subarray(6 * count, 7 * count)
+  // The structured geocoder reads ranks directly in quarter steps. Keep
+  // that contract while the picker can use the finer packed population.
+  const ranks = packed.slice()
+  const size = (id: number) => suggestSize(packed[id])
   const decoder = new TextDecoder()
   const text = new Uint8Array(bytes, start)
   const first = text.indexOf(0), second = text.indexOf(0, first + 1)
@@ -160,6 +176,7 @@ export function openSuggestIndex(bytes: ArrayBuffer): SuggestIndex {
   const home = new Uint16Array(count), lat = new Float64Array(count), lng = new Float64Array(count)
   const origins = new Uint32Array(homes.length)
   for (let i = 0; i < count; i++) {
+    if (packed[i] < 64) ranks[i] = Math.round(size(i) * 4)
     const h = home[i] = data[i] | (data[count + i] << 8)
     if (h >= homes.length) throw Error("Invalid SUG2 region")
     const high = data[7 * count + i]
@@ -188,8 +205,8 @@ export function openSuggestIndex(bytes: ArrayBuffer): SuggestIndex {
     { length: count, key: (i: number) => folded[i] ??= foldSuggest(name(i)), id: (i: number) => i },
     { length: aliases, key, id: (i: number) => ids[i] },
   ]
-  const retained = bytes.byteLength + 2 * text.length + 112 * count + 44 * (homes.length + aliases)
-  return { name, homes, ranks, home, lat, lng, lists, bytes: retained }
+  const retained = bytes.byteLength + 2 * text.length + 113 * count + 44 * (homes.length + aliases) + 2 * 26 * 27 * 8
+  return { name, homes, ranks, size, home, lat, lng, lists, bytes: retained }
 }
 
 const regions: Record<string, string> = {
@@ -306,14 +323,15 @@ function lowerBound(list: KeyList, prefix: string, lo = 0, hi = list.length) {
   return lo
 }
 
-// First-letter edits probe every Latin initial. Cache only those 27 boundaries
-// so repeated searches skip the upper levels of both binary searches.
+// Edits to the first two letters generate many probes. Cache each Latin
+// bigram's boundaries lazily so warm searches often skip empty ranges.
 function correctionStart(list: KeyList, key: string) {
-  const first = key.charCodeAt(0) - 97
-  if (first < 0 || first > 25) return lowerBound(list, key)
-  const starts = list.starts ??= new Array<number>(27)
-  const lo = starts[first] ??= lowerBound(list, key[0])
-  const hi = starts[first + 1] ??= lowerBound(list, String.fromCharCode(98 + first), lo)
+  const first = key.charCodeAt(0) - 97, second = key.charCodeAt(1) - 97
+  if (first < 0 || first > 25 || second < 0 || second > 25) return lowerBound(list, key)
+  const starts = list.starts ??= new Array<number>(26 * 27)
+  const bucket = first * 27 + second
+  const lo = starts[bucket] ??= lowerBound(list, key.slice(0, 2))
+  const hi = starts[bucket + 1] ??= lowerBound(list, key[0] + String.fromCharCode(98 + second), lo)
   return lowerBound(list, key, lo, hi)
 }
 
@@ -342,11 +360,22 @@ function keyboardEdit(prefix: string, key: string) {
   if (adjacent[prefix[i]]?.includes(key[i])) return "neighbor"
 }
 
+function keyboardScore(edit: "swap" | "neighbor", size: number, key: string, length: number) {
+  // Once both corrections are large cities, the quality of the completion
+  // matters more than another order of magnitude of population.
+  const weight = size - (edit === "swap" ? 0.9 : 0.75) * Math.max(0, size - 5.5)
+  if (edit === "swap") return weight + 2.7 - 0.1 * Math.min(4, key.length - length)
+  // Give a multiword completion credit up to the next word's initial.
+  // Substituting one of only four letters is particularly ambiguous.
+  const space = key.indexOf(" ")
+  const end = space < 0 ? key.length : Math.min(key.length, space + 2)
+  return weight + (length === 4 ? 0.1 : 1.6) + Math.min(1, length / end) + (length === key.length ? 0.05 : 0)
+}
+
 // Inside the two-letter bucket, the first mismatch leaves four possible
 // alignments. Check the unchanged tail without allocating suffix strings.
-function editedLength(prefix: string, key: string) {
+function editedLength(prefix: string, key: string, i = 2) {
   if (key.length < prefix.length - 1) return 0
-  let i = 2
   while (i < prefix.length && key[i] === prefix[i]) i++
   if (i === prefix.length) return 0
   if (transposed(prefix, key, i) || matchesTail(prefix, key, i + 1, 0)) return prefix.length
@@ -354,10 +383,36 @@ function editedLength(prefix: string, key: string) {
   return matchesTail(prefix, key, i + 1, -1) ? prefix.length - 1 : 0
 }
 
-const sounds = ["ph f", "c k", "s z", "ie ei", "ae a", "ue u", "oe o"].flatMap((pair) => {
+// Only on long misses. Try each alignment at the first mismatch and leave
+// the second edit to the same tail check as a regular correction.
+function twoEditLength(prefix: string, key: string) {
+  if (key.length < prefix.length - 2) return 0
+  let i = 3
+  while (i < prefix.length && key[i] === prefix[i]) i++
+  if (i === prefix.length || i === key.length) return 0
+  const left = prefix.slice(0, i), right = prefix.slice(i + 1)
+  return editedLength(left + key[i] + right, key, i + 1) ||
+    editedLength(left + right, key, i) ||
+    editedLength(left + key[i] + prefix.slice(i), key, i + 1) ||
+    (prefix[i + 1] === key[i] && prefix[i] === key[i + 1]
+      ? editedLength(left + key[i] + prefix[i] + right.slice(1), key, i + 2) : 0)
+}
+
+function phonetic(key: string) {
+  return key.replace(/ph/g, "f").replace(/c(?=[eiy])|z/g, "s").replace(/[cq]/g, "k").replace(/([a-z])\1+/g, "$1")
+}
+
+const sounds = ["ph f", "ie ei", "ae a", "ue u", "oe o"].flatMap((pair) => {
   const [a, b] = pair.split(" ")
   return [[a, b], [b, a]]
 })
+const initials: Record<string, string> = { c: "kszq", s: "cz", z: "sc", k: "cq", q: "ck" }
+
+function soundChanges(prefix: string, visit: (key: string) => void) {
+  for (const [a, b] of sounds) {
+    for (let i = prefix.indexOf(a); i >= 0; i = prefix.indexOf(a, i + 1)) visit(prefix.slice(0, i) + b + prefix.slice(i + a.length))
+  }
+}
 
 function corrections(prefix: string, visit: (key: string) => void) {
   // Edits touching either of the first two letters cross bucket boundaries.
@@ -370,23 +425,49 @@ function corrections(prefix: string, visit: (key: string) => void) {
       if (!i || c !== prefix[i]) visit(left + c + prefix.slice(i))
     }
   }
-  for (const [a, b] of sounds) {
-    for (let i = prefix.indexOf(a); i >= 0; i = prefix.indexOf(a, i + 1)) visit(prefix.slice(0, i) + b + prefix.slice(i + a.length))
+  soundChanges(prefix, visit)
+}
+
+// Scan canonical towns only. A spelling change that crosses the three-letter
+// boundary spends one edit before the scan. Cap probes for repetitive input.
+function recoverTowns(index: SuggestIndex, prefix: string, visit: (id: number, key: string, end: number) => void) {
+  const main = index.lists[0]
+  let probes = 0
+  function recover(input: string) {
+    if (++probes > 8) return
+    const anchor = input.slice(0, 3)
+    for (let i = lowerBound(main, anchor); i < main.length; i++) {
+      const key = main.key(i)
+      if (!key.startsWith(anchor)) break
+      if (index.ranks[i] >= 64) continue
+      const end = input === prefix ? twoEditLength(input, key) : editedLength(input, key, 3)
+      if (end) visit(i, key, end)
+    }
   }
+  recover(prefix)
+  for (const c of initials[prefix[0]] ?? "") recover(c + prefix.slice(1))
+  soundChanges(prefix, recover)
 }
 
 export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery, options: SuggestIndexOptions = {}): SuggestCandidate[] {
-  const { placePrefix: prefix, contextPrefix, hasTrailingSpace } = query
+  const { placePrefix, contextPrefix, hasTrailingSpace } = query
+  // Folding trims trailing punctuation. An explicit hyphen or apostrophe is
+  // evidence that the user has started a compound name.
+  const prefix = placePrefix && /[-'’]$/.test(query.placeRaw) ? placePrefix + " " : placePrefix
   const { limit = 5, countries, bbox, kinds, near, radiusKm } = options
   if (radiusKm !== undefined && (!Number.isFinite(radiusKm) || radiusKm <= 0)) throw new RangeError("radiusKm must be finite and positive")
   if (!prefix || limit <= 0 || !Number.isFinite(limit)) return []
   const { name, home, homes, lat, lng, ranks, lists } = index
   const hits = new Map<number, SuggestCandidate>()
   const shortPrefix = !countries && !hasTrailingSpace && /^[a-z]{2,4}$/.test(prefix)
+  const localPrefix = shortPrefix && !!near && radiusKm !== undefined
+  const marked = /[^\x00-\x7f]/.test(query.placeRaw) ? query.placeRaw.toLowerCase() : ""
+  const separator = query.placeRaw.search(/[- '’]/)
   // For a single letter, thousands of hits can share a prefix. Once enough
   // distinct winners exist, discard lower scores before allocating records.
-  let floor = -Infinity, bestExact = -Infinity, strongPrefix = false
-  function consider(id: number, key: string, consumed: number, typo: boolean, alias: boolean) {
+  let floor = -Infinity, bestExact = -Infinity, strongPrefix = false, strongTown = false, exactWholeTown = false
+  function consider(id: number, key: string, consumed: number, edits: 0 | 1 | 2, alias: boolean) {
+    const typo = edits > 0
     if (typo && key.length <= 3) return
     const rank = ranks[id], kind = suggestKinds[rank >>> 6]
     if (kinds && !kinds.has(kind)) return
@@ -397,21 +478,36 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
       const [w, s, e, n] = bbox
       if (y < s || y > n || (w <= e ? x < w || x > e : x < w && x > e)) return
     }
-    const size = (rank & 63) / 4
-    const popularity = kind === "country" ? Math.min(size, 6.8) - 0.6 : kind === "area" ? size - 1.3 : size
     const whole = consumed === key.length, word = key[consumed] === " "
+    const localShort = localPrefix && !whole
+    const size = index.size(id)
+    // Complete names and scoped results compete with quarter-step pack scores.
+    const fine = localShort || (!near && (typo || (shortPrefix && !whole)))
+    const popularity = kind === "country" ? Math.min(size, 6.8) - 0.6 : kind === "area" ? size - 1.3
+      : fine ? size : (rank & 63) / 4
     const short = consumed <= 4 && !near
     const match = whole ? (short ? 2.3 : 4) : 1 + 2 * consumed / key.length
     let score = popularity + match + (word ? (hasTrailingSpace ? 2 : 0.3) : 0)
     // For a short global prefix, completion fraction favours short names.
     // Give population more weight and discount broad regions and translations.
-    if (shortPrefix && !typo && !whole) {
-      if (!alias && kind === "town") score = popularity + 1.55 + 1.2 * consumed / key.length
-      else if (kind !== "sight") score -= 0.9
+    // A short first word alone carries little information about the rest
+    // of a compound name, especially before the user types a separator.
+    const firstWord = separator < 0 && (word || key[consumed + 1] === " ")
+    if (shortPrefix && !typo && consumed === prefix.length) {
+      const primary = kind === "town" && (!alias || (/[aou]e/.test(prefix) && key.replace(/([aou])e/g, "$1") === lists[0].key(id)))
+      if (primary && !whole) {
+        score = near && !localShort ? popularity + 1.55 + 1.2 * consumed / key.length
+          : popularity + 2.2 + 0.1 * consumed / key.length
+        if (localShort) {
+          if (key.includes(" ")) score -= 0.2
+          if (!name(id).toLowerCase().startsWith(prefix)) score -= 0.35
+        } else if (firstWord) score -= 0.2
+      } else if (!whole && kind !== "sight") score -= 0.9
+      else if (localShort && !whole) score -= 0.5
     }
     // A compact match competes with literal prefixes, but a joined fragment
     // of a landmark's alias shouldn't get the full-name bonus.
-    if (!typo && consumed > prefix.length) score -= alias && kind === "sight" ? 3 : 0.8
+    if (!typo && consumed > prefix.length) score -= alias && kind === "sight" ? 3 : whole && kind === "town" ? 0.4 : 0.8
     if (alias) {
       if (whole && short) {
         if (kind === "country") score += key === "uk" ? 1.2 : key === "usa" || key === "uae" ? 0.6 : -1.9
@@ -424,26 +520,39 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     // A university alias is useful for discovery, but the town itself wins
     // when the user types its name (Cambridge, Oxford, London).
     if (kind === "sight" && whole && /^University of /i.test(name(id)) && !key.startsWith("university ")) score -= 1.5
-    if (whole && kind === "town" && (contextPrefix || consumed === 4)) score += 0.75
+    if (whole && kind === "town" && (contextPrefix || (consumed === 4 && !localShort))) score += 0.75
+    if (!near && !typo && !alias && marked && name(id).toLowerCase().startsWith(marked)) score += 1
+    if (!near && !typo && whole && !alias && kind === "town" && consumed > 4) score += 0.35
+    // Country packs also return airports as towns. Prefer the landmark
+    // record once the query identifies more than the city alone.
+    if (!typo && !alias && kind === "sight" && consumed * 2 >= key.length && /\bairport$/.test(key)) score += 1
     if (near) {
       const km = distance(near, { lat: y, lng: x })
       if (radiusKm !== undefined && km > radiusKm) return
       // Proximity is most useful for distinguishing complete namesakes.
-      score += (whole ? 5 : 4) / (1 + km / 30)
+      score += localShort ? 0.3 * (1 - km / radiusKm) : (whole ? 5 : 4) / (1 + km / 30)
       if (alias && kind === "sight") score -= 0.8
     }
-    if (typo) {
+    if (edits === 2) {
+      score -= phonetic(prefix) === phonetic(key.slice(0, consumed)) ? 3 : 4
+    } else if (typo) {
       // A dropped double letter still completes a word (Eifel → Eiffel Tower).
-      const doubled = word && consumed === prefix.length + 1 && key.slice(0, consumed).replace(/(.)\1/, "$1") === prefix
-      if (doubled && !near) score = popularity + 3.1
+      const doubled = (word || (whole && !alias)) && consumed === prefix.length + 1 && key.slice(0, consumed).replace(/(.)\1/, "$1") === prefix
+      if (doubled && !near) score = popularity + (whole ? 3.4 : 3.1)
       else {
         const edit = !near && kind === "town" && consumed === prefix.length && keyboardEdit(prefix, key)
         if (edit) {
-          // A swap preserves all typed letters. Substitutions are particularly
-          // ambiguous on short inputs, where one letter changes a quarter of the query.
-          const penalty = edit === "swap" ? 0.2 : consumed === 4 ? 1.8 : 0.8
-          score = popularity + 1.9 + (whole ? 1.4 : 1.1 * consumed / key.length) - penalty
-          if (strongPrefix) score -= 1.2
+          score = keyboardScore(edit, popularity, key, consumed)
+          if (alias && !whole) score -= 1
+          if (strongPrefix) {
+            // A complete first word or a strong literal stem is better
+            // evidence than a substitution. Swaps retain every letter.
+            if (separator >= 0 || countries || (consumed > 4 && strongTown)) score -= 1.2
+            else score -= edit === "swap" ? 0.1 : 0.35
+          }
+          if (exactWholeTown && bestExact > -Infinity) score = Math.min(score, bestExact - 0.01)
+          if (separator >= 0 && name(id)[separator] === query.placeRaw[separator]) score += 0.15
+          if (edit === "swap" && firstWord) score -= 0.2
         } else {
           score -= 2.4
           if (bestExact > -Infinity) score = Math.min(score, bestExact - 0.01)
@@ -458,7 +567,9 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
     if (contextPrefix && !contextBonus(hit, contextPrefix)) return
     if (!typo) {
       bestExact = Math.max(bestExact, score)
-      strongPrefix ||= whole || size >= 5.5 || !!countries
+      strongPrefix ||= whole || popularity >= 5.5 || !!countries
+      strongTown ||= kind === "town" && !alias && (whole || popularity >= 5.5)
+      exactWholeTown ||= kind === "town" && !alias && whole
     }
     hits.set(id, hit)
     if (!contextPrefix && hits.size === Math.max(64, limit * 4)) {
@@ -473,7 +584,7 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
         const value = list.key(i)
         if (!value.startsWith(key)) break
         const end = match === "compact" ? compactEnd(value, prefix) : key.length
-        if (end) consider(list.id(i), value, end, match === "typo", list !== lists[0])
+        if (end) consider(list.id(i), value, end, match === "typo" ? 1 : 0, list !== lists[0])
       }
     }
   }
@@ -499,13 +610,16 @@ export function querySuggestIndex(index: SuggestIndex, query: ParsedSuggestQuery
         const key = list.key(i)
         if (!key.startsWith(bucket)) break
         const length = editedLength(prefix, key)
-        if (length) consider(list.id(i), key, length, true, alias)
+        if (length) consider(list.id(i), key, length, 1, alias)
       }
+    }
+    if (!hits.size && prefix.length >= 7 && prefix.length <= 40 && !/\d/.test(prefix) && (!kinds || kinds.has("town"))) {
+      recoverTowns(index, prefix, (id, key, end) => consider(id, key, end, 2, false))
     }
   }
   const ranked = contextPrefix ? applyContextFilter([...hits.values()], contextPrefix) : [...hits.values()].sort((a, b) => b.score - a.score)
   const kept = dedupeSuggestions(ranked, limit)
-  for (const hit of kept) hit.highlights = highlightPrefix(hit.name, prefix)
+  for (const hit of kept) hit.highlights = highlightPrefix(hit.name, placePrefix)
   return kept
 }
 

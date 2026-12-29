@@ -105,7 +105,13 @@ function checkPicker() {
   const correct = picker.length - misses.length
   const correctSwaps = swaps.filter(row => !misses.includes(row)).length
   console.log("picker: %d/50 top 1, %d/%d swaps, misses: %j", correct, correctSwaps, swaps.length, misses.map(([q]) => q))
-  assert.ok(correct / picker.length >= 0.95 && correctSwaps / swaps.length >= 0.95)
+  assert.deepEqual(misses, [])
+  for (const [query, name] of [
+    ["Philidelphia", "Philadelphia"], ["Albuqerque", "Albuquerque"], ["Cincinatti", "Cincinnati"],
+    ["Filidelphia", "Philadelphia"], ["Philedelfia", "Philadelphia"], ["San Fransic", "San Francisco"],
+    ["Sincinati", "Cincinnati"], ["Qalgery", "Calgary"],
+  ]) assert.equal(suggest(query)[0]?.name, name, query)
+  assert.deepEqual(suggest("Cincinatti", { country: "FR" }), [])
   assert.equal(suggest("Parsi")[0]?.name, "Paris")
   const [misspelled] = suggest("San Fransisco")
   assert.equal(misspelled?.name, "San Francisco")
