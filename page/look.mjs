@@ -123,6 +123,51 @@ async function verifyBuiltSite() {
   }
 }
 
+function makeExifJpeg(lat, lng, le = true) {
+  const tiffSize = 128
+  const buf = Buffer.alloc(2 + 2 + 2 + 6 + tiffSize + 2)
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+  view.setUint16(0, 0xFFD8)
+  view.setUint16(2, 0xFFE1)
+  view.setUint16(4, 2 + 6 + tiffSize)
+  buf.write("Exif\0\0", 6, "ascii")
+  const tiff = 12
+  view.setUint16(tiff, le ? 0x4949 : 0x4D4D)
+  view.setUint16(tiff + 2, 42, le)
+  view.setUint32(tiff + 4, 8, le)
+  // IFD0: 1 entry pointing to GPS IFD at offset 26
+  view.setUint16(tiff + 8, 1, le)
+  view.setUint16(tiff + 10, 0x8825, le)
+  view.setUint16(tiff + 12, 4, le)
+  view.setUint32(tiff + 14, 1, le)
+  view.setUint32(tiff + 18, 26, le)
+  // GPS IFD at offset 26: 4 entries (LatRef, Lat, LngRef, Lng)
+  const gps = tiff + 26
+  view.setUint16(gps, 4, le)
+  const writeEntry = (idx, tag, type, count, val, isAscii = false) => {
+    const e = gps + 2 + idx * 12
+    view.setUint16(e, tag, le)
+    view.setUint16(e + 2, type, le)
+    view.setUint32(e + 4, count, le)
+    if (isAscii) view.setUint8(e + 8, val.charCodeAt(0))
+    else view.setUint32(e + 8, val, le)
+  }
+  writeEntry(0, 1, 2, 2, lat < 0 ? "S" : "N", true)
+  writeEntry(1, 2, 5, 3, 80)
+  writeEntry(2, 3, 2, 2, lng < 0 ? "W" : "E", true)
+  writeEntry(3, 4, 5, 3, 104)
+  const writeDms = (pos, degVal) => {
+    const abs = Math.abs(degVal), d = Math.floor(abs), m = Math.floor((abs - d) * 60), s = Math.round(((abs - d) * 60 - m) * 60 * 1000)
+    view.setUint32(tiff + pos, d, le); view.setUint32(tiff + pos + 4, 1, le)
+    view.setUint32(tiff + pos + 8, m, le); view.setUint32(tiff + pos + 12, 1, le)
+    view.setUint32(tiff + pos + 16, s, le); view.setUint32(tiff + pos + 20, 1000, le)
+  }
+  writeDms(80, lat)
+  writeDms(104, lng)
+  view.setUint16(tiff + tiffSize, 0xFFD9)
+  return buf
+}
+
 async function verify(origin, config) {
   const page = await browser.newPage(config)
   const name = config.viewport.width + "-" + config.colorScheme
@@ -359,17 +404,29 @@ async function verify(origin, config) {
       await wait(() => document.querySelector("#world").dataset.view.endsWith(",1"))
       await el("closer").click()
       await wait(() => document.querySelector("#world").dataset.view.endsWith(",2"))
+      assert.match(await text("scale"), /^\d+(?:\.\d+)? (?:km|m)$/, "Expected finite scale bar on normal zoom")
       await el("wider").click()
       await wait(() => document.querySelector("#world").dataset.view.endsWith(",1"))
       await page.locator("summary").click()
       assert.match(await text("ledger"),/suggest +[\d,]+ B/)
       await page.locator("summary").click()
     }
-    // Typo-tolerant typeahead ("San Frans" -> "San Francisco")
+    // Bolded prefix highlights for "San Fran" + typo-tolerant typeahead ("San Frans" -> "San Francisco")
+    await input.fill("")
+    await input.pressSequentially("San Fran", { delay: 14 })
+    const hlOptions = page.getByRole("listbox").getByRole("option")
+    await hlOptions.first().waitFor({ state: "visible", timeout: 4000 })
+    assert.equal(await hlOptions.first().locator("b").textContent(), "San Francisco")
+    assert.equal(await hlOptions.first().locator("b mark").textContent(), "San Fran")
+    const markWeight = await hlOptions.first().locator("b mark").evaluate(n => Number(getComputedStyle(n).fontWeight))
+    assert(markWeight >= 600, "Expected bold <mark> highlight, got font-weight " + markWeight)
+    await input.press("Escape")
+
     await page.getByRole("button", { name: "San Frans", exact: true }).click()
     const typoOptions = page.getByRole("listbox").getByRole("option")
     await typoOptions.first().waitFor({ state: "visible", timeout: 4000 })
     assert.equal(await typoOptions.first().locator("b").textContent(), "San Francisco")
+    assert.equal(await typoOptions.first().locator("b mark").textContent(), "San Fran")
     await input.press("Escape")
 
     // Structured autocomplete ("Springfield, IL" -> Springfield, Illinois at #1)
@@ -440,6 +497,19 @@ async function verify(origin, config) {
     assert(JSON.parse(await text("json")).landmarks.length > 0)
     await shot("-sights")
     await el("batchTab").click()
+    // Default messy CRM rows showcase exact, fuzzy, unmatched status pills + IANA timezone pills
+    await el("run").click()
+    await wait(() => !document.querySelector("#download").disabled)
+    assert.match(await text("report"), /7 rows · 5 matched · 2 unmatched/)
+    const defaultStatuses = await page.locator("#preview tbody .status-pill").allTextContents()
+    assert(defaultStatuses.includes("exact"), JSON.stringify(defaultStatuses))
+    assert(defaultStatuses.includes("fuzzy"), JSON.stringify(defaultStatuses))
+    assert(defaultStatuses.includes("unmatched"), JSON.stringify(defaultStatuses))
+    const defaultZones = await page.locator("#preview tbody .timezone").allTextContents()
+    assert(defaultZones.includes("America/Los_Angeles"), JSON.stringify(defaultZones))
+    assert(defaultZones.includes("Asia/Tokyo"), JSON.stringify(defaultZones))
+    assert(defaultZones.includes("Europe/London"), JSON.stringify(defaultZones))
+    await layout()
     await el("paste").fill("Lyon, France\nTokyo\nAudi 80331")
     await el("run").click()
     await wait(() => !document.querySelector("#download").disabled)
@@ -541,9 +611,97 @@ async function verify(origin, config) {
       assert.equal(await el("card").locator(".timezone").textContent(),zone)
       await layout()
     }
+    // Sample GPX route button plots London -> Paris -> Geneva with 0 B uploaded
+    const gpxReqs = requests.length
+    const beforeGpx = await turn()
+    await el("sampleGpx").click()
+    await changed(beforeGpx, "reverse")
+    const gpxCard = await text("card")
+    assert.match(gpxCard, /London → Paris → Geneva/)
+    assert.match(gpxCard, /0 B uploaded/i)
+    assert.match(gpxCard, /3 countries \(GB, FR, CH\)/)
+    const gpxZones = await el("card").locator(".timezone").allTextContents()
+    assert.deepEqual(gpxZones, ["Europe/London", "Europe/Paris", "Europe/Zurich"])
+    assert.equal(requests.length, gpxReqs, "Sample GPX route attempted a network request")
+    await wait(() => document.querySelector("#world").dataset.route === "9")
+    const gpxScale = await text("scale")
+    assert.match(gpxScale, /^\d+(?:\.\d+)? (?:km|m)$/, "Expected finite scale bar on GPX route, got " + gpxScale)
+    assert(!/Infinity|NaN/i.test(gpxScale), "Invalid scale bar: " + gpxScale)
+    if (name === "1440-light" || name === "375-light") {
+      await shot("-gpx")
+    }
+    await layout()
+
+    // Dropping a real binary JPEG with EXIF GPS resolves Tokyo (Asia/Tokyo) locally with 0 B uploaded
+    const exifReqs = requests.length
+    const beforeExif = await turn()
+    await el("geoFile").setInputFiles({
+      name: "tokyo-photo.jpg",
+      mimeType: "image/jpeg",
+      buffer: makeExifJpeg(35.6586, 139.7454, config.colorScheme !== "dark"),
+    })
+    await changed(beforeExif, "reverse")
+    assert.match(await text("card"), /Tokyo/)
+    assert.match(await text("card"), /EXIF · 0 B uploaded/i)
+    assert.equal(await el("card").locator(".timezone").textContent(), "Asia/Tokyo")
+    assert.equal(requests.length, exifReqs, "EXIF JPEG lookup attempted a network request")
+    await layout()
+
+    // Cold unvisited-country EXIF photo (Sydney, AU) must resolve locally with 0 B and never fetch AU.bin or AU-sights.bin
+    const coldExifReqs = requests.length
+    const beforeColdExif = await turn()
+    await el("geoFile").setInputFiles({
+      name: "sydney-photo.jpg",
+      mimeType: "image/jpeg",
+      buffer: makeExifJpeg(-33.8688, 151.2093, config.colorScheme === "dark"),
+    })
+    await changed(beforeColdExif, "reverse")
+    assert.match(await text("card"), /Sydney/)
+    assert.match(await text("card"), /EXIF · 0 B uploaded/i)
+    assert.equal(await el("card").locator(".timezone").textContent(), "Australia/Sydney")
+    assert.equal(requests.length, coldExifReqs, "Cold AU EXIF photo leaked a network request: " + requests.slice(coldExifReqs).join(", "))
+    assert(!requests.some(u => /\/AU(?:-sights)?\.bin$/.test(u)), "Cold EXIF photo downloaded AU country/sights pack")
+    await layout()
+
+    if (name === "1440-light") {
+      // Strict EXIF ref check: missing/invalid GPSLatitudeRef must be rejected instead of defaulting to N/E
+      const badExif = makeExifJpeg(35.6586, 139.7454, true)
+      badExif[12 + 26 + 2 + 8] = 0 // corrupt GPSLatitudeRef ('N' -> '\0')
+      const beforeBadExif = await turn()
+      await el("geoFile").setInputFiles({ name: "bad-ref.jpg", mimeType: "image/jpeg", buffer: badExif })
+      await changed(beforeBadExif, "reverse")
+      assert.match(await text("card"), /No GPS EXIF found/)
+
+      // Strict GPX attribute check: missing lat/lon must not coerce to 0°
+      const beforeBadGpx = await turn()
+      await el("geoFile").setInputFiles({
+        name: "missing-attrs.gpx",
+        mimeType: "application/gpx+xml",
+        buffer: Buffer.from('<gpx><trk><trkseg><trkpt lat="" lon="10"/><trkpt lon="20"/></trkseg></trk></gpx>'),
+      })
+      await changed(beforeBadGpx, "error")
+      assert.match(await text("card"), /No <trkpt>/)
+
+      // Dateline-crossing GPX route must fit the shorter Pacific arc near ±180° instead of spanning the whole world
+      const beforeDateline = await turn()
+      await el("geoFile").setInputFiles({
+        name: "pacific.gpx",
+        mimeType: "application/gpx+xml",
+        buffer: Buffer.from('<gpx><trk><trkseg><trkpt lat="-18.1416" lon="178.4419"/><trkpt lat="-13.8333" lon="-171.7514"/></trkseg></trk></gpx>'),
+      })
+      await changed(beforeDateline, "reverse")
+      await wait(() => document.querySelector("#world").dataset.route === "2")
+      const [, datelineLng, datelineZoom] = (await el("world").getAttribute("data-view")).split(",").map(Number)
+      assert(Math.abs(datelineLng) > 160 && datelineZoom > 5, "Expected Pacific dateline framing, got lng=" + datelineLng + " zoom=" + datelineZoom)
+    }
+
+    const beforePick = await turn()
     await el("pickerTab").click()
+    await changed(beforePick, "forward")
     await el("near").click()
     assert.equal(await el("near").getAttribute("aria-pressed"),"true")
+    await el("list").getByRole("option").first().waitFor({ state: "visible", timeout: 4000 })
+    assert(await el("list").locator(".dist").count() > 0, "Expected distanceKm pill when Near pin is active")
     assert.match(await text("snippet"),/"near"/)
     await input.press("Escape")
     await el("near").click()

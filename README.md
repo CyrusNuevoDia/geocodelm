@@ -4,8 +4,8 @@ Geocode telemetry and photos, enrich CRM exports, or build a location picker wit
 
 | Install | What you get |
 | --- | --- |
-| `@geocodelm/autocomplete` | A standalone global index for location pickers, with GeoJSON, MapLibre and Leaflet adapters. |
-| `@geocodelm/reverse` | A standalone offline map for GPS points, mobile telemetry and photo libraries. |
+| `@geocodelm/autocomplete` | A global index, a headless combobox and adapters for GeoJSON, MapLibre and Leaflet. |
+| `@geocodelm/reverse` | An offline map for GPS points, EXIF photos, GPX tracks and GeoJSON. |
 | `@geocodelm/forward` | A world model, structured and free-text lookup, batch CLI, map adapters and Google / Mapbox v6 compatibility. |
 | `@geocodelm/data` | All 250 country packs and three separate sights files for offline use with forward. |
 
@@ -14,18 +14,26 @@ Node and Bun read bundled files locally. In browsers and Workers, serve or bind 
 ## GPS points and photos
 
 ```ts
-import { reverseGeocode, reverseGeocodeBatch } from "@geocodelm/reverse"
+import * as reverse from "@geocodelm/reverse"
+import { reverseExifPhoto, enrichGpxTrack, enrichGeoJson } from "@geocodelm/reverse/telemetry"
 
-const tokyo = await reverseGeocode(35.6895, 139.6917)
+const tokyo = await reverse.reverseGeocode(35.6895, 139.6917)
 console.log(tokyo?.name, tokyo?.timezone) // Tokyo Asia/Tokyo
 
-const photos = await reverseGeocodeBatch([
-  { lat: 48.8584, lng: 2.2945 },
-  { lat: 0, lng: 0 },
-])
+const places = await reverse.reverseGeocodeBatch({
+  lats: new Float64Array([48.8584, 35.6895]),
+  lngs: new Float64Array([2.2945, 139.6917]),
+})
+
+// Pass JPEG bytes, GPX text or a GeoJSON Feature or FeatureCollection.
+const photo = await reverseExifPhoto(reverse, jpegBytes)
+const track = await enrichGpxTrack(reverse, gpxText)
+const enriched = await enrichGeoJson(reverse, geojson)
 ```
 
-Results stay in input order. A point at sea can return `null`. The coordinates on a hit usually describe the locality centre, while the time zone uses the original point. For nearby landmarks, install reverse alongside forward and data, then call forward's `reverseGeocode` with `{ landmarks: "load" }`.
+Use `extractExifGps(jpegBytes)` from `./telemetry` for coordinates alone. `reverseExifPhoto` adds the place, and `enrichGpxTrack` returns the points plus a summary of stops, countries and time zones.
+
+The [telemetry benchmark](bench/reverse-telemetry.ts) measured **828,000 points/s** on warm 100,000-point batches with separate `Float64Array` columns. You can also pass interleaved latitude/longitude pairs in a `Float32Array` or `Float64Array`, or an array of `{ lat, lng }` objects. Results stay in input order. A point at sea can return `null`. The coordinates on a hit usually describe the locality centre, while the time zone uses the original point. For nearby landmarks, install reverse alongside forward and data, then call forward's `reverseGeocode` with `{ landmarks: "load" }`.
 
 ## CRM and ETL
 
@@ -51,17 +59,18 @@ await geocodeBatch([
 ], { concurrency: 4 })
 ```
 
-`geocode(string | StructuredQuery)` and `candidates` accept `street`, `city`, `locality`, `region`, `postcode` and `country`. The SDK uses `city ?? locality` and accepts a country code or full name in the object. A conflicting region or postcode returns `null`, or `[]` from `candidates`. Structured candidates contain at most one validated hit. `matchCode` reports `exact`, `fuzzy`, `inferred` or `not_applicable` for each component and an edit count for the name.
+`geocode(string | StructuredQuery)` and `candidates` accept `street`, `city`, `locality`, `region`, `postcode` and `country`. Structured rows accept full country names, ISO-2 or ISO-3 codes and US ZIP+4 postcodes such as `94105-1234`. A conflicting region or postcode returns `null`, or `[]` from `candidates`. Structured candidates contain at most one validated hit. `matchCode` reports `exact`, `fuzzy`, `inferred` or `not_applicable` for each component and an edit count for the name.
+
+`geocodeBatch` looks up duplicate rows once and preserves input order. On a [5,000-row CRM export](bench/crm-batch.ts), the SDK and CLI processed **7,000–7,800 rows/s** and matched **98.6%** of the 4,250 valid rows. They returned no false positives on 500 junk rows (such as `Remote`) or 250 contradictory addresses.
 
 Give bare postcodes a country hint and keep leading zeros by passing strings. The default confidence cutoff is 0.2, or 0.05 with a country hint. Set `minConfidence` to change it. The `country` option takes a two-letter code and includes Puerto Rico for the US. Use `countries: ["US"]` for a strict filter.
 
 ### Streaming CLI
 
-Forward installs the `geocodelm` executable. Run it with `npx --no-install` from your project. CSV output preserves the original columns and appends the result fields, ending in `geocodelm_timezone`. JSONL adds a `geocodelm` object or `null`. Summaries go to stderr.
+Forward installs the `geocodelm` executable. Run it with `npx --no-install` from your project. The CLI detects structured CSV headers such as `city,state,postal_code,country` and falls back to `location` for free-text rows. It preserves the input columns and appends result fields, including `geocodelm_timezone` and, for forward lookups, `geocodelm_match`. JSONL adds a `geocodelm` object or `null`. Summaries go to stderr.
 
 ```sh
-npx --no-install geocodelm batch contacts.csv --city-column=city --region-column=state \
-  --postcode-column=zip --country-column=country > enriched.csv
+npx --no-install geocodelm batch contacts.csv > enriched.csv
 npx --no-install geocodelm batch leads.jsonl --street-field=line1 --city-field=town \
   --region-field=state --postcode-field=zip --country-field=cc > enriched.jsonl
 npx --no-install geocodelm batch customers.csv --column=address --country-column=cc
@@ -76,14 +85,22 @@ Use `--field` for free-text JSONL. Supplying any street, city, region or postcod
 
 ```ts
 import { suggest, preload } from "@geocodelm/autocomplete"
-import { placesToFeatureCollection } from "@geocodelm/autocomplete/geojson"
+import { createLocationPicker } from "@geocodelm/autocomplete/combobox"
 
 await preload()
-const hits = await suggest("San Fr", { near: { lat: 37.78, lng: -122.42 }, limit: 5 })
-const features = placesToFeatureCollection(hits)
+const picker = createLocationPicker({ suggest }, {
+  near: { lat: 39.8, lng: -89.65 },
+  filter: { radiusKm: 50 },
+})
+picker.subscribe(() => console.log(picker.getState().items))
+picker.setQuery("Springfield")
 ```
 
-`near` biases ranking while `bbox` excludes out-of-bounds results. The standalone picker searches one global index. For postcode suggestions or more local coverage, use `suggest` from forward with country packs and a `country` hint or `loadPacks: true`.
+Both autocomplete and forward export a **2.3 KB** headless WAI-ARIA picker (minified and Brotli-compressed) at `./combobox`. Bind its input, listbox and option props to your elements and forward key events to `onKeyDown`. Warm global index searches measured **0.2 ms p95**.
+
+`suggest("Tokoy")` handles the transposition and returns Tokyo first. Each result’s `highlights` contains half-open UTF-16 ranges into `name`, or an empty array when the spelling doesn't match. `near` biases ranking. Add `radiusKm` to exclude results beyond that great-circle distance, or use `bbox` for a rectangle.
+
+The standalone picker searches one global index. For postcode suggestions or more local coverage, use `suggest` from forward with country packs and a `country` hint or `loadPacks: true`.
 
 Both packages export `createMapLibreGeocoder` from `./maplibre`, `createLeafletGeocoder` from `./leaflet` and point converters from `./geojson`. The standalone adapters use prefix search for selections and return no reverse results. Use forward with the reverse peer for maps that need reverse lookup.
 
@@ -285,7 +302,7 @@ The code is **MIT** licensed (`LICENSE`). Bundled geographic data carries upstre
 
 | Path | Contents |
 | --- | --- |
-| [`packs/`](packs/NOTES.md) | Country packs, router, sights, SDK, adapters (`geojson`, `maplibre`, `leaflet`, `compat`), and CLI |
+| [`packs/`](packs/NOTES.md) | Country packs, router, sights, SDK, adapters (`combobox`, `telemetry`, `geojson`, `maplibre`, `leaflet`, `compat`), and CLI |
 | `reverse/final2/` | Reverse-geocoding WASM engine and maps (5 MB in the reverse package) |
 | `forward/final/` | Single-file worldwide fallback models (2 MB ships as fallback) |
 | [`bench/`](bench/README.md) | Sealed address, world, autocomplete, abstention, reverse, and `workerd` memory benchmarks |

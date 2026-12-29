@@ -10,7 +10,8 @@ const root = fileURLToPath(new URL("../", import.meta.url))
 const repoRoot = resolve(root, "../..")
 const manifest = join(dist, "package.json")
 const pkg = JSON.parse(readFileSync(manifest, "utf8"))
-const adapters = ["geojson", "maplibre", "leaflet", "compat"]
+const picker = ["geojson", "maplibre", "leaflet", "combobox"]
+const forwardAdapters = [...picker, "compat"]
 
 const MIT_LICENSE = `MIT License
 
@@ -64,7 +65,7 @@ function declarations(entry: string) {
   ).join("\n") + "\n"
 }
 
-for (const name of adapters) {
+for (const name of [...forwardAdapters, "telemetry"]) {
   const entry = join(root, "adapters", name + ".ts")
   bundle(entry, name)
   writeFileSync(join(dist, name + ".d.ts"), declarations(entry))
@@ -129,7 +130,7 @@ function packages() {
   const mapPeers = ["@maplibre/maplibre-gl-geocoder", "leaflet"]
   const entry = { types: "./index.d.ts", default: "./index.js" }
   const worker = { workerd: { types: "./worker.d.ts", default: "./worker.js" }, ...entry }
-  const picker = adapters.filter(name => name !== "compat")
+  const subpaths = (names: string[]) => Object.fromEntries(names.map(n => ["./" + n, pkg.exports["./" + n]]))
 
   function create(name: string, description: string, assets: string[], wasm: string[], extra: string[],
     exports: Record<string, unknown>, peers: string[] = []) {
@@ -171,11 +172,11 @@ export const manifest: { version: string; buildId: string; files: Record<string,
 `)
 
   const map = create("reverse", "Offline reverse geocoding with IANA time zones", reverse, ["map.wasm"],
-    ["reverse.js"], { ".": worker })
+    ["reverse.js", "telemetry.js", "telemetry.d.ts"], { ".": worker, ...subpaths(["telemetry"]) })
   const mapTypes = reverseTypes + assetTypes + `
 export type ReverseGeocoder = {
   reverseGeocode(lat: number, lng: number, options?: Pick<ReverseOptions, "language" | "signal">): Promise<Nearby | null>
-  reverseGeocodeBatch(points: readonly { lat: number; lng: number }[], options?: Pick<ReverseOptions, "language" | "signal">): Promise<(Nearby | null)[]>
+  reverseGeocodeBatch(points: Float64Array | Float32Array | { lats: ArrayLike<number>; lngs: ArrayLike<number> } | readonly { lat: number; lng: number }[], options?: Pick<ReverseOptions, "language" | "signal">): Promise<(Nearby | null)[]>
   preload(options?: Pick<ReverseOptions, "signal">): Promise<void>
   clearCache(): Promise<void>
 }
@@ -187,9 +188,8 @@ export const clearCache: ReverseGeocoder["clearCache"]
 `
   for (const file of ["index.d.ts", "worker.d.ts"]) writeFileSync(join(map, file), mapTypes)
 
-  const subpaths = (names: string[]) => Object.fromEntries(names.map(n => ["./" + n, pkg.exports["./" + n]]))
   const suggest = create("autocomplete", "Offline global place suggestions for location pickers", ["suggest"], [],
-    ["geojson.js", ...picker.map(n => n + ".d.ts")], { ".": entry, ...subpaths(picker) }, mapPeers)
+    ["geojson.js", "combobox.js", ...picker.map(n => n + ".d.ts")], { ".": entry, ...subpaths(picker) }, mapPeers)
   writeFileSync(join(suggest, "index.d.ts"), shared + `
 export type GeocoderConfig = AssetConfig
 export type Autocomplete = {
@@ -207,10 +207,10 @@ export const clearCache: Autocomplete["clearCache"]
 
   const sdk = create("forward", "Forward geocoding, structured batch enrichment and global place search",
     forward, inventory.wasm.filter(f => f !== "map.wasm"),
-    ["world.js", "world-worker.js", ...adapters.map(n => n + ".d.ts")],
-    { ".": worker, "./world-worker": "./world-worker.js", ...subpaths(adapters) },
+    ["world.js", "world-worker.js", ...forwardAdapters.map(n => n + ".d.ts")],
+    { ".": worker, "./world-worker": "./world-worker.js", ...subpaths(forwardAdapters) },
     ["@geocodelm/data", "@geocodelm/reverse", ...mapPeers])
-  for (const name of adapters) bundle(join(root, "adapters", name + ".ts"), name, sdk)
+  for (const name of forwardAdapters) bundle(join(root, "adapters", name + ".ts"), name, sdk)
   for (const file of ["index.d.ts", "worker.d.ts"]) writeFileSync(join(sdk, file), types.split("/** Node scorer")[0])
   const sizes = Object.fromEntries(names.map(n => {
     const { raw, br, gz } = files[n]

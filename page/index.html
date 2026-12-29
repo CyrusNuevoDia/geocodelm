@@ -91,12 +91,30 @@ form button{min-height:42px;padding:0 20px;flex:none}
 [role=option]:is(:hover,[aria-selected=true]),mark,.tag,.timezone,.iso{background:var(--tint)}
 [role=option]>div{flex:1}
 [role=option] b,[role=option] small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[role=option] b{font-weight:450}
+[role=option] b mark{font-weight:700;border-radius:3px;padding:0 1px}
 mark,.tag,.timezone,.iso{color:var(--blue)}
-.tag,.iso,.timezone{display:inline-block;padding:3px 7px;border-radius:5px}
-.iso,.timezone,[role=option] .tag{font:12px var(--mono)}
+.tag,.iso,.timezone,.dist,.status-pill{display:inline-block;padding:3px 7px;border-radius:5px;white-space:nowrap;flex:none}
+.iso,.timezone,.dist,.status-pill,[role=option] .tag{font:12px var(--mono)}
+.dist,.status-pill.is-exact{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+.status-pill.is-fuzzy{color:light-dark(#9a5b00,#f5b963);background:color-mix(in srgb,currentColor 14%,transparent)}
+.status-pill.is-miss{color:var(--soft);background:var(--paper)}
+.zero-sent{color:var(--green)}
 #hint{padding:12px}
 #gps p{font-size:15px;color:var(--soft)}
-#presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
+.geo-tools{display:grid;gap:8px;margin-top:13px}
+.geo-drop{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px dashed var(--soft);border-radius:10px;background:var(--paper);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}
+.geo-drop:hover,.geo-drop.over{border-color:var(--blue);background:var(--tint)}
+.geo-drop:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.geo-drop:has(input:disabled){opacity:.55;cursor:default}
+.geo-drop input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.geo-drop input:disabled{cursor:default}
+.geo-drop-copy{display:grid;gap:1px;min-width:0}
+.geo-drop-copy b{font-size:13px;font-weight:600}
+.geo-drop-copy small{font:11px/1.4 var(--mono);color:var(--green)}
+.geo-drop .pick{padding:5px 9px;font-size:12px;flex:none}
+#sampleGpx{width:100%;font-size:13px;padding:8px 12px}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 #presets button{text-align:left;font-size:13px}
 #presets small{display:block;font:11px/1.5 var(--mono);margin-top:5px}
 #card{grid-column:1;margin:20px var(--pad) var(--pad);border-top:1px solid var(--line);padding-top:21px;overflow-wrap:anywhere}
@@ -180,12 +198,17 @@ textarea{display:block;width:100%;resize:vertical;margin-top:10px;border-radius:
 progress{display:block;width:100%;height:6px;accent-color:var(--blue);margin:20px 0 8px}
 #report{margin-top:12px;font-size:14px}
 #results{margin-top:16px}
-#preview{max-height:300px;overflow:auto;margin-top:12px}
-#preview th{position:sticky;top:0;background:var(--paper)}
+#preview{max-height:320px;overflow:auto;margin-top:12px}
+#preview th{position:sticky;top:0;background:var(--paper);z-index:1}
 #preview table{table-layout:fixed}
-#preview th:first-child{width:30%}
-#preview th:nth-child(2){width:36%}
-#preview th:last-child{width:120px}
+#preview :is(th,td){padding:11px 10px}
+#preview th:nth-child(1){width:19%}
+#preview th:nth-child(2){width:28%}
+#preview th:nth-child(3){width:16%}
+#preview th:nth-child(4){width:17%}
+#preview th:nth-child(5){width:20%}
+#preview td:nth-child(4){font:12px var(--mono);color:var(--soft)}
+#preview .timezone,#preview .status-pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 #download{margin-left:auto}
 .tabs{gap:6px;margin:20px 0 14px}
 .tabs button{background:transparent;border:1px solid transparent;padding:8px 7px;font-size:13px}
@@ -270,6 +293,8 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
   .controls{gap:6px;margin-top:10px}.controls select,#near{font-size:12px;padding:6px}
   .chips{gap:5px;margin-top:10px}.chips button{font-size:12px;padding:4px 8px}
   #list{max-height:45vh}
+  [role=option]{gap:6px;padding:9px 10px}
+  [role=option] :is(.tag,.iso,.dist){font-size:11px;padding:2px 5px}
   #card{padding-top:16px}
   #card strong{font-size:24px;margin-top:7px}
   #card .coords{margin-top:8px;font-size:12px}
@@ -287,12 +312,13 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
   .tabs button{font-size:12px;padding:7px 1px}.code pre{font-size:12px;padding:14px}
   #settings select{width:130px}
   #preview thead{display:none}
-  #preview tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:9px 0;column-gap:8px}
-  #preview td{padding:2px 0;border:none}
-  #preview td:nth-child(-n+2){grid-column:1/-1}
-  #preview td:first-child{font-weight:700}
-  #preview td:nth-child(n+3){font:12px var(--mono);color:var(--soft)}
-  #preview td:last-child::before{content:"Score "}
+  #preview tr{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;gap:4px 8px}
+  #preview td{padding:0;border:none}
+  #preview td:nth-child(1){grid-column:1;grid-row:1;font-weight:700}
+  #preview td:nth-child(3){grid-column:2;grid-row:1;justify-self:end}
+  #preview td:nth-child(2){grid-column:1/-1;grid-row:2;color:var(--soft);font-size:14px}
+  #preview td:nth-child(4){grid-column:1;grid-row:3;font:12px var(--mono);color:var(--soft)}
+  #preview td:nth-child(5){grid-column:2;grid-row:3;justify-self:end}
   #download{margin:0}
 }
 @media(min-width:661px){.map .privacy{display:none}}
@@ -342,7 +368,15 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
     </div>
     </div>
     <div id="gps" role="tabpanel" aria-labelledby="gpsTab" hidden>
-      <p>Click the map or drag the pin to tag a photo or fleet ping. Locality lookup takes about 0.01 ms on a warm map.</p>
+      <p>Click the map, drag the pin, or drop a photo or GPX track. 0.01 ms per lookup on a warm map.</p>
+      <div class="geo-tools">
+        <label id="geoDrop" class="geo-drop">
+          <span class="geo-drop-copy"><b>Drop JPEG or GPX</b><small>On device · 0 B uploaded</small></span>
+          <span class="pick">Choose file</span>
+          <input id="geoFile" type="file" accept=".jpg,.jpeg,.gpx,image/jpeg,application/gpx+xml" aria-label="Drop a JPEG photo or GPX track (stays on device, 0 B uploaded)">
+        </label>
+        <button type="button" id="sampleGpx">Load sample GPX route</button>
+      </div>
       <div id="presets">
         <button data-point="35.6586,139.7454">Tokyo EXIF photo<small>35.6586, 139.7454</small></button>
         <button data-point="51.5007,-0.1246">London fleet ping<small>51.5007, −0.1246</small></button>
@@ -377,10 +411,13 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
         <select id="format" aria-label="Pasted row format"><option value="text">Free text</option><option value="fields">City, region, postcode, country</option><option value="csv">CSV with headers</option></select>
         <button id="sample">Load 250-row benchmark</button>
       </div>
-      <textarea id="paste" aria-label="Locations, one per line" rows="4" placeholder="One location per line" spellcheck="false">San Fransisco CA
-東京
-Lyon, France
-Audi 80331</textarea>
+      <textarea id="paste" aria-label="Locations, one per line" rows="4" placeholder="One location per line" spellcheck="false">San Francisco, CA
+San Fransico, CA
+Tokyo, Japan
+London, UK
+94105, US
+N/A
+Remote</textarea>
     </div>
     <label id="drop"><b id="fileName">Drop CSV or JSONL</b><span class="pick">Choose file</span><input id="file" type="file" accept=".csv,.jsonl,.ndjson" aria-label="Choose CSV or JSONL"></label>
   </div>
@@ -398,7 +435,7 @@ Audi 80331</textarea>
   <div id="results" hidden>
     <div class="row"><select id="filter" aria-label="Preview filter"><option>All</option><option>Matched</option><option>Unmatched</option></select>
       <small id="showing"></small><button id="download" disabled>Download enriched CSV</button></div>
-    <div id="preview" tabindex="0"><table><thead><tr><th>Input</th><th>Result</th><th>Lat, lng</th><th>Confidence</th></tr></thead><tbody></tbody></table></div>
+    <div id="preview" tabindex="0"><table><thead><tr><th>Input</th><th>Normalized place</th><th>Status</th><th>Coordinates</th><th>Timezone</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 
@@ -538,6 +575,7 @@ Audi 80331</textarea>
 <footer><p class="note">Place names from GeoNames (CC BY 4.0). Sights and other names from Wikidata (CC0). Borders from Overture Maps Foundation, including © OpenStreetMap contributors (ODbL).</p></footer>
 <script>
 'use strict'
+const sdkImport = location.protocol === 'file:' ? null : import('./geocodelm.js').catch(() => import('../data/page/site/geocodelm.js'))
 let sdk
 const $ = id => document.getElementById(id)
 function element(tag, text, style) {
@@ -648,7 +686,7 @@ $('clearCache').onclick = async () => {
 
 let mapBounds
 const home = () => ({lat:15, lng:mapBounds?.width < 510 ? 53 : 9, zoom:1})
-let reverse, view = home(), at, frame, revision = 0
+let reverse, view = home(), at, route, frame, revision = 0
 const wrap = lng => lng - 360 * Math.round(lng / 360)
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
 function baseScale() { return Math.max(canvas.clientWidth / 360, canvas.clientHeight / 215) }
@@ -673,10 +711,12 @@ function placePin() {
 }
 function fit(place) {
   const [west, south, east, north] = place.viewport
-  const dx = east < west ? east - west + 360 : east - west
-  const dy = (north - south) / cosine(place.lat)
+  const dx = Math.max(east < west ? east - west + 360 : east - west, 1e-4)
+  const dy = Math.max((north - south) / cosine(place.lat), 1e-4)
+  const base = baseScale()
+  if (!base) return {lat: place.lat, lng: place.lng, zoom: 8}
   const pixels = Math.min(canvas.clientWidth * .72 / dx, canvas.clientHeight * (canvas.clientWidth < 660 ? .47 : .74) / dy)
-  return {lat: place.lat, lng: place.lng, zoom: clamp(pixels / baseScale(), 1, 1e5)}
+  return {lat: place.lat, lng: place.lng, zoom: clamp(pixels / base, 1, 1e5)}
 }
 const night = matchMedia('(prefers-color-scheme: dark)')
 const dark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' ||
@@ -684,13 +724,19 @@ const dark = () => getComputedStyle(document.documentElement).colorScheme === 'd
 $('theme').setAttribute('aria-pressed',night.matches)
 $('theme').onclick = () => {
   const next = !dark()
+  const snap = document.createElement('style')
+  snap.textContent = '*,*::before,*::after{transition:none!important}'
+  document.head.append(snap)
   document.documentElement.style.colorScheme = next ? 'dark' : 'light'
   $('theme').setAttribute('aria-pressed',next)
+  getComputedStyle(document.documentElement).color
+  requestAnimationFrame(() => snap.remove())
   draw()
 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 function move(next, animate = true) {
   cancelAnimationFrame(frame)
+  frame = 0
   const from = view, start = performance.now()
   if (from.lat === next.lat && from.lng === next.lng && from.zoom === next.zoom) {
     placePin()
@@ -700,7 +746,7 @@ function move(next, animate = true) {
   // Render small intermediate frames, then a sharp final view.
   function step(now) {
     const t = 1 - (1 - clamp((now - start) / 300, 0, 1)) ** 3
-    if (t === 1) { view = next; draw(); return }
+    if (t === 1) { frame = 0; view = next; draw(); return }
     view = {lat: from.lat + (next.lat - from.lat) * t, lng: from.lng + wrap(next.lng - from.lng) * t,
       zoom: from.zoom * (next.zoom / from.zoom) ** t}
     draw(true)
@@ -731,14 +777,14 @@ function grid(w, h) {
   pen.stroke()
   pen.globalAlpha = 1
   const bar = $('scale')
-  bar.hidden = view.zoom === 1
+  const px = scale() / (111.2 * cosine(view.lat))
+  const goal = px > 0 ? (w < 660 ? 60 : 110) / px : NaN
+  const power = Number.isFinite(goal) && goal > 0 ? 10 ** Math.floor(Math.log10(goal)) : NaN
+  const km = Number.isFinite(power) ? ([5, 2, 1].find(n => n * power <= goal) ?? 1) * power : NaN
+  bar.hidden = view.zoom === 1 || !Number.isFinite(km) || km <= 0
   if (!bar.hidden) {
-    const px = scale() / (111.2 * cosine(view.lat))
-    const goal = (w < 660 ? 60 : 110) / px
-    const power = 10 ** Math.floor(Math.log10(goal))
-    const km = [5, 2, 1].find(n => n * power <= goal) * power
     bar.style.width = km * px + 'px'
-    bar.textContent = km >= 1 ? km + ' km' : Math.round(km * 1000) + ' m'
+    bar.textContent = km >= 1 ? +km.toFixed(3) + ' km' : Math.round(km * 1000) + ' m'
   }
 }
 function labels(w, h, towns) {
@@ -767,6 +813,65 @@ function labels(w, h, towns) {
     if (taken.length > 24) break
   }
   pen.textAlign = 'start'
+}
+function drawRoute() {
+  if (!route || route.length < 2) return
+  const halfWorld = 180 * scale()
+  pen.save()
+  pen.lineCap = 'round'
+  pen.lineJoin = 'round'
+  pen.beginPath()
+  let prevX
+  for (let i = 0; i < route.length; i++) {
+    const [x, y] = toXY(route[i].lat, route[i].lng)
+    if (i && Math.abs(x - prevX) <= halfWorld) pen.lineTo(x, y)
+    else pen.moveTo(x, y)
+    prevX = x
+  }
+  pen.lineWidth = 5
+  pen.strokeStyle = dark() ? '#101e38' : '#ffffff'
+  pen.stroke()
+  pen.lineWidth = 2.6
+  pen.strokeStyle = '#ff5529'
+  pen.stroke()
+  const showAll = route.length <= 25
+  for (let i = 0; i < route.length; i++) {
+    const end = i === 0 || i === route.length - 1
+    if (!showAll && !end) continue
+    const [x, y] = toXY(route[i].lat, route[i].lng)
+    pen.beginPath()
+    pen.arc(x, y, end ? 4.8 : 3, 0, Math.PI * 2)
+    pen.fillStyle = end ? '#ff5529' : (dark() ? '#f1f5ff' : '#101727')
+    pen.fill()
+    pen.lineWidth = 1.8
+    pen.strokeStyle = dark() ? '#101e38' : '#ffffff'
+    pen.stroke()
+  }
+  pen.restore()
+}
+function fitRoute(points) {
+  let south = Infinity, north = -Infinity
+  const lngs = []
+  for (const p of points) {
+    lngs.push(((p.lng % 360) + 360) % 360)
+    if (p.lat < south) south = p.lat
+    if (p.lat > north) north = p.lat
+  }
+  lngs.sort((a, b) => a - b)
+  let maxGap = 360 - lngs[lngs.length - 1] + lngs[0], gapIdx = lngs.length - 1
+  for (let i = 0; i < lngs.length - 1; i++) {
+    const gap = lngs[i + 1] - lngs[i]
+    if (gap > maxGap) { maxGap = gap; gapIdx = i }
+  }
+  const spanLng = 360 - maxGap
+  const lat = (south + north) / 2
+  const lng = wrap(lngs[(gapIdx + 1) % lngs.length] + spanLng / 2)
+  const dx = Math.max(spanLng, .25)
+  const dy = Math.max((north - south) / cosine(lat), .25)
+  const base = baseScale()
+  if (!base) return {lat, lng, zoom: 8}
+  const pixels = Math.min(canvas.clientWidth * .68 / dx, canvas.clientHeight * (canvas.clientWidth < 660 ? .48 : .68) / dy)
+  return {lat, lng, zoom: clamp(pixels / base, 1, 1e5)}
 }
 // Draw into an offscreen image in short slices, so a keypress never waits for a whole atlas.
 async function draw(moving = false) {
@@ -808,21 +913,32 @@ async function draw(moving = false) {
     }
     if (!moving && performance.now() - start > 9) {
       await new Promise(resolve => setTimeout(resolve, 0))
-      if (turn !== revision) return
+      if (turn !== revision || !canvas.clientWidth || !canvas.clientHeight) return
       start = performance.now()
     }
   }
+  if (turn !== revision || !canvas.clientWidth || !canvas.clientHeight) return
   canvas.width = w; canvas.height = h
   pen.putImageData(image,0,0)
   pen.scale(w/cw,h/ch)
-  if (!moving) { grid(cw,ch); labels(cw,ch,towns) }
+  if (!moving) { grid(cw,ch); drawRoute(); labels(cw,ch,towns) }
+  else drawRoute()
   $('map').classList.add('live')
-  if (!moving) canvas.dataset.view = [view.lat,view.lng,view.zoom].join(',')
+  if (!moving) {
+    canvas.dataset.view = [view.lat,view.lng,view.zoom].join(',')
+    canvas.dataset.route = route ? String(route.length) : ''
+  }
 }
 const spot = (lat,lng) => Math.abs(lat).toFixed(4) + '°' + (lat < 0 ? 'S' : 'N') + ' · ' + Math.abs(lng).toFixed(4) + '°' + (lng < 0 ? 'W' : 'E')
-const distance = km => km < 1 ? Math.round(km * 1000) + ' m' : +km.toFixed(1) + ' km'
+const distance = km => km < 1 ? Math.round(km * 1000) + ' m' : km >= 100 ? number(Math.round(km)) + ' km' : +km.toFixed(1) + ' km'
+const haversineKm = (a, b) => {
+  const toRad = d => d * Math.PI / 180
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng)
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(s))
+}
 let search, serial = 0, lastPoint, committed
-function result(hit, point, query = '') {
+function result(hit, point, query = '', note = '') {
   const card = $('card')
   if (sdk) {
     card.dataset.turn = ++serial
@@ -835,9 +951,10 @@ function result(hit, point, query = '') {
   $('json').textContent = pretty(hit)
   const row = element('div', '', 'row')
   row.append(element('span', hit ? capitalize(hit.match || hit.kind) : point ? 'At sea' : 'No match', 'tag'))
+  if (note) row.append(element('span', note, 'zero-sent'))
   if (hit?.matchCode?.locality && hit.matchCode.locality !== 'not_applicable') row.append(element('span',hit.matchCode.locality))
   if (hit?.confidence != null) row.append(element('span', Math.round(hit.confidence*100) + '% confidence'))
-  if (hit?.distanceKm != null) row.append(element('span', distance(hit.distanceKm) + ' from centre'))
+  if (hit?.distanceKm != null) row.append(element('span', distance(hit.distanceKm) + (point ? ' from centre' : ' from pin'), point ? '' : 'dist'))
   card.replaceChildren(row, element('strong', hit?.name ?? (point ? 'Open water' : 'No place found')))
   if (hit) card.append(element('small', hit.formatted))
   else if (!point && query) card.append(element('small', 'Abstained cleanly. No match cleared the confidence threshold.'))
@@ -862,7 +979,7 @@ function result(hit, point, query = '') {
   placePin()
 }
 function errorCard(error) {
-  at = committed = null
+  at = route = committed = null
   placePin()
   $('card').replaceChildren(element('strong',offline() ? 'Pack unavailable' : 'Lookup failed'), element('small',error.message))
   $('card').dataset.mode = 'error'
@@ -870,35 +987,37 @@ function errorCard(error) {
   $('response').textContent = 'Error · JSON'
   $('json').textContent = pretty({error:error.message})
 }
-async function lookup({point, choice, initial = false} = {}) {
+async function lookup({point, choice, initial = false, note = '', landmarks} = {}) {
   closeList(false)
   search?.abort()
   $('card').removeAttribute('aria-busy')
   search = new AbortController()
   const {signal} = search, query = input.value.trim()
   if (!query && !point) {
-    at = null
+    at = route = null
     result(null)
     $('elapsed').textContent = $('bytes').textContent = '—'
     return
   }
+  const hadRoute = !!route
+  route = null
   lastPoint = point
   if (point && $('gps').hidden) selectMode('gps')
   tab = point ? '@geocodelm/reverse' : '@geocodelm/forward'
   updateCode()
   const opts = options()
-  const landmarks = offline() ? 'loaded' : 'load'
+  const landmarkMode = landmarks ?? (offline() ? 'loaded' : 'load')
   const busy = setTimeout(() => $('card').setAttribute('aria-busy','true'), 160)
   const before = lookupBytes(), start = performance.now()
   try {
-    let hit = point ? await sdk.reverseGeocode(...point, {signal, landmarks}) : await sdk.geocode(query, {...opts,signal})
+    let hit = point ? await sdk.reverseGeocode(...point, {signal, landmarks: landmarkMode}) : await sdk.geocode(query, {...opts,signal})
     if (signal.aborted) return
     measure(start,before)
     // Name collisions must never move an explicit selection to a different town.
     if (choice && !(hit?.country === choice.country && hit.kind === choice.kind && hit.name === choice.name &&
         Math.abs(hit.lat - choice.lat) < .08 && Math.abs(hit.lng - choice.lng) < .08)) hit = choice
     at = point ?? (hit && [hit.lat,hit.lng])
-    result(hit,point,query)
+    result(hit,point,query,note)
     updateCode()
     if (point) {
       for (const button of document.querySelectorAll('[data-point]')) button.setAttribute('aria-pressed',button.dataset.point === point.join(','))
@@ -906,6 +1025,8 @@ async function lookup({point, choice, initial = false} = {}) {
     if (hit && !point && !initial) {
       committed.view = fit(hit)
       move(committed.view)
+    } else if (hadRoute) {
+      draw()
     }
   } catch (error) {
     if (!signal.aborted) {
@@ -936,16 +1057,83 @@ function closeList(restore = true) {
   input.setAttribute('aria-expanded','false')
   input.removeAttribute('aria-activedescendant')
 }
+const foldChar = ch => {
+  const s = ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return s === 'ß' ? 'ss' : s === 'ł' ? 'l' : s === 'ø' ? 'o' : s === 'đ' ? 'd' : s === 'æ' ? 'ae' : s === 'œ' ? 'oe' : s
+}
+function normalizeSpans(raw, len) {
+  if (!Array.isArray(raw)) return []
+  const out = []
+  for (const item of raw) {
+    const start = Array.isArray(item) ? item[0] : item?.start
+    const end = Array.isArray(item) ? item[1] : item?.end
+    if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= len) out.push([start, end])
+  }
+  out.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const merged = []
+  for (const [s, e] of out) {
+    if (merged.length && s <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e)
+    else merged.push([s, e])
+  }
+  return merged
+}
+function highlightSpans(name, hit, q) {
+  const fromSDK = normalizeSpans(Array.isArray(hit.highlights) ? hit.highlights : hit.highlights?.name, name.length)
+  if (fromSDK.length) return fromSDK
+  const placeQ = q.split(/[,،，、]/)[0].trim()
+  if (!placeQ) return []
+  let folded = ''
+  const map = []
+  for (let i = 0; i < name.length; ) {
+    const width = name.codePointAt(i) > 0xFFFF ? 2 : 1
+    const f = foldChar(name.slice(i, i + width))
+    for (let k = 0; k < f.length; k++) { folded += f[k]; map.push([i, i + width]) }
+    i += width
+  }
+  let fq = ''
+  for (const ch of placeQ) fq += foldChar(ch)
+  fq = fq.replace(/\s+/g, ' ').trim()
+  if (!fq || !folded) return []
+  const toOrig = (a, b) => [map[a][0], map[b - 1][1]]
+  if (folded.startsWith(fq)) return [toOrig(0, fq.length)]
+  const tokens = fq.split(' ').filter(Boolean)
+  const spans = []
+  for (const tok of tokens) {
+    let idx = -1
+    for (let pos = 0; (pos = folded.indexOf(tok, pos)) !== -1; pos++) {
+      if (pos === 0 || !/[\p{L}\p{N}]/u.test(folded[pos - 1])) { idx = pos; break }
+    }
+    if (idx >= 0) spans.push(toOrig(idx, idx + tok.length))
+  }
+  let common = 0
+  while (common < fq.length && common < folded.length && fq[common] === folded[common]) common++
+  if (spans.length === tokens.length) return normalizeSpans(spans, name.length)
+  if (common >= 2 && common >= Math.floor(fq.length * .6)) return [toOrig(0, common)]
+  return normalizeSpans(spans, name.length)
+}
 function option(hit, i, q) {
   const row = element('div',''), title = element('b',''), text = element('div','')
   row.role = 'option'
   row.id = 'choice-' + i
   row.setAttribute('aria-selected','false')
   const name = hit.postcode ?? hit.name
-  if (name.toLocaleLowerCase().startsWith(q.toLocaleLowerCase())) title.append(element('mark', name.slice(0,q.length)),name.slice(q.length))
-  else title.textContent = name
+  const spans = highlightSpans(name, hit, q)
+  if (spans.length) {
+    let pos = 0
+    for (const [s, e] of spans) {
+      if (s > pos) title.append(name.slice(pos, s))
+      title.append(element('mark', name.slice(s, e)))
+      pos = e
+    }
+    if (pos < name.length) title.append(name.slice(pos))
+  } else {
+    title.textContent = name
+  }
   text.append(title,element('small',hit.formatted))
-  row.append(text,element('span',capitalize(hit.kind),'tag'),element('span',hit.country,'iso'))
+  row.append(text)
+  const dist = near ? (hit.distanceKm ?? haversineKm(near, hit)) : null
+  if (dist != null) row.append(element('span', distance(dist), 'dist'))
+  row.append(element('span',capitalize(hit.kind),'tag'),element('span',hit.country,'iso'))
   row.onmousedown = e => e.preventDefault()
   row.onclick = () => choose(hit)
   return row
@@ -1073,6 +1261,202 @@ for (const button of document.querySelectorAll('[data-point]')) button.onclick =
   lookup({point:[lat,lng]})
 }
 
+// Pure-JS EXIF GPS (II/MM byte order, N/S/E/W) and GPX track parsers. Zero bytes uploaded.
+function parseExifGPS(buffer) {
+  const view = new DataView(buffer)
+  if (view.byteLength < 12 || view.getUint16(0) !== 0xFFD8) return null
+  let off = 2
+  while (off + 4 <= view.byteLength) {
+    while (off < view.byteLength && view.getUint8(off) === 0xFF) off++
+    if (off >= view.byteLength) return null
+    const marker = view.getUint8(off++)
+    if (marker === 0xDA || marker === 0xD9) break
+    if ((marker >= 0xD0 && marker <= 0xD8) || marker === 0x01) continue
+    if (off + 2 > view.byteLength) return null
+    const len = view.getUint16(off)
+    if (len < 2 || off + len > view.byteLength) return null
+    if (marker === 0xE1 && len >= 16 && view.getUint32(off + 2) === 0x45786966 && view.getUint16(off + 6) === 0) {
+      const tiff = off + 8, end = off + len
+      const order = view.getUint16(tiff)
+      const le = order === 0x4949 ? true : order === 0x4D4D ? false : null
+      if (le === null || view.getUint16(tiff + 2, le) !== 42) return null
+      const ifd0 = tiff + view.getUint32(tiff + 4, le)
+      if (ifd0 < tiff || ifd0 + 2 > end) return null
+      const entries = view.getUint16(ifd0, le)
+      let gpsOff = 0
+      for (let i = 0; i < entries; i++) {
+        const e = ifd0 + 2 + i * 12
+        if (e + 12 > end) break
+        if (view.getUint16(e, le) === 0x8825) { gpsOff = tiff + view.getUint32(e + 8, le); break }
+      }
+      if (!gpsOff || gpsOff < tiff || gpsOff + 2 > end) return null
+      const gpsCount = view.getUint16(gpsOff, le)
+      let latRef = '', lngRef = '', lat, lng
+      const dms = pos => {
+        if (pos < tiff || pos + 24 > end) return NaN
+        const r = i => {
+          const den = view.getUint32(pos + i * 8 + 4, le)
+          return den ? view.getUint32(pos + i * 8, le) / den : NaN
+        }
+        return r(0) + r(1) / 60 + r(2) / 3600
+      }
+      for (let i = 0; i < gpsCount; i++) {
+        const e = gpsOff + 2 + i * 12
+        if (e + 12 > end) break
+        const tag = view.getUint16(e, le)
+        if (tag === 1) latRef = String.fromCharCode(view.getUint8(e + 8))
+        else if (tag === 2) lat = dms(tiff + view.getUint32(e + 8, le))
+        else if (tag === 3) lngRef = String.fromCharCode(view.getUint8(e + 8))
+        else if (tag === 4) lng = dms(tiff + view.getUint32(e + 8, le))
+      }
+      if (!/^[NS]$/.test(latRef) || !/^[EW]$/.test(lngRef) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+      if (lat < 0 || lat > 90 || lng < 0 || lng > 180) return null
+      if (latRef === 'S') lat = -lat
+      if (lngRef === 'W') lng = -lng
+      return {lat: +lat.toFixed(6), lng: +lng.toFixed(6)}
+    }
+    off += len
+  }
+  return null
+}
+function parseGpxPoints(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml')
+  const pts = []
+  for (const tag of ['trkpt', 'rtept', 'wpt']) {
+    for (const node of doc.getElementsByTagName(tag)) {
+      const rawLat = node.getAttribute('lat')?.trim(), rawLng = node.getAttribute('lon')?.trim()
+      if (!rawLat || !rawLng) continue
+      const lat = Number(rawLat), lng = Number(rawLng)
+      if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) pts.push({lat, lng})
+    }
+    if (pts.length) break
+  }
+  return pts
+}
+const SAMPLE_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="@geocodelm"><trk><name>London → Paris → Geneva</name><trkseg>
+<trkpt lat="51.5074" lon="-0.1278"/><trkpt lat="51.1279" lon="1.3134"/><trkpt lat="50.9513" lon="1.8587"/>
+<trkpt lat="49.8941" lon="2.2958"/><trkpt lat="48.8566" lon="2.3522"/><trkpt lat="47.7982" lon="3.5738"/>
+<trkpt lat="47.3220" lon="5.0415"/><trkpt lat="46.2056" lon="5.2256"/><trkpt lat="46.2044" lon="6.1432"/>
+</trkseg></trk></gpx>`
+async function runGpxTrack(gpxText, label) {
+  if (!sdk) return
+  const points = parseGpxPoints(gpxText)
+  if (!points.length) {
+    errorCard(new Error('No <trkpt>, <rtept>, or <wpt> coordinates found in ' + label + ' (0 B uploaded).'))
+    return
+  }
+  if (points.length === 1) {
+    const p = [points[0].lat, points[0].lng]
+    move({lat: p[0], lng: p[1], zoom: 32})
+    return lookup({point: p, note: 'GPX · 0 B uploaded', landmarks: 'none'})
+  }
+  closeList(false)
+  search?.abort()
+  $('card').removeAttribute('aria-busy')
+  search = new AbortController()
+  const {signal} = search
+  if ($('gps').hidden) selectMode('gps')
+  tab = '@geocodelm/reverse'
+  const before = lookupBytes(), start = performance.now()
+  try {
+    const hits = await sdk.reverseGeocodeBatch(points, {signal})
+    if (signal.aborted) return
+    const ms = performance.now() - start
+    measure(start, before)
+    if (!reverse) reverse = await sdk.reverse().catch(() => reverse)
+    const countries = [], timezones = [], stops = []
+    for (const hit of hits) {
+      if (!hit) continue
+      if (hit.country && !countries.includes(hit.country)) countries.push(hit.country)
+      if (hit.timezone && !timezones.includes(hit.timezone)) timezones.push(hit.timezone)
+      const prev = stops[stops.length - 1]
+      if (hit.name && (!prev || prev.name !== hit.name || prev.country !== hit.country)) {
+        stops.push({name: hit.name, country: hit.country, timezone: hit.timezone})
+      }
+    }
+    const stride = Math.max(1, Math.ceil(points.length / 400))
+    const drawn = stride > 1 ? points.filter((_, i) => i % stride === 0 || i === points.length - 1) : points
+    const last = points[points.length - 1]
+    route = drawn
+    at = [last.lat, last.lng]
+    lastPoint = at
+    for (const button of document.querySelectorAll('[data-point]')) button.setAttribute('aria-pressed', 'false')
+    const card = $('card')
+    card.dataset.turn = ++serial
+    card.dataset.mode = 'reverse'
+    $('response').textContent = 'Last lookup · reverseGeocodeBatch'
+    $('json').textContent = pretty({source: label, points: points.length, countries, timezones, stops, elapsedMs: +ms.toFixed(2), bytesUploaded: 0})
+    const row = element('div', '', 'row')
+    row.append(element('span', 'GPX route', 'tag'), element('span', '0 B uploaded', 'zero-sent'), element('span', ms.toFixed(2) + ' ms'))
+    const title = label === 'London → Paris → Geneva' ? label
+      : stops.length >= 2 ? stops[0].name + ' → ' + stops[stops.length - 1].name : label
+    const summary = [
+      number(points.length) + ' points',
+      countries.length + ' ' + (countries.length === 1 ? 'country' : 'countries') + (countries.length ? ' (' + countries.join(', ') + ')' : ''),
+      timezones.length + ' ' + (timezones.length === 1 ? 'timezone' : 'timezones'),
+    ].join(' · ')
+    card.replaceChildren(row, element('strong', title), element('small', summary))
+    if (timezones.length) {
+      const tzRow = element('div', '', 'coords')
+      for (const tz of timezones) tzRow.append(element('span', tz, 'timezone'))
+      card.append(tzRow)
+    }
+    if (stops.length) {
+      const ul = element('ul', '')
+      const pick = stops.length <= 6 ? stops : [stops[0], stops[Math.floor(stops.length / 2)], stops[stops.length - 1]]
+      card.append(element('b', 'Route stops', 'sights'))
+      for (const stop of pick) {
+        const li = element('li', stop.name + (stop.country ? ', ' + stop.country : ''))
+        li.append(element('span', stop.timezone ?? '—'))
+        ul.append(li)
+      }
+      card.append(ul)
+    }
+    pin.firstChild.textContent = stops[stops.length - 1]?.name ?? ''
+    committed = {at, view: fitRoute(points), label: pin.firstChild.textContent}
+    move(committed.view)
+    updateCode()
+  } catch (error) {
+    if (!signal.aborted) errorCard(error)
+  }
+}
+async function handleGeoFile(file) {
+  if (!file || !sdk) return
+  try {
+    if (/\.gpx$/i.test(file.name) || file.type === 'application/gpx+xml') {
+      return await runGpxTrack(await file.text(), file.name)
+    }
+    const buf = await file.arrayBuffer()
+    const coords = parseExifGPS(buf)
+    if (coords) {
+      const p = [coords.lat, coords.lng]
+      move({lat: p[0], lng: p[1], zoom: 32})
+      return await lookup({point: p, note: 'EXIF · 0 B uploaded', landmarks: 'none'})
+    }
+    // Fallback: inspect text in case a GPX track had a generic extension or MIME type.
+    const head = new TextDecoder().decode(buf.slice(0, 512))
+    if (/<gpx\b|<trkpt\b/i.test(head)) return await runGpxTrack(new TextDecoder().decode(buf), file.name)
+    at = route = committed = null
+    placePin()
+    const card = $('card')
+    card.dataset.turn = ++serial
+    card.dataset.mode = 'reverse'
+    const row = element('div', '', 'row')
+    row.append(element('span', 'EXIF', 'tag'), element('span', '0 B uploaded', 'zero-sent'))
+    card.replaceChildren(row, element('strong', 'No GPS EXIF found'), element('small', file.name + ' has no GPS coordinates in its EXIF metadata.'))
+    $('json').textContent = pretty({source: file.name, exifGps: null, bytesUploaded: 0})
+    draw()
+  } catch (error) {
+    errorCard(error)
+  }
+}
+$('geoFile').onchange = e => { handleGeoFile(e.target.files[0]); e.target.value = '' }
+$('geoDrop').ondragover = e => { e.preventDefault(); if (sdk) $('geoDrop').classList.add('over') }
+$('geoDrop').ondragleave = () => $('geoDrop').classList.remove('over')
+$('geoDrop').ondrop = e => { e.preventDefault(); $('geoDrop').classList.remove('over'); handleGeoFile(e.dataTransfer.files[0]) }
+$('sampleGpx').onclick = () => runGpxTrack(SAMPLE_GPX, 'London → Paris → Geneva')
+
 function zoom(factor) {
   const zoom = clamp(view.zoom * factor,1,1e5)
   const [lat,lng] = view.zoom === 1 && at ? at : [view.lat,view.lng]
@@ -1086,6 +1470,7 @@ for (const target of [canvas,pin]) {
   target.onpointerdown = e => {
     if (!reverse || drag || e.button !== 0) return
     cancelAnimationFrame(frame)
+    frame = 0
     target.setPointerCapture(e.pointerId)
     drag = {id:e.pointerId,x:e.clientX,y:e.clientY,view,at,dy:scale()*stretch(),moved:false}
   }
@@ -1120,6 +1505,7 @@ for (const target of [canvas,pin]) {
 }
 new ResizeObserver(([entry]) => {
   mapBounds = entry.contentRect
+  if (frame) { placePin(); return }
   if (view.zoom === 1) view = home()
   draw()
 }).observe(canvas)
@@ -1441,6 +1827,18 @@ function accepted(i) {
   const match = matches[i]
   return match && match.cutoff >= Number($('minimum').value) ? match.hit : null
 }
+function matchBadge(hit) {
+  if (!hit) return ['unmatched', 'status-pill is-miss', 'Abstained below threshold']
+  const mc = hit.matchCode
+  const isFuzzy = mc && (mc.edits > 0 || [mc.locality, mc.region, mc.postcode, mc.country].includes('fuzzy'))
+  const label = isFuzzy ? 'fuzzy' : 'exact'
+  const cls = isFuzzy ? 'status-pill is-fuzzy' : 'status-pill is-exact'
+  const detail = [
+    Math.round(hit.confidence * 100) + '% confidence',
+    mc ? 'locality: ' + mc.locality + (mc.edits ? ' · ' + mc.edits + ' edit' + (mc.edits > 1 ? 's' : '') : '') : '',
+  ].filter(Boolean).join(' · ')
+  return [label, cls, detail]
+}
 function preview() {
   if (!matches) return
   const body = document.querySelector('#preview tbody')
@@ -1452,8 +1850,21 @@ function preview() {
     if ($('filter').value === (hit ? 'Unmatched' : 'Matched')) continue
     if (++visible > 100) continue
     const tr = element('tr','')
-    const cells = [locationOf(row),hit?.formatted ?? 'Unmatched',hit ? hit.lat + ', ' + hit.lng : '—',hit?.confidence ?? '—']
-    tr.append(...cells.map(v => element('td',v)))
+    const [badgeText, badgeCls, badgeTitle] = matchBadge(hit)
+    const statusCell = element('td','')
+    const pill = element('span', badgeText, badgeCls)
+    pill.title = badgeTitle
+    statusCell.append(pill)
+    const tzCell = element('td','')
+    if (hit?.timezone) tzCell.append(element('span', hit.timezone, 'timezone'))
+    else tzCell.textContent = '—'
+    tr.append(
+      element('td', locationOf(row)),
+      element('td', hit?.formatted ?? 'Unmatched'),
+      statusCell,
+      element('td', hit ? hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4) : '—'),
+      tzCell,
+    )
     body.append(tr)
   }
   $('report').textContent = [number(rows.length)+' rows',number(count)+' matched',number(rows.length-count)+' unmatched',elapsed+' ms','0 rows sent to any server'].join(' · ')
@@ -1545,22 +1956,18 @@ const tokyo = {name:'Tokyo', formatted:'Tokyo, Japan', kind:'town', country:'JP'
 at = [tokyo.lat, tokyo.lng]
 result(tokyo)
 
-const liveControls = document.querySelectorAll('#picker :is(input,button,select), #presets button, #run, #offline, #clearCache')
+const liveControls = document.querySelectorAll('#picker :is(input,button,select), #presets button, #sampleGpx, #geoFile, #run, #offline, #clearCache')
 for (const control of liveControls) control.disabled = true
 function staticPreview() {
   document.querySelector('.bench').classList.add('static')
   $('mapStatus').textContent = 'Static preview — run node page/serve.ts (or serve data/page/site/) for live offline geocoding.'
 }
 async function start() {
-  if (location.protocol === 'file:') return staticPreview()
+  if (!sdkImport) return staticPreview()
   try {
-    sdk = await import('./geocodelm.js')
+    sdk = await sdkImport
   } catch {
-    try {
-      sdk = await import('../data/page/site/geocodelm.js')
-    } catch {
-      return staticPreview()
-    }
+    return staticPreview()
   }
   // Open the prefix index before competing with the world and country packs.
   const prefixReady = sdk.preload({suggest:true})

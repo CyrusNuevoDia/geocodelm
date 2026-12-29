@@ -340,7 +340,6 @@ test("change filters separate runtime inputs from tests and workflow checks", as
     ["packs/join/dist/manifest.json", ["pages", "r2"]],
     ["page/index.html", ["pages"]],
     ["packs/join/geocoder.ts", ["pages"]],
-    ["reverse/final2/2mb/dist/index.js", ["pages"]],
     ["packs/join/build/cdn-export.ts", ["r2"]],
     [".github/scripts/r2-sync.mjs", ["r2"]],
     [".github/workflows/deploy-r2.yml", ["r2"]],
@@ -354,6 +353,9 @@ test("change filters separate runtime inputs from tests and workflow checks", as
   }
   assert(matches("r2_checks", ".github/scripts/r2-sync.test.mjs"))
   assert(matches("checks", "packs/join/sdk.test.ts"))
+  for (const path of ["reverse/final2/src/index.ts", "reverse/final2/2mb/dist/index.js", "reverse/final2/5mb/dist/map.wasm"])
+    assert.deepEqual(["checks", "pages", "pages_checks", "r2", "r2_checks"].filter(target => matches(target, path)),
+      ["checks", "pages", "pages_checks"], path)
 })
 
 function checkPagesBuild(job) {
@@ -429,7 +431,8 @@ test("PR checks build Pages and the SDK, typecheck strictly and run the fast sui
   assert(step(geocodelm, "restore[inputs]").run.includes("gh release download build-inputs -p fixtures.tar.gz"))
   assert.equal(step(geocodelm, "build[sdk]").run, "node packs/join/build/build.ts")
   assert.match(step(geocodelm, "typecheck").run, /\btsc\b[^\n]*--strict/)
-  for (const path of ["timezone", "suggest-engine", "sdk", "adapters/compat", "cli/cli"]) {
+  for (const path of ["timezone", "suggest-engine", "sdk", "reverse", "adapters/compat", "adapters/adapters",
+    "adapters/combobox", "adapters/telemetry", "cli/cli"]) {
     assert(geocodelm.steps.some(step => step.run === `node packs/join/${path}.test.ts`), path)
   }
 })
