@@ -10,34 +10,38 @@ const dev: Point[] = readFileSync(new URL("../../../data/reverse/dev.jsonl", imp
 assert.equal(dev.length, 4000)
 const paris = { lat: 48.8584, lng: 2.2945 }
 const sea = { lat: 0, lng: -140 }
+const moyynkum = { lat: 44.42035, lng: 73.26939 }
+const moyynkumIndex = dev.findIndex(p => p.lat === moyynkum.lat && p.lng === moyynkum.lng)
+assert.ok(moyynkumIndex >= 0)
 const points = [...dev, paris, sea, { lat: 0, lng: 0 }, { lat: -24.7, lng: 132.1 }, { lat: 51.4, lng: 103.7 }]
 for (const lat of [-90, -89.999, -16.8, 66, 68, 71, 89.999, 90])
   for (const lng of [-180, -179.99, 179.99, 180]) points.push({ lat, lng })
 const lats = Float64Array.from(points, p => p.lat)
 const lngs = Float64Array.from(points, p => p.lng)
 
-// Reconstruct the original integer coordinates once, outside the timed scan.
+const radians = Math.PI / 180
+
 function linearScan(map: ReverseMap) {
-  const x = new Int32Array(map.towns)
-  const y = new Int32Array(map.towns)
-  const countries: string[] = []
+  const towns = new Map<string, { id: number; lat: number; lng: number; cosLat: number }[]>()
   for (let i = 0; i < map.towns; i++) {
     const t = map.town(i)
-    x[i] = Math.round((t.lng + 180) * 2000)
-    y[i] = Math.round((t.lat + 90) * 2000)
-    countries.push(t.country)
+    const lat = t.lat * radians
+    if (!towns.has(t.country)) towns.set(t.country, [])
+    towns.get(t.country)!.push({ id: i, lat, lng: t.lng * radians, cosLat: Math.cos(lat) })
   }
   return (lat: number, lng: number, country: string) => {
-    const u = (lng + 180) * 2000
-    const v = (lat + 90) * 2000
-    const shrink = Math.cos(lat * Math.PI / 180) ** 2
-    let best = (30 * 2000 / 111.2) ** 2
+    const latitude = lat * radians
+    const longitude = lng * radians
+    const cosLat = Math.cos(latitude)
+    let best = 30
     let id = -1
-    for (let i = 0; i < x.length; i++) {
-      const far = (x[i] - u) ** 2 * shrink + (y[i] - v) ** 2
-      if (far < best && countries[i] === country) {
-        best = far
-        id = i
+    for (const town of towns.get(country) ?? []) {
+      const haversine = Math.sin((town.lat - latitude) / 2) ** 2 +
+        cosLat * town.cosLat * Math.sin((town.lng - longitude) / 2) ** 2
+      const distanceKm = 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, haversine)))
+      if (distanceKm < best) {
+        best = distanceKm
+        id = town.id
       }
     }
     return id < 0 ? null : map.town(id)
@@ -55,6 +59,12 @@ for (const size of ["5mb", "2mb"]) {
   const results = await api.reverseGeocodeBatch(points)
   assert.deepEqual(results, await Promise.all(points.map(p => api.reverseGeocode(p.lat, p.lng))))
   const scan = linearScan(map)
+  // The two packs place Moyynkum on opposite sides of the 30 km cutoff.
+  const expectedTown = size === "5mb" ? "Moyynkum" : null
+  assert.equal(scan(moyynkum.lat, moyynkum.lng, "KZ")?.name ?? null, expectedTown)
+  assert.equal(hits[moyynkumIndex]?.country, "KZ")
+  assert.equal(hits[moyynkumIndex]?.match, expectedTown ? "near" : "region")
+  assert.equal(hits[moyynkumIndex]?.name, expectedTown ?? "Zhambyl")
   const rural: number[] = []
   for (const [i, hit] of hits.entries()) {
     if (labels.country[i] < 0) {
