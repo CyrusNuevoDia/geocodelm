@@ -73,7 +73,7 @@ async function component(name: string) {
   const wasm = trackWasm()
   let paths: string[], open: (inputs: ArrayBuffer[]) => unknown
   if (name === "world" || sizes.includes(name)) {
-    const dir = name === "world" ? resolve("forward/final/2mb/dist") : resolve("reverse/final2", name, "dist")
+    const dir = name === "world" ? resolve("forward/ribbon-2mb/dist") : resolve("reverse", name, "dist")
     const engine = await import(join(dir, "index.js"))
     paths = readdirSync(dir).filter(f => /\.(bin|txt|json|wasm)$/.test(f)).map(f => join(dir, f))
     open = inputs => engine.create(Object.fromEntries(inputs.map((b, i) => [paths[i].slice(dir.length + 1), b])))
@@ -183,19 +183,22 @@ function config(home: string, http: number, world?: number) {
   }
   modules.push('(name = "main.js", esModule = embed "main.js")')
   for (const f of ["worker.js", "world-worker.js", "world.js", "reverse.js", ...readdirSync(join(files, "wasm")).map(f => "files/wasm/" + f)]) embed(f, join(dist, f))
-  for (const size of sizes) for (const f of ["index.js", "map.wasm"]) embed(size + "/" + f, resolve("reverse/final2", size, "dist", f))
+  for (const size of sizes) for (const f of ["index.js", "map.wasm"]) embed(size + "/" + f, resolve("reverse", size, "dist", f))
   writeFileSync(join(home, "main.js"), `
 import map5 from "./5mb/map.wasm"
 import map2 from "./2mb/map.wasm"
 const wasm = (${trackWasm.toString()})()
-let held, sdk
+let held, sdk, worldCalls = 0
 export default { async fetch(request, env) {
   // Let the shipped handler own the request body, model initialization and retries.
   if (new URL(request.url).pathname === "/") {
-    return (await import("./world-worker.js")).default.fetch(request, env)
+    const response = await (await import("./world-worker.js")).default.fetch(request, env)
+    if (response.ok) worldCalls++
+    return response
   }
   const [name, ...args] = await request.json()
   if (name === "wake") return new Response(null)
+  if (name === "worldCalls") return Response.json(worldCalls)
   if (name === "wasm") return Response.json(wasm())
   if (name === "map") {
     const large = args[0] === "5mb"
@@ -209,9 +212,9 @@ export default { async fetch(request, env) {
   return Response.json(await api[name](...args))
 } }`)
   const assets = process.argv.find(a => a.startsWith("--assets="))?.slice(9)
-  const disks = { GEOCODELM: assets ? resolve(assets) : files, LARGE: resolve("reverse/final2/5mb/dist"), SMALL: resolve("reverse/final2/2mb/dist") }
+  const disks = { GEOCODELM: assets ? resolve(assets) : files, LARGE: resolve("reverse/5mb/dist"), SMALL: resolve("reverse/2mb/dist") }
   const bindings = Object.keys(disks).map(name => `(name = "${name}", service = "${name}")`)
-  const target = (bindings: string[]) => `(compatibilityDate = "2026-01-01", bindings = [${bindings.join(", ")}], modules = [${modules.join(",\n")}])`
+  const target = (bindings: string[]) => `(compatibilityDate = "2026-01-01", limits = (memoryMb = 128), bindings = [${bindings.join(", ")}], modules = [${modules.join(",\n")}])`
   writeFileSync(join(home, "c.capnp"), `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (services = [(name = "main", worker = .main),
   ${world ? '(name = "world", worker = .separate),' : ""}
@@ -263,9 +266,8 @@ async function monitor(ws: WebSocket, http: number) {
     },
     async report(label: string, digest = "") {
       const held = await collect()
-      if ((label.includes("standalone") || label === "world model alone") && !held.linear) throw new Error("WASM tracking failed")
+      if (label.includes("standalone") && !held.linear) throw new Error("WASM tracking failed")
       console.log(label.padEnd(32), ...Object.values(peak).map(MB), "at", at, "retained", ...Object.values(held).map(MB), digest)
-      return held
     },
   }
 }
@@ -318,9 +320,9 @@ async function worker(binary: string, label: string, calls: Call[]) {
     }
     const hash = digest.digest("hex").slice(0, 16)
     await main.report(label, "responses " + hash)
-    if (separate) {
-      const held = await separate.report("  WORLD service")
-      if ((label.startsWith("worldwide") || label.includes(" cold ")) && !held.linear) throw new Error("This SDK never called WORLD")
+    if (separate && world) {
+      await separate.report("  WORLD service")
+      if ((label.startsWith("worldwide") || label.includes(" cold ")) && !await call(world, ["worldCalls"])) throw new Error("This SDK never called WORLD")
     }
     return hash
   } finally {

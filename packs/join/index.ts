@@ -1,5 +1,5 @@
 // geocode() from a router and one pack a country, straight from this repo's dist folders. build/build.ts makes the package that ships.
-// WORLD=<folder> takes another package for the whole world: the benchmark may only score one of forward/final/bench-*.
+// Set WORLD to override the worldwide fallback folder.
 import { readdirSync } from "node:fs"
 import { createRequire } from "node:module"
 import type { Geocoder, GeocoderConfig } from "./types.d.ts"
@@ -13,7 +13,7 @@ async function file(path: string) {
   const bytes = await readFile(new URL(`../../${path}`, import.meta.url))
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer
 }
-const world = globalThis.process?.env.WORLD ?? "forward/final/2mb"
+const world = globalThis.process?.env.WORLD ?? "forward/ribbon-2mb"
 
 // Packs that make room for their sights are in packs/sights/dist/packs. SIGHTS=none does without sights.
 const sights = globalThis.process?.env.SIGHTS ?? "packs/sights/dist"
@@ -30,7 +30,7 @@ const countries = readdirSync(new URL("../dist/", import.meta.url)).filter((file
 const files = {
   countries,
   suggest: () => file("packs/join/dist/suggest.bin"),
-  reverse: async () => (await import(new URL("../../reverse/final2/5mb/dist/index.js", import.meta.url).href)).open(),
+  reverse: async () => (await import(new URL("../../reverse/5mb/dist/index.js", import.meta.url).href)).open(),
   router: () => file("packs/router/dist/router.bin"),
   cities: () => file("packs/join/dist/cities.bin"),
   // The only two codes that the router knows and no pack has are of countries that no longer exist.
@@ -39,8 +39,6 @@ const files = {
   index: () => (sights === "none" ? Promise.resolve(new ArrayBuffer(20)) : file(`${sights}/index.bin`)),
   rare: async () => sights === "none" ? new ArrayBuffer(20) : file(`${sights}/rare.bin`),
   apart: (country) => (sights !== "none" && APART.includes(country) ? file(`${sights}/apart/${country}.bin`) : undefined),
-  // For build/fit-sights.ts.
-  watch: (...seen) => (globalThis as any).watchSights?.(...seen),
   world: async () => (await import(new URL(`../../${world}/dist/index.js`, import.meta.url).href)).open(),
 } satisfies Files
 const sdk = connect(files)

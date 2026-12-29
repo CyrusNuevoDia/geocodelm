@@ -49,7 +49,7 @@ const expected = {
   reverse: [...worker, "reverse.js", "files/wasm/map.wasm", ...br("reverse-map.bin", "reverse-names.bin")],
   forward: [...worker, ...adapters, "world-worker.js", "world.js", "cli.js", "compat.js", "compat.d.ts",
     ...br("router", "cities", "suggest", "words", "index", "rare", ...Object.keys(manifest.files).filter(n => n.startsWith("world-"))),
-    ...["engine", "kernel", "nibbles"].map(n => "files/wasm/" + n + ".wasm")],
+    ...manifest.wasm.filter((f: string) => f !== "map.wasm").map((f: string) => "files/wasm/" + f)],
   data: ["manifest.json", ...br(...countries, "IN-sights", "RU-sights", "US-sights")],
 }
 
@@ -270,7 +270,7 @@ const response = await world.fetch(new Request("https://world.test/", {
   method: "POST", body: JSON.stringify(["forward", "Tokyo"])
 }))
 assert.equal((await response.json()).country, "JP")
-assert.ok(keys.includes("build/br/world-places.bin.bin"))
+assert.ok(keys.includes("build/br/${Object.keys(manifest.files).find(n => n.startsWith("world-"))}.bin"))
 const before = keys.length
 const override = worker.createGeocoder({ baseUrl: "https://example.test/", transport: "http",
   fetch: async url => new Response(await readFile(process.env.DIST + "/files" + url.pathname)) })

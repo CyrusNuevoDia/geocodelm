@@ -1,4 +1,4 @@
-// node packs/join/build/build.ts [world=forward/final/2mb] [reverse=reverse/final2/5mb] [sights=packs/sights/dist] [out=packs/join/dist]
+// node packs/join/build/build.ts [world=forward/ribbon-2mb] [reverse=reverse/5mb] [sights=packs/sights/dist] [out=packs/join/dist]
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs"
@@ -12,14 +12,14 @@ const option = (name: string, otherwise: string) => process.argv.find((a) => a.s
 const here = resolve(import.meta.dirname, "..")
 const out = resolve(option("out", "packs/join/dist")), stage = `${out}.tmp-${process.pid}`
 const sights = resolve(option("sights", "packs/sights/dist"))
-const world = resolve(option("world", "forward/final/2mb"), "dist")
-const reverse = resolve(option("reverse", "reverse/final2/5mb"), "dist")
+const world = resolve(option("world", "forward/ribbon-2mb"), "dist")
+const reverse = resolve(option("reverse", "reverse/5mb"), "dist")
 const version = "0.1.0"
-const worldData = ["aliases.txt", "chinese.txt", "judge.json", "memory.bin", "places.bin", "weights.bin"]
+const worldData = ["model.bin"]
+const worldWasm: string[] = []
 const mapData = ["map.bin"]
 if (!["1mb", "2mb"].includes(basename(dirname(reverse)))) mapData.push("names.bin")
-const worldWasm = ["engine.wasm", "kernel.wasm", "nibbles.wasm"], mapWasm = ["map.wasm"]
-const wasm = [...worldWasm, ...mapWasm]
+const mapWasm = ["map.wasm"]
 const apart = ["IN", "RU", "US"]
 // The sights builder trims these packs to leave room for sights. Three uninhabited territories have no sights.
 const trimmed = ["CN", "DE", "FR", "ID", "IR", "MX", "PK", "TH"]
@@ -33,7 +33,7 @@ const sources = new Map<string, string>([
   ...worldData.map((f) => ["world-" + f, join(world, f)] as const),
   ...mapData.map((f) => ["reverse-" + f, join(reverse, f)] as const),
 ])
-const wasmPath = (file: string) => join(worldWasm.includes(file) ? world : reverse, file)
+const wasmPath = (file: string) => join(reverse, file)
 
 function preflight() {
   // Derive the inventory independently of the files on disk, so a missing country cannot silently disappear.
@@ -42,7 +42,7 @@ function preflight() {
   const inputs = [
     info, "data/geonames/cities500.txt", "data/geonames/admin1CodesASCII.txt", "data/geonames-all/allCountries.zip",
     ...["build/cities.ts", "files.ts", "types.d.ts", "geocoder.ts", "timezone.ts", "suggest-engine.ts", "reverse.ts", "marks.ts", "choose.ts", "sights.ts", "weights.ts", "sight-weights.ts"].map((f) => join(here, f)),
-    join(world, "index.js"), join(reverse, "index.js"), ...wasm.map(wasmPath), ...sources.values(),
+    join(world, "index.js"), join(reverse, "index.js"), ...mapWasm.map(wasmPath), ...sources.values(),
     ...packs.map((code) => `packs/dist/${code}.bin`), ...trimmed.map(packPath),
     ...packs.filter(hasSights).map((code) => join(sights, code + ".bin")),
   ]
@@ -101,8 +101,9 @@ async function writeData() {
   // Bound both the resident input buffers and concurrent brotli workspaces on cold builds.
   const results = await Promise.allSettled(Array.from({ length: 12 }, write))
   for (const result of results) if (result.status === "rejected") throw result.reason
-  for (const file of wasm) copyFileSync(wasmPath(file), join(stage, "files/wasm", file))
-  copyFileSync(join(world, "index.js"), join(stage, "world.js"))
+  for (const file of mapWasm) copyFileSync(wasmPath(file), join(stage, "files/wasm", file))
+  // The SDK injects the bytes. Drop open() so bundlers don't resolve its sibling ./model.bin.
+  bundle("world.js", `export { create } from ${JSON.stringify(join(world, "index.js"))}`)
   copyFileSync(join(reverse, "index.js"), join(stage, "reverse.js"))
   return Object.fromEntries(names.map((name) => [name, files[name]]))
 }
@@ -112,7 +113,7 @@ function bundle(name: string, source: string) {
   mkdirSync(dirname(entry), { recursive: true })
   writeFileSync(entry, source)
   execFileSync("bun", ["build", entry, "--target=browser", "--format=esm", "--minify",
-    ...["geocodelm/*", "@geocodelm/*", "*.wasm", "node:*", "cloudflare:*"].map((e) => `--external=${e}`), `--outfile=${join(stage, name)}`],
+    ...["geocodelm/*", "@geocodelm/*", "*.wasm", "*.bin", "node:*", "cloudflare:*"].map((e) => `--external=${e}`), `--outfile=${join(stage, name)}`],
     { stdio: ["ignore", "ignore", "inherit"] })
   unlinkSync(entry)
   // Keep the engine modules external to avoid eagerly loading them into the browser.
@@ -123,7 +124,7 @@ function bundle(name: string, source: string) {
 function entries(files: Record<string, Asset>, buildId: string) {
   const names = Object.keys(files)
   // Bundlers only include assets referenced by literal new URL expressions.
-  const paths = [...names.flatMap((n) => [`br/${n}.bin`, `gz/${n}.bin`, `${n}.bin`]), ...wasm.map((f) => "wasm/" + f)]
+  const paths = [...names.flatMap((n) => [`br/${n}.bin`, `gz/${n}.bin`, `${n}.bin`]), ...mapWasm.map((f) => "wasm/" + f)]
   const browser = (paths: string[]) => `
 const urls = {
 ${paths.map((p) => `  "${p}": () => new URL("./files/${p}", import.meta.url),`).join("\n")}
@@ -159,14 +160,8 @@ import { create } from "geocodelm/world.js"
 import { assetReader } from "${here}/files.ts"
 let model
 async function loadWorld() {
-  const inputs = { ...modules }
-  const reader = assetReader(workerConfig(env.GEOCODELM_R2 ? {} : { transport: "http" }), "${buildId}", ${JSON.stringify(Object.fromEntries(worldData.map(f => ["world-" + f, files["world-" + f].raw])))}, { locate, hostFetch })
-  for (const file of ${JSON.stringify(worldData)}) inputs[file] = await reader.read("world-" + file)
-  const world = await create(inputs)
-  // memory.bin still supplies live views to the model.
-  inputs["places.bin"].transfer?.(0)
-  inputs["weights.bin"].transfer?.(0)
-  return world
+  const reader = assetReader(workerConfig(env.GEOCODELM_R2 ? {} : { transport: "http" }), "${buildId}", { "world-model.bin": ${files["world-model.bin"].raw} }, { locate, hostFetch })
+  return create({ "model.bin": await reader.read("world-model.bin") })
 }
 export default {
   async fetch(request) {
@@ -241,7 +236,7 @@ export const { reverseGeocode, reverseGeocodeBatch, preload, clearCache } = crea
 `)
     for (const scoped of [false, true]) {
       const worker = `
-${workerAssets(scoped ? worldWasm : wasm)}
+${workerAssets(scoped ? worldWasm : mapWasm)}
 async function worldLookup(text) {
   const response = await env.WORLD.fetch("http://world/", { method: "POST", body: JSON.stringify(["forward", text]) })
   if (!response.ok) throw new Error("WORLD answered " + response.status)
@@ -386,8 +381,8 @@ mkdirSync(stage)
 try {
   for (const folder of ["br", "gz", "wasm"]) mkdirSync(join(stage, "files", folder), { recursive: true })
   const files = await writeData()
-  const buildId = sha256(JSON.stringify([version, files, wasm.map((f) => sha256(readFileSync(wasmPath(f))))])).slice(0, 24)
-  const manifest = { version, buildId, createdAt: new Date().toISOString(), files, wasm }
+  const buildId = sha256(JSON.stringify([version, files, mapWasm.map((f) => sha256(readFileSync(wasmPath(f))))])).slice(0, 24)
+  const manifest = { version, buildId, createdAt: new Date().toISOString(), files, wasm: mapWasm }
   writeFileSync(join(stage, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
   writeFileSync(join(stage, "sizes.json"), JSON.stringify(files))
   entries(files, buildId)
@@ -399,7 +394,7 @@ try {
   await verify()
   publish()
   const sum = (field: "raw" | "br" | "gz") => Object.values(files).reduce((total, f) => total + f[field], 0)
-  console.log(`Verified ${Object.keys(files).length} assets (${packs.length} packs, ${apart.length} separate sights) and ${wasm.length} WASM modules. Build ${buildId} → ${out}`)
+  console.log(`Verified ${Object.keys(files).length} assets (${packs.length} packs, ${apart.length} separate sights) and ${mapWasm.length} WASM modules. Build ${buildId} → ${out}`)
   console.log(`Bytes: ${sum("raw")} raw, ${sum("br")} brotli, ${sum("gz")} gzip. suggest.bin: ${files.suggest.raw} raw, ${files.suggest.br} brotli, ${files.suggest.gz} gzip.`)
 } finally {
   // On success this is the previous build. On failure it is the incomplete staging directory.

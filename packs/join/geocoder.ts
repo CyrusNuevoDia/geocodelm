@@ -5,7 +5,7 @@ import { openRouter, passesFromNothing, type Router, type Route } from "../route
 import { calibrate, type GateAnswer, choose, countriesFor, kilometres, nearness, odds, type Asked, type World } from "./choose.ts"
 import { MAGIC, parted } from "../sights/format.ts"
 import { openIndex, openSights, openWords, type Index, type Reader, type Sights, type Span } from "../sights/index.ts"
-import { observe, weigh, type Watch, type Seen } from "./sights.ts"
+import { observe, weigh, type Seen } from "./sights.ts"
 import { marked, openCities, plain, matchesFilters as matchesScope, suggestionScore } from "./marks.ts"
 import {
   applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, matchesRegion, openSuggestIndex, parseSuggestQuery,
@@ -34,7 +34,6 @@ export type Files = ({ world: () => Promise<WorldPackage>; worldLookup?: WorldLo
   rare: () => Promise<ArrayBuffer>
   /** Sights that aren't in the country's pack file, or undefined if they are. */
   apart: (country: string) => Promise<ArrayBuffer> | undefined
-  watch?: Watch
   suggest: () => Promise<ArrayBuffer>
   reverse: () => Promise<ReverseMap>
   clear?: () => Promise<void>
@@ -52,15 +51,15 @@ export const UNSURE = 0.9
 export const LEAST = 0.2
 /** The same when the caller names the country. Some packs' confidences are too low, and a cut at 0.2 would cost 0.7 points of the towns. */
 const LEAST_GIVEN = 0.05
-/** Bytes held for each byte of a pack's file, measured by build/probe.sh. Chinese, Japanese and Korean packs start with "ASIA". */
-const HELD = 6, HELD_ASIA = 16, HELD_WORLD = 30e6
+/** Bytes held for each byte of a pack's file. Chinese, Japanese and Korean packs start with "ASIA". */
+const HELD = 6, HELD_ASIA = 16, HELD_WORLD = 15e6
 const LONGEST = 300 // letters. Nobody writes an address longer than this, and the time grows with the length.
 /** Searches in a country that are also asked of the packs GeoNames keeps apart from it, and how likely the place is there. */
 const PARTS: Record<string, [string, number][]> = { US: [["PR", 0.01]] }
 
 /** Below this a search is asked again without its first part, then without two, and so on, so that "Kamituga General Hospital, Kamituga" is still found. */
 const DOUBTFUL = 0.7
-/** A shorter search has to be this sure, and its confidence is worth this much of a whole one's. All three from cloud/try/parts.ts. */
+/** A shorter search has to be this sure, and its confidence is worth this much of a whole one's. */
 const LEAST_SHORTER = 0.3, SHORTER = 0.8, MOST_CUTS = 6
 
 /** A country whose sights fit the search has to explain this much of it to be opened, and this many of them are. */
@@ -99,9 +98,9 @@ function inCountry(asked: Asked[], near: Options["near"]): Answer[] {
 
 // Yield at the point an asset is needed. Async callers resume after a download and synchronous
 // scorers supply a resident part. Neither path reruns the router or consults unrelated warm packs.
-function* search(text: string, options: CandidateOptions, world: boolean, watch?: Watch): Search<Answer[]> {
+function* search(text: string, options: CandidateOptions, world: boolean): Search<Answer[]> {
   if (!text.trim() || text.length > LONGEST) return []
-  const whole = yield* searchWhole(text, options, world, watch)
+  const whole = yield* searchWhole(text, options, world)
   if (whole[0]?.confidence >= DOUBTFUL) return whole
   const parts = text.split(/[,;،、，；]/).filter((p) => p.trim())
   for (let cut = 1; cut < Math.min(parts.length, MOST_CUTS + 1); cut++) {
@@ -122,7 +121,7 @@ function direct({ country, countries }: Options): Route[] | undefined {
 }
 
 const noCities = new Map<string, string[]>()
-function* searchWhole(input: string, options: CandidateOptions, useWorld: boolean, watch?: Watch): Search<Answer[]> {
+function* searchWhole(input: string, options: CandidateOptions, useWorld: boolean): Search<Answer[]> {
   const { countries, near, limit = 1, kinds } = options
   const given = direct(options)
   if (given ? !given.length : isOnlyNumber(input)) return []
@@ -186,7 +185,6 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
       if (matches?.length) sources.push({ probability, matches })
     }
     const seen = weigh(text, sources, first, passes, near, limit)
-    watch?.(text, seen, towns[0])
     return sighted(text, towns, seen)
   }
   let open = given ?? (state ? [{ country: state, probability: 1 }] : plan(null))
@@ -618,7 +616,7 @@ async function scorer(files: Files, countries: string[], config: GeocoderConfig)
   for (const name of ["words", "router", "rare", "world", ...countries, ...countries.map((c) => c + "-sights")])
     parts.set(name, (await decode(files, name, parts.get("words") as Reader)).part)
   function inspect(text: string, options: CandidateOptions = {}) {
-    const work = search(query(text), clean(options), true, files.watch)
+    const work = search(query(text), clean(options), true)
     let step = work.next()
     while (!step.done) {
       const request = step.value
@@ -899,7 +897,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
         }], options, config)
       }
     }
-    const work = search(text, options, useWorld, files.watch)
+    const work = search(text, options, useWorld)
     let step = work.next()
     while (!step.done) {
       const name = step.value
