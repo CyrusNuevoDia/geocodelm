@@ -16,8 +16,10 @@ for (const key of ["router", "cities", "suggest", "index", "words", "rare"]) {
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
 copyFileSync(`${import.meta.dirname}/index.html`, `${out}/index.html`)
-const preview = `${import.meta.dirname}/world.png`
-if (existsSync(preview)) copyFileSync(preview, `${out}/world.png`)
+for (const name of ["world.png", "mascot.svg"]) {
+  const source = `${import.meta.dirname}/${name}`
+  if (existsSync(source)) copyFileSync(source, `${out}/${name}`)
+}
 writeFileSync(`${out}/.nojekyll`, "")
 
 // Keep the SDK's opaque gzip bodies. No base64 overhead or server-side content encoding.

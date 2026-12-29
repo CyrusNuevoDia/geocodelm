@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { once } from "node:events"
 import { existsSync, globSync } from "node:fs"
-import { mkdir, readFile, rm } from "node:fs/promises"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { createRequire } from "node:module"
 import { homedir } from "node:os"
@@ -47,6 +47,50 @@ try {
   server.close()
 }
 
+async function readiness(page) {
+  const ready = await page.evaluate(() => Object.fromEntries(performance.getEntriesByType("mark").map(m => [m.name, +m.startTime.toFixed(2)])))
+  for (const key of ["search-ready", "suggest-ready"]) assert(ready[key] > 0 && ready[key] < 200, JSON.stringify(ready))
+  return ready
+}
+
+async function settle(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished)))
+}
+
+async function mood(page, expected) {
+  const button = page.locator(`#mascot[data-mood="${expected}"]`)
+  await button.waitFor({timeout:3000})
+  if (expected === "confused") assert.equal(await button.evaluate(node => getComputedStyle(node,"::after").content),'"?"')
+  if (expected === "offline") assert(await button.evaluate(node => getComputedStyle(node,"::before").backgroundImage.includes("radial-gradient")))
+  if (expected === "searching") assert(await button.locator(".needle").evaluate(node => node.getAnimations().some(a => a.effect.getTiming().duration < 1000)))
+}
+
+async function verifyMascot(page, name) {
+  const button = page.locator("#mascot")
+  await mood(page,"idle")
+  const svg = button.locator("svg")
+  assert(await svg.isVisible())
+  const box = await svg.boundingBox()
+  assert(box && box.width >= 72 && box.height >= 72 && box.y > 0 && box.x >= 0 && box.x + box.width <= page.viewportSize().width)
+  assert(await svg.evaluate(node => node.getBBox().width > 0 && node.getBBox().height > 0))
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),0)
+  if (name) {
+    const bench = await page.locator(".bench").boundingBox()
+    assert(bench.y + bench.height <= page.viewportSize().height, "Workbench below fold: " + JSON.stringify(bench))
+    // Rasterize the actual hero at 4x without resizing it or reflowing the page.
+    const session = await page.context().newCDPSession(page)
+    const {data} = await session.send("Page.captureScreenshot", {clip:{...box,scale:4}})
+    await session.detach()
+    await writeFile(join(out,name+"-mascot.png"),Buffer.from(data,"base64"))
+  }
+  await button.click()
+  await mood(page,"happy")
+  assert.equal(await button.locator(".squint").evaluate(node => getComputedStyle(node).opacity),"1")
+  const animations = await button.evaluate(node => node.getAnimations({subtree:true}).map(a => a.animationName))
+  assert(animations.includes("hop") && animations.includes("ping"))
+}
+
 async function verifyPreview() {
   const page = await browser.newPage({ colorScheme: "light", viewport: { width: 375, height: 780 } })
   const errors = []
@@ -62,6 +106,23 @@ async function verifyPreview() {
     assert(await page.locator("#pin").isVisible())
     assert.equal(await page.locator(".matrix .provider").count(), 10)
     await page.screenshot({ path: join(out, "375-preview.png") })
+    await verifyMascot(page)
+    const mascot = page.locator("#mascot")
+    await settle(page)
+    await mascot.click()
+    assert(await mascot.locator(".hop").evaluate(node => node.getAnimations().some(a => a.playState === "running")))
+    await page.emulateMedia({reducedMotion:"reduce"})
+    for (const key of ["Enter","Space"]) {
+      await mood(page,"idle")
+      await mascot.press(key)
+      await mood(page,"happy")
+      assert.equal(await mascot.evaluate(node => node.getAnimations({subtree:true}).length),0)
+    }
+    await page.evaluate(async () => {
+      const icon = new Image()
+      icon.src = document.querySelector('link[rel="icon"]').href
+      await icon.decode()
+    })
     await page.click("#theme")
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "dark")
     for (const id of ["gps", "batch", "picker"]) {
@@ -94,7 +155,7 @@ async function verifyBuiltSite() {
   const site = join(import.meta.dirname, "../data/page/site")
   assert(existsSync(join(site, "index.html")))
   assert(existsSync(join(site, ".nojekyll")))
-  const types = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".wasm": "application/wasm" }
+  const types = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
   const host = createServer(async (req, res) => {
     const path = req.url === "/" ? "/index.html" : req.url
     const body = /^\/(?:files\/)?[\w.-]+$/.test(path) && await readFile(join(site, path)).catch(() => null)
@@ -114,9 +175,19 @@ async function verifyBuiltSite() {
     await page.locator('#card[data-mode="forward"] .timezone').waitFor({ timeout: 10000 })
     assert.equal(await page.locator("#card .timezone").textContent(), "Asia/Tokyo")
     await page.locator(".map.live").waitFor({ timeout: 10000 })
-    assert(await page.evaluate(() => performance.getEntriesByName("suggest-ready").length > 0))
+    const ready = await readiness(page)
+    await verifyMascot(page)
+    // Load the deployed asset as an independent SVG document without a tab favicon request.
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe")
+      frame.src = "mascot.svg"
+      document.body.append(frame)
+    })
+    const art = page.frameLocator("iframe").locator("svg")
+    assert(await art.evaluate(node => node.getBBox().width > 0 &&
+      node.getAnimations({subtree:true}).some(a => a.effect.getTiming().iterations === Infinity)))
     assert.deepEqual(errors, [])
-    console.log("data/page/site/ standalone PASS")
+    console.log("data/page/site/ standalone",ready,"PASS")
   } finally {
     await page.close()
     host.close()
@@ -230,9 +301,7 @@ async function verify(origin, config) {
     assert.match(await text("card"), /Tokyo/)
     assert(requests.some(url => url.endsWith("/reverse-map.bin")))
     assert.equal(await page.locator(".map.live").count(), 0)
-    const ready = await page.evaluate(() => Object.fromEntries(performance.getEntriesByType("mark").map(m => [m.name, +m.startTime.toFixed(2)])))
-    assert(ready["search-ready"] < 200, JSON.stringify(ready))
-    assert(ready["suggest-ready"] > 0 && ready["suggest-ready"] < 200, JSON.stringify(ready))
+    const ready = await readiness(page)
     const packages = ["autocomplete","reverse","forward","data"].map(name => "@geocodelm/" + name)
     const installs = page.locator(".install")
     assert.deepEqual(await installs.allTextContents(),packages.map(pkg => "npm install " + pkg))
@@ -270,6 +339,7 @@ async function verify(origin, config) {
     await input.press("Escape")
     await input.blur()
     await shot()
+    await verifyMascot(page,config.viewport.width === 1440 ? name : null)
     const wasDark = config.colorScheme === "dark"
     await el("theme").click()
     assert.equal(await el("theme").getAttribute("aria-pressed"),String(!wasDark))
@@ -283,12 +353,13 @@ async function verify(origin, config) {
     const index = bodies.length
     await input.fill("")
     await input.pressSequentially("San Fr",{delay:24})
+    await mood(page,"searching")
     const options = page.getByRole("listbox").getByRole("option")
     await options.first().waitFor()
     assert((await options.count()) <= 6)
     assert.equal(await options.first().locator("b").textContent(),"San Francisco")
     assert.equal(await options.first().locator("mark").textContent(),"San Fr")
-    await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)))
+    await settle(page)
     await shot("-suggest")
     await input.press("ArrowUp")
     assert.equal(await input.getAttribute("aria-activedescendant"), "choice-" + ((await options.count())-1))
@@ -298,6 +369,7 @@ async function verify(origin, config) {
     const initial = await turn()
     await input.press("Enter")
     await changed(initial,"forward")
+    await mood(page,"happy")
     assert.match(await text("card"), /San Francisco/)
     assert.equal(await input.inputValue(),"San Francisco")
     assert.equal(await el("pin").isVisible(),true)
@@ -318,12 +390,15 @@ async function verify(origin, config) {
     assert.equal(warm.bytes,0)
     assert.match(warm.elapsed,/^Warm · .* ms$/)
     await el("offline").click()
+    await mood(page,"offline")
     assert.match(await text("badge"),/Offline mode active/)
     await page.context().setOffline(true)
     await submit("San Francisco")
     assert.match(await text("card"),/San Francisco/)
     const offlineForward = await metrics()
     assert.equal(offlineForward.bytes,0)
+    await mood(page,"happy")
+    await mood(page,"offline")
     const concurrent = await page.evaluate(async () => {
       const api = await import("./geocodelm.js")
       const [batch, suggestion, tokyoA, tokyoB] = await Promise.allSettled([
@@ -360,6 +435,7 @@ async function verify(origin, config) {
     await shot("-offline")
     await page.context().setOffline(false)
     await el("offline").click()
+    await mood(page,"idle")
     assert.equal(await el("gpsTab").getAttribute("aria-selected"),"true")
     assert.equal(await page.locator(".privacy:visible").textContent(),"0 B sent")
     const pan = await turn(), old = await el("world").getAttribute("data-view")
@@ -442,6 +518,7 @@ async function verify(origin, config) {
     const beforeJunk = await turn()
     await page.getByRole("button", { name: "Audi 80331", exact: true }).click()
     await changed(beforeJunk, "forward")
+    await mood(page,"confused")
     assert.match(await text("card"), /No place found/)
     assert.match(await text("card"), /Abstained cleanly/)
     assert.equal(JSON.parse(await text("json")), null)
@@ -500,6 +577,7 @@ async function verify(origin, config) {
     // Default messy CRM rows showcase exact, fuzzy, unmatched status pills + IANA timezone pills
     await el("run").click()
     await wait(() => !document.querySelector("#download").disabled)
+    await mood(page,"happy")
     assert.match(await text("report"), /7 rows · 5 matched · 2 unmatched/)
     const defaultStatuses = await page.locator("#preview tbody .status-pill").allTextContents()
     assert(defaultStatuses.includes("exact"), JSON.stringify(defaultStatuses))
@@ -616,6 +694,7 @@ async function verify(origin, config) {
     const beforeGpx = await turn()
     await el("sampleGpx").click()
     await changed(beforeGpx, "reverse")
+    await mood(page,"happy")
     const gpxCard = await text("card")
     assert.match(gpxCard, /London → Paris → Geneva/)
     assert.match(gpxCard, /0 B uploaded/i)
@@ -880,6 +959,7 @@ async function verify(origin, config) {
         await restricted.close()
       }
     }
+    await layout()
     await rm(join(out,name+"-failure.png"), {force:true})
     console.log(name,{ready,startup,cold,warm,offlineForward,offlineReverse,reloadStartup,reloadOfflineForward,reloadOfflineReverse,summary},"PASS")
   } catch (error) {
