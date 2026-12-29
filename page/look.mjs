@@ -37,6 +37,10 @@ const server = serve(0)
 try {
   await once(server, "listening")
   const origin = "http://127.0.0.1:" + server.address().port
+  await verifyHow(new URL("./", import.meta.url), 375, "light", "file://")
+  for (const [width, scheme] of [[1440, "light"], [1440, "dark"], [375, "light"]]) {
+    await verifyHow(new URL(origin), width, scheme)
+  }
   await verifyPreview()
   await verifyBuiltSite()
   for (const [width, height, colorScheme] of [[375,780,"light"],[1440,900,"light"],[720,900,"light"],[1440,900,"dark"]]) {
@@ -187,6 +191,7 @@ async function verifyBuiltSite() {
     assert(await art.evaluate(node => node.getBBox().width > 0 &&
       node.getAnimations({subtree:true}).some(a => a.effect.getTiming().iterations === Infinity)))
     assert.deepEqual(errors, [])
+    await verifyHow(new URL(page.url()), 1440, "light", "built site")
     console.log("data/page/site/ standalone",ready,"PASS")
   } finally {
     await page.close()
@@ -968,6 +973,129 @@ async function verify(origin, config) {
     throw error
   } finally {
     release()
+    await page.close()
+  }
+}
+
+async function verifyHow(base, width, colorScheme, source) {
+  const name = source ?? width + "-" + colorScheme
+  const page = await browser.newPage({ viewport: { width, height: width === 375 ? 780 : 900 }, colorScheme })
+  const how = new URL("how-it-works.html", base).href
+  const workbench = new URL("index.html", base).href
+  const errors = [], requests = []
+  page.on("pageerror", e => errors.push(e.stack))
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
+  page.on("requestfailed", r => errors.push(r.url() + " " + r.failure().errorText))
+  page.on("response", r => { if (!r.ok()) errors.push(r.status() + " " + r.url()) })
+  page.on("request", r => {
+    requests.push(r.url())
+    if (!r.url().startsWith(base.href)) errors.push("External request " + r.url())
+  })
+  const text = selector => page.locator(selector).innerText()
+  async function layout() {
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, name)
+    assert(await page.locator("nav .brand").evaluate(node => node.clientHeight <= 32), name + " wrapped brand")
+  }
+  async function choose(id, label) {
+    const button = page.locator("#" + id).getByRole("button", { name: label, exact: true })
+    await button.click()
+    assert.equal(await button.getAttribute("aria-pressed"), "true")
+    await layout()
+  }
+  try {
+    await page.goto(how)
+    assert.deepEqual(errors, [])
+    await layout()
+    assert.equal(await page.locator("nav [aria-current=page]").innerText(), "How it works")
+    assert.equal(await page.locator("#theme").getAttribute("aria-pressed"), String(colorScheme === "dark"))
+    if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
+    await verifyMascot(page)
+    await page.click("#zoom")
+    assert.match(await text("#scale-label"), /less than one pixel/)
+    await page.click("#zoom")
+    for (const [query, place, zone] of [
+      ["75008 (FR)", "Paris", "Europe/Paris"], ["Eiffel Tower", "Eiffel Tower", "Europe/Paris"],
+      ["Audi 80331", "No place", "No time zone"], ["Springfield, MI", "Michigan", "America/Detroit"],
+    ]) {
+      await choose("trace", query)
+      assert((await text("#place")).includes(place))
+      assert((await text("#timezone")).includes(zone))
+      if (query === "75008 (FR)") assert.match(await text(".path .skipped"), /Skipped/)
+      if (query === "Audi 80331") assert.match(await text(".path .stop"), /0\.0001 < 0\.20/)
+      else assert.match(await text("#match"), /matchCode.*exact/)
+      for (const step of await page.locator(".path button").all()) {
+        const previous = await text("#why")
+        await step.click()
+        assert.notEqual(await text("#why"), previous)
+        await layout()
+      }
+    }
+    for (const [query, id, label, highlight] of [
+      ["Tokoy",31301,"Tokyo",null], ["munchen",20333,"München","München"],
+      ["東京",31301,"東京","東京"], ["San Fr",26801,"San Francisco","San Fr"],
+    ]) {
+      await choose("prefix", query)
+      assert((await text("#record")).includes("#" + id))
+      assert.equal(await text("#preview"), label)
+      assert.deepEqual(await page.locator("#preview mark").allTextContents(), highlight ? [highlight] : [])
+      if (query === "Tokoy") assert.match(await text("#key"), /tokoy → tokyo/)
+      assert.match(await text("#pivot"), /(35,153|38,529) left/)
+      await page.locator("#comparison").press("End")
+      assert.match(await text("#pivot"), query === "Tokoy" ? /No match/ : /found where the prefix starts/)
+      await layout()
+    }
+    for (const [label, count, winner] of [
+      ["City",1,"City"], ["District",2,"District"], ["Far side",3,"City"], ["Countryside",0,"Countryside"],
+    ]) {
+      await choose("borders", label)
+      assert.equal(await page.locator("#crossings .hit").count(), count)
+      assert.equal(await text("#scores .answer span"), winner)
+      if (count === 3) assert.match(await text("#scores"), /\+1 −1 = 0/)
+    }
+    const cell = page.locator("#cell")
+    await cell.scrollIntoViewIfNeeded()
+    const box = await cell.boundingBox()
+    await page.mouse.move(box.x + box.width * .56, box.y + box.height * .5)
+    await page.mouse.down()
+    assert.equal(await text("#scores .answer span"), "District")
+    await page.mouse.move(box.x + box.width * .15, box.y + box.height * .15, {steps:8})
+    await page.mouse.up()
+    assert.equal(await text("#scores .answer span"), "Countryside")
+    const before = await page.locator("#point").getAttribute("transform")
+    await cell.press("ArrowRight")
+    assert.notEqual(await page.locator("#point").getAttribute("transform"), before)
+    for (const [label, tier, zone] of [
+      ["Tokyo, JP",1,"Asia/Tokyo"], ["San Francisco, CA",2,"America/Los_Angeles"],
+      ["El Paso, TX",3,"America/Denver"], ["Adak, AK (−176.6°)",3,"America/Adak"],
+    ]) {
+      await choose("zones", label)
+      assert.equal(await text("#zone"), zone)
+      assert.equal(await text("#tier"), "ANSWERED AT TIER " + tier)
+      assert.equal(await page.locator(".tiers .unused").count(), 3-tier)
+    }
+    assert.deepEqual(requests, [how], "Explainer should only load its HTML")
+    await page.emulateMedia({reducedMotion:"reduce"})
+    await page.click("#theme")
+    await page.reload()
+    const next = colorScheme === "dark" ? "light" : "dark"
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), next)
+    await page.click("#mascot")
+    assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
+    for (const selector of ["nav .links a[href='index.html']", ".primary"]) {
+      await page.click(selector)
+      await page.waitForURL(workbench)
+      if (base.protocol === "file:") await page.locator("#card .timezone").waitFor()
+      else {
+        await page.locator('#card[data-mode="forward"] .timezone').waitFor()
+        await page.locator(".map.live").waitFor()
+      }
+      await layout()
+      await page.getByRole("link", {name:"How it works"}).click()
+      await page.waitForURL(how)
+    }
+    assert.deepEqual(errors, [])
+    console.log(name, "how-it-works PASS")
+  } finally {
     await page.close()
   }
 }

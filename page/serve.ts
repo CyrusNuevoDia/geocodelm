@@ -5,14 +5,15 @@ import { extname, resolve } from "node:path"
 
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".png": "image/png", ".wasm": "application/wasm", ".bin": "application/octet-stream",
+  ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".bin": "application/octet-stream",
   ".json": "application/json", ".txt": "text/plain; charset=utf-8",
 }
 export function serve(port: number) {
   return createServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname
     const page = path === "/" ? "/index.html" : path
-    const root = page === "/index.html" || page === "/world.png" ? import.meta.dirname : resolve(import.meta.dirname, "../data/page/site")
+    const root = ["/index.html", "/how-it-works.html", "/world.png", "/mascot.svg"].includes(page)
+      ? import.meta.dirname : resolve(import.meta.dirname, "../data/page/site")
     const body = /^\/(?:files\/)?[\w.-]+$/.test(page) && types[extname(page)] ? await readFile(root + page).catch(() => null) : null
     res.setHeader("Cache-Control", "no-cache")
     if (!body) return res.writeHead(404).end()
