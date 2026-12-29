@@ -1,0 +1,44 @@
+# Standalone geocoding Workers
+
+Both Workers bundle their model and offline IANA timezone resolver. Neither needs a storage binding, Node compatibility or a network lookup.
+
+On a fresh clone, restore the binaries from the repository root with `gh release download build-inputs -p workers-assets.tar.gz && tar -xzf workers-assets.tar.gz`.
+Or rebuild [forward](../forward/cf-pro-9mb/) and [reverse](../reverse/NOTES.md#rebuild), then copy `forward/cf-pro-9mb/dist/model.bin` to `workers/forward/dist/` and `map.bin`, `names.bin` and `map.wasm` from `reverse/5mb/dist/` to `workers/reverse/`.
+
+Deploy either Worker from the repository root with an authenticated Wrangler CLI.
+
+```sh
+(cd workers/forward && wrangler deploy)
+(cd workers/reverse && wrangler deploy)
+```
+
+## HTTP API
+
+Both Workers serve `GET /health`, accept `/` as an alias for the single lookup, and return JSON. Batches preserve input order in `{"results":[...]}`. CORS allows any origin and `Content-Type`. Preflight returns 204. Invalid input, unknown paths and unsupported methods return 400, 404 and 405 with an `error` string.
+
+| Worker | Single lookup | POST /batch JSON |
+| --- | --- | --- |
+| Forward | `GET /geocode?q=Paris%2C%20France&minConfidence=0.2` | `{"queries":["Paris","東京"],"minConfidence":0.2}` |
+| Reverse | `GET /reverse?lat=48.8584&lng=2.2945&lang=es` | `{"points":[{"lat":48.8584,"lng":2.2945}],"language":"es"}` or `{"lats":[48.8584],"lngs":[2.2945]}` |
+
+`POST /batch` accepts up to **1 MiB** for forward and **2 MiB** for reverse, including JSON syntax and whitespace. Larger bodies, including chunked uploads, return HTTP 413 with `{"error":"Request body too large"}` and CORS headers.
+
+Forward accepts a trimmed query of 1–512 characters or 1–1,000 strings of up to 512 characters per batch. A hit includes `lat`, `lng`, `country`, `confidence` and `timezone`. Missing hits, blank batch entries and hits below the threshold return `null`. Optional `minConfidence` ranges from 0 to 1 and defaults to 0.2. Set it to 0 to keep any candidate.
+
+Reverse accepts latitude within ±90° and longitude within ±180°. Send 1–10,000 points or equal-length numeric columns. Optional `lang` (GET) or `language` (either batch format) localizes the country in `formatted`. A land hit includes `name`, `formatted`, `region`, `country`, `timezone`, `lat`, `lng`, `match` and `distanceKm`. At sea the result is `null`.
+
+## Local verification
+
+Run `node workers/verify.mjs` with Node 24 on Apple Silicon and a cached Bun installation of `@cloudflare/workerd-darwin-arm64`. Each Worker gets its own offline workerd process and 128 MiB isolate. Cold time covers the first loopback lookup, including lazy model initialization. Warm timings cover 2,000 sequential lookups. Batch timing includes JSON and HTTP in both directions.
+
+In the reference run below, the 5 MB reverse Worker took **5.10 MB** gzipped, peaked at **69.9 MB** of RAM including WASM and processed **218k points/s** over HTTP `/batch`.
+
+| Model | gzip-9 combined / summed (B) | Cold (ms) | Warm p50 / p95 (ms) | Batch items/s | Peak (B) incl. WASM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Astra-CFPro-9MB | 9,404,732 / 9,409,297 | 47.98 | 5.403 / 7.829 | 286 | 34,783,857 |
+| Reverse 5mb | 5,097,152 / 5,095,293 | 448.24 | 0.261 / 0.344 | 218,655 | 69,899,496 |
+| Reverse 10mb (rejected) | 9,489,098 / 9,487,546 | 801.79 | reset | — | 134,830,478 at termination |
+
+Measured on ARM64 workerd 2026-12-17. Sizes cover deployment modules concatenated and gzipped individually. For passing runs, the peak is the largest sampled allocated V8 heap plus embedder use and backing storage, with the full exported WASM memory added even to startup samples. The 5mb reader used 53,280,768 WASM bytes. Both map inputs detached after the copy. Sampling can miss transient allocations.
+
+The 10mb reader used 73,465,856 WASM bytes. The inspector-based estimate reached 87,098,334 bytes, but workerd reported 134,830,478 bytes against its 134,217,728-byte ceiling and restarted the isolate after the first response. That prevented a full load measurement. Reproduce with `node workers/verify.mjs --reverse-10mb` from a checkout containing the original 10mb artifacts. This diagnostic is expected to fail the reset assertion.

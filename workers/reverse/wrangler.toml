@@ -1,0 +1,13 @@
+name = "geocodelm-reverse"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[rules]]
+type = "Data"
+globs = ["**/*.bin"]
+fallthrough = true
+
+[[rules]]
+type = "CompiledWasm"
+globs = ["**/*.wasm"]
+fallthrough = true
