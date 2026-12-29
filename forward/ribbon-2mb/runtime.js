@@ -4,7 +4,8 @@ import { addressCountries } from "./address.js"
 import { openSights } from "./sights.js"
 import { openPostal } from "./postal.js"
 import { respell, romanize, variants } from "./script.js"
-import { fold, hash, lookup, needsAliasCheck, suffixHit } from "./common.js"
+import { fold, hash, lookup, needsAliasCheck, suffixHit, contexts } from "./common.js"
+import { repair, possible } from "./spell.js"
 
 const abbreviations = {
   st: "saint",
@@ -127,6 +128,7 @@ export function unpack(bytes) {
     }
   }
   const classes = data.subarray(p, p += Math.ceil(N / 4))
+  const spell = new Uint32Array(new Uint8Array(data.subarray(p, p += contexts * 4)).buffer)
   const tables = h.tables.map(({ n, seed, bits, width }) => {
     const size = bits + width
     const bytes = Math.ceil(n * size / 8) + 4
@@ -159,7 +161,7 @@ export function unpack(bytes) {
     if (needsAliasCheck(key) && lookup(tables[checks], key + ":" + id) < 0) return -1
     return id
   }
-  return { aliasId, ...coordinates, h, hints, ranks, offsets, sight, postal, tables, verification: tables[checks + 1], data, pool: [] }
+  return { aliasId, ...coordinates, h, hints, ranks, offsets, sight, postal, tables, verification: tables[checks + 1], spell, data, pool: [] }
 }
 const keyboard = "qwertyuiop asdfghjkl zxcvbnm"
 function edits(s, visit, table, wide = true) {
@@ -525,37 +527,28 @@ function searchSpan(model, query, [i, j, key, targets]) {
   ) {
     let one = false
     edits(key, (s, op) => {
-      if (match(s, op)) one = true
+      if (possible(s, model.spell) && match(s, op)) one = true
     }, tables[0])
     if (!exact && expanded && expanded !== key && /^(st|ste|ft|sta|mt|n|s|e|w)$/.test(tokens[i])) {
       edits(expanded, (s, op) => {
-        if (match(s, op)) one = true
+        if (possible(s, model.spell) && match(s, op)) one = true
       }, tables[0], false)
     }
     // Abbreviated city names can lose both their suffix and a letter.
     if (!exact && !aliasHit && single && key.length >= 5 && key.length <= 16) {
       slips(key, (s) => {
+        if (!possible(s + "city", model.spell)) return
         const v = lookup(tables[0], s + "city")
         if (v >= 0 && v < h.N && ranks[v] >= 2 && fold(h.name(v) || "") === s + "city") match(s + "city", 3)
       })
     }
-    // Search a second error only after an unresolved constrained match
-    // or a long unrecognized standalone word. Anchor the first change
-    // to a transposition, keyboard slip or repeated letter.
+    // Search a second error using the 4-gram canonical spelling filter.
     if (
-      !resolved && !hasNum && !isHint && key.length <= 18 &&
-      (single && !one && !exact && key.length >= 6 && !info.some((z) => z.k.length >= 3) ||
-        known && !aliasHit && key.length >= 5 && info.some((z) => (z.j < i || z.i > j) && z.k.length > 2))
+      !resolved && !hasNum && !isHint && !exact && !aliasHit && key.length <= 24 &&
+      (single && !one && key.length >= 5 && !info.some((z) => z.k.length >= 3) ||
+        known && key.length >= 5 && info.some((z) => (z.j < i || z.i > j) && z.k.length > 2))
     ) {
-      slips(key, (s) =>
-        edits(
-          s,
-          (t) => {
-            if (t !== key) match(t, 7)
-          },
-          tables[0],
-          false,
-        ))
+      repair(key, model.spell, match)
     }
   }
 }
@@ -688,65 +681,103 @@ function compactCode(text, form) {
 
 export function engine(model, net, attestation, pair) {
   const inputs = new Float32Array(108)
-  return {
-    forward(text) {
-      if (typeof text !== "string" || !text || text.length > 512) return null
-      let top = -Infinity, hit = null, features, second = -Infinity, winner, source, tokens
-      const address = /\d/.test(text) ? addressCountries(text) : null
-      const options = candidates(model, text, (f, lat, lng, country, i, j, two, option, parsed, parts) => {
-        const prior = rankCandidate(net, f, country, text, address, two)
-        f[83] = +(address?.has(country) ?? false)
-        f[84] = prior / 8
-        const shortCode = f[3] && f[30] && f[40]
-        let score = prior + (pair && !f[8] && !shortCode ? logit(pair, f) : 0) + (option.corrected ? 40 : 0)
-        if (shortCode && f[37] && f[31]) score += 15
-        if (f[3] && f[38] && f[46]) score += 5
-        if (f[3] && f[13] && f[21]) score -= 20
-        if (f[3] && f[63] && f[13] && !f[66] && f[0] > .375) score -= 10
-        if (score > top) {
-          if (hit && (hit.lat !== lat || hit.lng !== lng)) second = top
-          top = score
-          features = f
-          hit = { lat, lng, country, confidence: 0 }
-          winner = option
-          source = parsed
-          tokens = parts
-        } else if (hit.lat !== lat || hit.lng !== lng) second = Math.max(second, score)
-      })
-      if (hit) {
-        const f = features
-        const { i, j, id, kind, form } = winner
-        const region = id >= 0 && kind !== 1 ? model.h.region(model.reg[id]) : null
-        const city = id >= 0 ? model.h.name(id) : null
-        const span = i >= 0 ? source.slice(tokens[i].index, tokens[j].index + tokens[j][0].length) : form
-        hit.region = region || ""
-        if (kind === 1) hit.name = model.h.countryNames[hit.country]
-        else if (f[59]) hit.name = /^[a-z0-9 -]+$/i.test(text) && compactCode(text, form) ? text.trim().toUpperCase() : form
-        else if (f[63]) hit.name = form
-        else if (kind === 2 && region) hit.name = region
-        else if (city && (kind === 3 || fold(city) === form || f[26] && !kind)) hit.name = city
-        else hit.name = f[21] && form && i === j && /^[a-z]+$/.test(form) ? form[0].toUpperCase() + form.slice(1) : span
+  function run(text, detail) {
+    if (typeof text !== "string" || !text || text.length > 512) return null
+    let top = -Infinity, hit = null, features, second = -Infinity, winner, source, tokens
+    const address = /\d/.test(text) ? addressCountries(text) : null
+    const options = candidates(model, text, (f, lat, lng, country, i, j, two, option, parsed, parts) => {
+      const prior = rankCandidate(net, f, country, text, address, two)
+      f[83] = +(address?.has(country) ?? false)
+      f[84] = prior / 8
+      const shortCode = f[3] && f[30] && f[40]
+      let score = prior + (pair && !f[8] && !shortCode ? logit(pair, f) : 0) + (option.corrected ? 40 : 0)
+      if (shortCode && f[37] && f[31]) score += 15
+      if (f[3] && f[38] && f[46]) score += 5
+      if (f[3] && f[13] && f[21]) score -= 20
+      if (f[3] && f[63] && f[13] && !f[66] && f[0] > .375) score -= 10
+      if (score > top) {
+        if (hit && (hit.lat !== lat || hit.lng !== lng)) second = top
+        top = score
+        features = f
+        hit = { lat, lng, country, confidence: 0 }
+        winner = option
+        source = parsed
+        tokens = parts
+      } else if (hit.lat !== lat || hit.lng !== lng) second = Math.max(second, score)
+    })
+    if (hit) {
+      const f = features
+      const { i, j, id, kind, form } = winner
+      const region = id >= 0 && kind !== 1 ? model.h.region(model.reg[id]) : null
+      const city = id >= 0 ? model.h.name(id) : null
+      const span = i >= 0 ? source.slice(tokens[i].index, tokens[j].index + tokens[j][0].length) : form
+      hit.region = region || ""
+      if (kind === 1) hit.name = model.h.countryNames[hit.country]
+      else if (f[59]) hit.name = /^[a-z0-9 -]+$/i.test(text) && compactCode(text, form) ? text.trim().toUpperCase() : form
+      else if (f[63]) hit.name = form
+      else if (kind === 2 && region) hit.name = region
+      else if (city && (kind === 3 || fold(city) === form || f[26] && !kind)) hit.name = city
+      else hit.name = f[21] && form && i === j && /^[a-z]+$/.test(form) ? form[0].toUpperCase() + form.slice(1) : span
 
-        // A country suffix can lie outside the gazetteer's city span.
-        if (f[65]) {
-          let best
-          for (const option of options) {
-            if (option.kind !== 0 || option.id < 0 || option.f[18] < 2 || option.country !== hit.country) continue
-            if (best && best.f[18] >= option.f[18]) continue
-            if (Math.hypot(option.lat - hit.lat, option.lng - hit.lng) < .2) best = option
-          }
-          if (best) {
-            hit.name = model.h.name(best.id) || hit.name
-            hit.region = model.h.region(model.reg[best.id]) || ""
-          }
+      // A country suffix can lie outside the gazetteer's city span.
+      if (f[65]) {
+        let best
+        for (const option of options) {
+          if (option.kind !== 0 || option.id < 0 || option.f[18] < 2 || option.country !== hit.country) continue
+          if (best && best.f[18] >= option.f[18]) continue
+          if (Math.hypot(option.lat - hit.lat, option.lng - hit.lng) < .2) best = option
         }
-        const margin = 1 / (1 + Math.exp(second - top))
-        const match = 1 / (1 + Math.exp(-8 * f[84]))
-        const signals = evidence(text, f, hit, address, match, margin, inputs)
-        if (!attestation) hit.confidence = signals
-        else hit.confidence = confidence(signals, logit(attestation, signals), text, winner.corrected)
+        if (best) {
+          hit.name = model.h.name(best.id) || hit.name
+          hit.region = model.h.region(model.reg[best.id]) || ""
+        }
       }
-      return hit
+      const margin = 1 / (1 + Math.exp(second - top))
+      const match = 1 / (1 + Math.exp(-8 * f[84]))
+      const signals = evidence(text, f, hit, address, match, margin, inputs)
+      if (!attestation) hit.confidence = signals
+      else hit.confidence = confidence(signals, logit(attestation, signals), text, winner.corrected)
+      if (detail) {
+        hit.exact = !f[21] && !f[26] // No spelling edit or alias, regardless of verification.
+        hit.full = i === 0 && j === tokens.length - 1
+        hit.source = kind
+      }
+    }
+    return hit
+  }
+  return {
+    forward: (text) => run(text, false),
+    inspect: (text) => run(text, true),
+    romanize(text, limit = 12) {
+      const parts = text.trim().split(/[\s,،、，・·-]+/).filter(Boolean)
+      if (!parts.length || parts.length > 4) return []
+      const per = parts.map((p) => {
+        const fk = fold(p)
+        if (!fk) return []
+        if (/^[a-z]+$/.test(fk)) return [fk]
+        const out = []
+        for (const v of variants(fk)) if (/^[a-z]+$/.test(v) && out.length < 3) out.push(v)
+        romanize(fk, (f) => { if (!out.includes(f)) out.push(f); return out.length >= limit })
+        return out
+      })
+      if (per.some((a) => !a.length)) return []
+      if (parts.length === 1) return per[0].slice(0, limit)
+      let combos = [""]
+      for (const forms of per) {
+        const next = []
+        for (const c of combos) for (const f of forms.slice(0, 2)) next.push(c ? c + " " + f : f)
+        combos = next.slice(0, limit)
+      }
+      return combos
+    },
+    variants(text, limit = 24) {
+      const fk = fold(text)
+      if (!/^[a-z]{4,32}$/.test(fk)) return []
+      const out = []
+      const add = (f) => { if (f && f !== fk && f.length >= 3 && !out.includes(f)) out.push(f); return out.length >= limit }
+      for (const v of variants(fk)) if (add(v)) return out
+      respell(fk, add)
+      return out
     },
   }
 }

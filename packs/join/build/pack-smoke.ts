@@ -266,11 +266,24 @@ const reverse = await import("@geocodelm/reverse")
 assert.equal((await reverse.reverseGeocode(35.6895, 139.6917)).timezone, "Asia/Tokyo")
 assert.ok(keys.includes("build/br/reverse-map.bin.bin"))
 const { default: world } = await import("@geocodelm/forward/world-worker")
-const response = await world.fetch(new Request("https://world.test/", {
-  method: "POST", body: JSON.stringify(["forward", "Tokyo"])
-}))
-assert.equal((await response.json()).country, "JP")
+async function rpc(...args) {
+  const response = await world.fetch(new Request("https://world.test/", { method: "POST", body: JSON.stringify(args) }))
+  assert.equal(response.status, 200)
+  return response.json()
+}
+assert.equal((await rpc("forward", "Tokyo")).country, "JP")
+assert.equal((await rpc("inspect", "Londno")).exact, false)
+assert.ok((await rpc("romanize", "Москваа", 3)).includes("moskvaa"))
+assert.ok((await rpc("variants", "Muenchen", 3)).includes("munchen"))
 assert.ok(keys.includes("build/br/${Object.keys(manifest.files).find(n => n.startsWith("world-"))}.bin"))
+const { env } = await import("cloudflare:workers")
+const moscow = await worker.geocode("Москваа")
+assert.equal(moscow?.name, "Moscow")
+env.WORLD = { fetch: (url, init) => world.fetch(new Request(url, init)) }
+const split = worker.createGeocoder()
+const start = keys.length
+assert.deepEqual(await split.geocode("Москваа"), moscow)
+assert.ok(!keys.slice(start).some(key => key.includes("world-model.bin")))
 const before = keys.length
 const override = worker.createGeocoder({ baseUrl: "https://example.test/", transport: "http",
   fetch: async url => new Response(await readFile(process.env.DIST + "/files" + url.pathname)) })

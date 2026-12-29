@@ -9,7 +9,7 @@ Landmarks, stations, airports, lakes, parks and schools, and the names of towns 
 | behind each pack | up to 569,000 | A country's sights: one name as text, position in steps of 0.002°, views and kind as a byte each, other names as prints of 28 bits |
 | `apart/US.bin`, `IN`, `RU` | 497,000 each | The same as a second file |
 | `index.bin` | 576,000 | For 331,000 famous names, which countries have them. Loaded with the router |
-| `rare.bin` | 323,000 | The same for 166,000 more names, loaded when the first answer is unsure |
+| `rare.bin` | up to 505,000 | The PR24 index maps each 24-bit fingerprint to one country. It loads when the first answer is unsure |
 | `words.bin` | 47,000 | "Museum", "musée", "博物馆" and other words of kinds, learned from pairs of names, so that they match in any language |
 
 A print recognises a name but can't show it, so an answer always has the stored name, mostly the English one.
@@ -50,5 +50,7 @@ python3 packs/sights/build/kinds.py && python3 packs/sights/build/places.py && p
 node packs/sights/build/unknown.ts
 packs/sights/build/room.sh && node --max-old-space-size=60000 packs/sights/build/build.ts
 ```
+
+To rebuild just `rare.bin` from the compiled country files, run `node packs/sights/build/rare-index.ts`. It reads `index.bin`, `words.bin`, the router and the city list, and ranks names and aliases by popularity. The full sights build runs the same compiler.
 
 The SDK uses the fitted weights in `packs/join/sight-weights.ts`.

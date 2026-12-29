@@ -55,7 +55,8 @@ export type Found = {
 }
 export type Pack = {
   country: string
-  find(text: string, limit?: number): Found[]
+  /** exactOnly skips spelling recovery and excludes guessed names and postcodes. */
+  find(text: string, limit?: number, exactOnly?: boolean): Found[]
   suggest(prefix: string, limit?: number, options?: SuggestOptions): SuggestHit[]
   /** Permanently release owned buffers after the last reader has finished. Never call on a shared or cached pack. */
   dispose?(): void
@@ -230,11 +231,12 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     return lo < count && ids[lo] === place ? unpatch(plain, utf8.decode(oddText.subarray(offsets[lo], offsets[lo + 1] - 1))) : plain
   }
 
-  // Postcodes store a rank among nearby towns. The grid is only worth building for completion,
-  // where several postcodes need names at once. Hash collisions just add distant candidates.
+  // Postcodes store a rank among nearby towns. Share the completion grid with
+  // address lookups so a batch doesn't rescan every town for every postcode.
+  // Hash collisions just add distant candidates.
   const cell = (y: number, x: number) => Math.floor(y / REACH) * 128 + Math.floor(x / REACH)
   let grid: ReturnType<typeof groupBy> | undefined
-  function townOf(code: number, suggest = false) {
+  function townOf(code: number) {
     const nearest: { place: number; far: number }[] = []
     const count = (codeTown[code] ?? 0) + 1
     const consider = (place: number) => {
@@ -246,7 +248,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       nearest.splice(to, 0, { place, far })
       if (nearest.length > count) nearest.pop()
     }
-    if (suggest && towns > 2000) {
+    if (towns > 2000) {
       grid ??= groupBy(towns, 16384, (i) => cell(lats[areas + i], lngs[areas + i]) & 16383)
       const at = cell(codeLats[code], codeLngs[code])
       for (let dy = -128; dy <= 128; dy += 128)
@@ -311,7 +313,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     return before[length]
   }
 
-  function matchAll({ units, flat }: Split, labels: Labels) {
+  function matchAll({ units, flat }: Split, labels: Labels, exactOnly: boolean) {
     const matches: Match[] = []
     const add = (key: number, mask: number, edits: number, guessed: number, clash: number, told = 0) => {
       const kind = key < townKeys ? 1 : key >= codeKeys ? 2 : key < altKeys || owners[key] >= areas ? 0 : 1
@@ -335,9 +337,9 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
           const code = +units.slice(i, j + 1).map((u) => u.text).join("")
           const owner = codeBelow(code)
           const guessed = owner >= 0 && sorted[owner] !== code ? 1 : 0
-          if (owner >= 0 && (!guessed || code - sorted[owner] < 10 ** (digits - 1))) matches.push({ mask, key: -1, owner, count: 1, kind: 2, edits: 0, guessed, clash: 0, alt: 0, told: 0 })
+          if (owner >= 0 && (!guessed || (!exactOnly && code - sorted[owner] < 10 ** (digits - 1)))) matches.push({ mask, key: -1, owner, count: 1, kind: 2, edits: 0, guessed, clash: 0, alt: 0, told: 0 })
         }
-        if (length < 2 || units[j].digit) continue
+        if (exactOnly || length < 2 || units[j].digit) continue
         for (const tail of units[j].runsOn ? tailBytes : endings) {
           let longer = hash
           for (let n = 0; n < tail.length; n++) longer = mix(longer, (probe[length + n] = tail[n]))
@@ -354,7 +356,17 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     return { matches, add }
   }
 
-  let marks: Uint32Array | undefined
+  // Keep the letter masks in length order so each probe scans just the plausible buckets.
+  function byLength() {
+    const { starts: offsets, order } = groupBy(codeKeys, 256, (key) => lengths[key])
+    const marks = order.map((key) => {
+      let mask = 0
+      for (let p = starts[key]; p < starts[key + 1]; p++) if (chars[p] !== 32) mask |= 1 << (chars[p] & 31)
+      return mask
+    })
+    return { offsets, order, marks }
+  }
+  let lengthBuckets: ReturnType<typeof byLength> | undefined
   /** Names a letter or two off, for the parts of the search that nothing explains yet. */
   function misspelt({ units, flat }: Split, labels: Labels, known: number, add: (key: number, mask: number, edits: number, guessed: number, clash: number) => void) {
     const runs: { i: number; j: number; mask: number; length: number }[] = []
@@ -366,33 +378,27 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
         if (length >= 5 && length < 60 && mask & ~known & ~labels.dull) runs.push({ i, j, mask, length })
       }
     if (!runs.length) return
-    if (!marks) {
-      marks = new Uint32Array(codeKeys)
-      for (let k = 0; k < codeKeys; k++) {
-        let mask = 0
-        for (let p = starts[k]; p < starts[k + 1]; p++) if (chars[p] !== 32) mask |= 1 << (chars[p] & 31)
-        marks[k] = mask
-      }
-    }
+    const { offsets, order, marks } = lengthBuckets ??= byLength()
     runs.sort((a, b) => a.j - a.i - (b.j - b.i) || b.length - a.length)
     for (const { i, mask, length } of runs.slice(0, 10)) {
       let mark = 0
       for (let n = 0; n < length; n++) mark |= 1 << ((probe[n] = flat[units[i].start + n]) & 31)
       const limit = length >= 8 ? 2 : 1
-      for (let key = 0; key < codeKeys; key++) {
-        const gap = lengths[key] - length
-        if (gap > limit || gap < -limit) continue
-        let x = marks[key] ^ mark
+      const lo = offsets[length - limit], hi = offsets[length + limit + 1]
+      const cap = 2 * limit
+      for (let p = lo; p < hi; p++) {
+        let x = marks[p] ^ mark
         x -= (x >>> 1) & 0x55555555
         x = (x & 0x33333333) + ((x >>> 2) & 0x33333333)
-        if ((((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24 > 2 * limit) continue
+        if ((((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24 > cap) continue
+        const key = order[p]
         const off = edits(length, key, limit)
         if (off <= limit && off) add(key, mask, off, 0, 0)
       }
     }
   }
 
-  function search(text: string, keep: number): Candidate[] {
+  function search(text: string, keep: number, exactOnly = false): Candidate[] {
     const parts = split(rules.search(text), encode)
     const { units } = parts
     if (!units.length) return []
@@ -404,11 +410,11 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       for (let i = 0; mask; i++, mask >>>= 1) if (mask & 1) sum += weights[i]
       return total ? sum / total : 0
     }
-    const { matches, add } = matchAll(parts, labels)
+    const { matches, add } = matchAll(parts, labels, exactOnly)
     let best = rank(matches)
     // Only a search that isn't explained yet is read for misspellings: that takes longer than all the rest.
     const explained = best[0] ? best[0].features[0] + best[0].features[1] + best[0].features[2] : 0
-    if (explained < 0.9 && total) {
+    if (!exactOnly && explained < 0.9 && total) {
       const count = matches.length
       misspelt(parts, labels, best[0]?.known ?? 0, add)
       if (matches.length > count) best = rank(matches)
@@ -629,7 +635,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       }
     }
     return best.top.map(({ id, score }) => ({
-      ...describe(id >= places ? townOf(id - places, true) : id), lat: +lat(id).toFixed(4), lng: +lng(id).toFixed(4), score,
+      ...describe(id >= places ? townOf(id - places) : id), lat: +lat(id).toFixed(4), lng: +lng(id).toFixed(4), score,
       kind: id === 0 ? "country" : id >= places ? "postcode" : id < areas ? "area" : "town",
       ...(id >= places && { postcode: postcode(id - places) }),
     }))
@@ -640,7 +646,7 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
     suggest,
     dispose() {
       release(parent, lats, lngs, low, high, top, areaWeights, weights, oddGap, oddText, codeTown,
-        codeLats, codeLngs, sorted, chars, heads, starts, owners, next, lengths, marks, spelling?.ids, spelling?.offsets,
+        codeLats, codeLngs, sorted, chars, heads, starts, owners, next, lengths, lengthBuckets?.offsets, lengthBuckets?.order, lengthBuckets?.marks, spelling?.ids, spelling?.offsets,
         grid?.starts, grid?.order, otherKeys?.starts, otherKeys?.order)
     },
     regionAt(lat, lng) {
@@ -654,10 +660,10 @@ export function openReader(buffer: ArrayBuffer): Pack & { explain(text: string, 
       return region > 0 ? written(region) : null
     },
     explain: (text, keep = 60) => search(text, keep),
-    find(text, limit = 5) {
+    find(text, limit = 5, exactOnly = false) {
       const found: Found[] = []
       const shown: Candidate[] = []
-      for (const c of search(text, limit * 4)) {
+      for (const c of search(text, limit * 4, exactOnly)) {
         if (found.length === limit) break
         // A town and the area named after it are one answer.
         if (shown.some((s) => Math.abs(s.lat - c.lat) < 0.15 && Math.abs(s.lng - c.lng) < 0.2)) continue

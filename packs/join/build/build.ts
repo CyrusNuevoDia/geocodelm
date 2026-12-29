@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { promisify } from "node:util"
 import { brotliCompress, brotliDecompressSync, constants, gunzipSync, gzip } from "node:zlib"
-import { joined } from "../../sights/format.ts"
+import { joined, PR24_MAGIC } from "../../sights/format.ts"
 
 const option = (name: string, otherwise: string) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? otherwise
 const here = resolve(import.meta.dirname, "..")
@@ -84,6 +84,13 @@ type Asset = { raw: number; br: number; gz: number; sha256: string }
 async function writeData() {
   execFileSync(process.execPath, [join(here, "build/cities.ts"), `out=${join(stage, "cities.bin")}`, `sights=${sights}`], { stdio: "inherit" })
   for (const name of ["cities", "suggest"]) sources.set(name, join(stage, name + ".bin"))
+  // Restored fixture archives can contain an older index. Recompile it from
+  // their country files without mutating the supplied sights directory.
+  if (readFileSync(sources.get("rare")!).readUInt32LE(0) !== PR24_MAGIC) {
+    const rare = path(stage, "rare")
+    execFileSync(process.execPath, [join(here, "../sights/build/rare-index.ts"), `dir=${sights}`, `cities=${sources.get("cities")}`, `out=${rare}`], { stdio: "inherit" })
+    sources.set("rare", rare)
+  }
   const names = [...packs, ...sources.keys()].sort()
   const files: Record<string, Asset> = {}
   let next = 0
@@ -167,13 +174,15 @@ export default {
   async fetch(request) {
     if (request.method !== "POST") return new Response(null, { status: 405 })
     const args = await request.json().catch(() => null)
-    if (!Array.isArray(args) || args[0] !== "forward" || typeof args[1] !== "string")
+    if (!Array.isArray(args) || !["forward", "inspect", "romanize", "variants"].includes(args[0]) ||
+        typeof args[1] !== "string" || (args[2] !== undefined && (!Number.isSafeInteger(args[2]) || args[2] < 1)))
       return new Response(null, { status: 400 })
     model ??= keep(loadWorld().catch(error => {
       model = undefined
       throw error
     }))
-    return Response.json((await model).forward(args[1]))
+    const [method, text, limit] = args
+    return Response.json((await model)[method](text, limit))
   }
 }
 `)
@@ -237,8 +246,8 @@ export const { reverseGeocode, reverseGeocodeBatch, preload, clearCache } = crea
     for (const scoped of [false, true]) {
       const worker = `
 ${workerAssets(scoped ? worldWasm : mapWasm)}
-async function worldLookup(text) {
-  const response = await env.WORLD.fetch("http://world/", { method: "POST", body: JSON.stringify(["forward", text]) })
+async function worldLookup(request) {
+  const response = await env.WORLD.fetch("http://world/", { method: "POST", body: JSON.stringify(request) })
   if (!response.ok) throw new Error("WORLD answered " + response.status)
   return response.json()
 }

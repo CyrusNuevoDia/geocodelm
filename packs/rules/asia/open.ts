@@ -315,9 +315,10 @@ export function openFrom(store: Store, posts?: Postcodes): Pack & { readings: (t
       }
       return regionOf(best)
     },
-    find(text, limit = 5) {
+    find(text, limit = 5, exactOnly = false) {
       // Nobody writes an address longer than this, and the time grows with the length.
-      const list = readings(text.slice(0, 200))
+      const candidates = readings(text.slice(0, 200), exactOnly)
+      const list = exactOnly ? candidates.filter((r) => evidence(r).exact) : candidates
       if (!list.length) return []
       const kept: Reading[] = []
       for (const r of list) {

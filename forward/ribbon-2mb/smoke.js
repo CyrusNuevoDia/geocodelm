@@ -6,6 +6,14 @@ import { createContext, SourceTextModule } from "node:vm"
 import { open, create } from "./dist/index.js"
 import { cases } from "./queries.js"
 const geo = await open()
+for (const [query, name, exact] of [
+  ["London", "London", true],
+  ["Londno", "London", false],
+  ["Amstrdm", "Amsterdam", false],
+]) {
+  const hit = geo.inspect(query)
+  assert.deepEqual([hit?.name, hit?.exact], [name, exact], query)
+}
 const results = cases.map((x) => geo.forward(x))
 for (const [i, hit] of results.entries()) {
   if (i < 5) assert.equal(hit, null)

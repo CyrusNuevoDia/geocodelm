@@ -454,9 +454,9 @@ export function openStore(store: Store, signs = SIGNS) {
     }).filter((p) => p.id >= 0)
   }
 
-  function readings(text: string) {
+  function readings(text: string, exactOnly = false) {
     const t = cut(text), all = matches(t), first = weigh(t, all)
-    if (first[0]?.covered > 0.95 && !first[0].street) return first
+    if (exactOnly || (first[0]?.covered > 0.95 && !first[0].street)) return first
     // What the best answer leaves over may be misspelt.
     const kept = all.filter((m) => !m.street && !m.loose && (m.typed === 2 || m.letters > 5 || isCity(m)) && m.ids.some((id) => level[id] < 4 || weight[id] > 4))
     const more = guess(t, kept)

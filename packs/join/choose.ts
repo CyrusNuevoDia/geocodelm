@@ -5,9 +5,9 @@ import { plain } from "./marks.ts"
 import { ABSTENTION, NEAR, type Weights } from "./weights.ts"
 
 /** What the package for the whole world says. */
-export type World = { name: string; region?: string | null; country: string; lat: number; lng: number; confidence: number } | null
+export type World = { name: string; region?: string | null; country: string; lat: number; lng: number; confidence: number; verified?: boolean; exact?: boolean; full?: boolean; source?: number; size?: number } | null
 /** One country's answers, best first, and the chance the router gives the country. */
-export type Asked = { country: string; probability: number; found: Found[] }
+export type Asked = { country: string; probability: number; found: Found[]; sights?: { lat: number; lng: number; views: number; covered: number; alike: number }[] }
 /** Signs that the text may name no place: how many of the router's bars let it through (0 to 1), its letters and digits, and a silent world package. */
 export type Doubt = { passes: number; text: string; silent: boolean }
 type Choice = Omit<Found, "kind" | "covered" | "region"> & { kind?: Found["kind"]; region?: string | null }
@@ -48,15 +48,130 @@ type Point = { lat: number; lng: number }
 /** What a place gains by lying near the caller's point. */
 export const nearness = (place: Point, near?: Point) => (near ? NEAR.gain * Math.exp(-kilometres(place, near) / NEAR.km) : 0)
 
+function isTransposition(a: string, b: string) {
+  if (a.length !== b.length || a.length < 4) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  if (i + 1 >= a.length || a[i] !== b[i + 1] || a[i + 1] !== b[i]) return false
+  for (let j = i + 2; j < a.length; j++) if (a[j] !== b[j]) return false
+  return true
+}
+function isDoubled(a: string, b: string) {
+  if (a.length !== b.length + 1 || b.length < 4) return false
+  let i = 0
+  while (i < b.length && a[i] === b[i]) i++
+  if (i === 0 || a[i] !== a[i - 1]) return false
+  for (let j = i; j < b.length; j++) if (a[j + 1] !== b[j]) return false
+  return true
+}
+export function isOneEdit(a: string, b: string) {
+  const d = a.length - b.length
+  if (Math.abs(d) > 1 || Math.min(a.length, b.length) < 4) return false
+  if (d === 0) {
+    let diff = 0
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++diff > 1) return isTransposition(a, b)
+    return diff === 1
+  }
+  const [sh, lg] = d < 0 ? [a, b] : [b, a]
+  let i = 0, j = 0, skipped = false
+  while (i < sh.length && j < lg.length) {
+    if (sh[i] === lg[j]) { i++; j++ }
+    else if (skipped) return false
+    else { skipped = true; j++ }
+  }
+  return true
+}
+
+// Ribbon discounts uncertain standalone answers to 6% of their rank.
+export function worldRank(confidence: number) {
+  return confidence <= 0.0601 ? Math.min(0.999, confidence / 0.06) : confidence
+}
+
+function scoreRank(features: number[], rank: number[]) {
+  if (rank.length <= features.length) return dot(features, rank)
+  const F = features.length, stride = F + 2
+  let s = 0
+  for (let j = 0; j < F; j++) s += rank[j] * features[j]
+  for (let base = F; base + stride <= rank.length; base += stride) {
+    let z = rank[base]
+    for (let j = 0; j < F; j++) z += rank[base + 1 + j] * features[j]
+    s += Math.tanh(z) * rank[base + 1 + F]
+  }
+  return s
+}
+
 /** Every place found, best first. */
 export function choose(asked: Asked[], world: World, doubt: Doubt, { rank, sure }: Weights, near?: Point): (Scored & { confidence: number })[] {
   const list: Scored[] = []
+  const wConf = world?.confidence ?? 0
+  const wStrong = wConf >= 0.2 ? 1 : 0
+  const wRank = worldRank(wConf)
+  const w = world ? logit(wConf) : 0
+  const wr = world ? logit(wRank) : 0
+  const wEcho = world && (world.name === doubt.text.trim() || plain(world.name) === plain(doubt.text)) ? 1 : 0
+  const letters = (doubt.text.match(/\p{L}/gu) ?? []).length, digits = (doubt.text.match(/\p{Nd}/gu) ?? []).length
+  const hasDigits = digits ? 1 : 0
+  const nonLatin = /[^\p{Script=Latin}\P{L}]/u.test(doubt.text) ? 1 : 0
+  const hasComma = /[,;،、，]/u.test(doubt.text) ? 1 : 0
+  const qPlain = plain(doubt.text)
+  const qCompact = qPlain.replaceAll(" ", "")
+  const firstPart = hasComma ? plain(doubt.text.split(/[,;،、，]/)[0] ?? "") : ""
+  let bestPackExact = 0, bestPackFullExact = 0, bestPackSure = -10, maxSightViews = 0
+  const sightsByCountry = new Map<string, NonNullable<Asked["sights"]>>()
+  for (const { country, found, sights } of asked) {
+    if (sights?.length) sightsByCountry.set(country, sights)
+    for (const f of found) {
+      if (f.confidence > 0) bestPackSure = Math.max(bestPackSure, logit(f.confidence))
+      if (f.evidence?.exact && !f.evidence?.codeOnly) {
+        bestPackExact = 1
+        if (f.covered >= 0.999) bestPackFullExact = 1
+      }
+      if (sights?.length) {
+        for (const s of sights) {
+          if (s.covered >= 0.9 && s.alike === 1 && kilometres(f, s) < SAME && s.views > maxSightViews) maxSightViews = s.views
+        }
+      }
+    }
+  }
+  if (bestPackSure < -9) bestPackSure = -5
+  const sightViewsOf = (place: Choice) => {
+    const sights = sightsByCountry.get(place.country)
+    if (!sights?.length) return 0
+    let best = 0
+    for (const s of sights) if (s.covered >= 0.9 && s.alike === 1 && kilometres(place, s) < SAME && s.views > best) best = s.views
+    return best
+  }
   const add = (place: Choice, probability: number, own: boolean, first: number, covered: number, sureness: number) => {
     const at = world && !own && kilometres(place, world) < SAME ? 1 : 0
     const agrees = world && world.country === place.country ? 1 : 0
-    const w = world ? logit(world.confidence) : 0
-    const features = [Math.log(Math.max(0.001, probability)), sureness, own ? 0 : covered, place.kind === "postcode" ? 1 : 0, place.kind === "area" ? 1 : 0, first, agrees, agrees * w, at, at * w, own ? 1 : 0, own ? w : 0]
-    list.push({ place, score: dot(features, rank) + nearness(place, near), features, sure: [] })
+    const isPostcode = place.kind === "postcode" ? 1 : 0
+    const isArea = place.kind === "area" ? 1 : 0
+    const ev = own ? undefined : place.evidence
+    const edits = (ev?.edits ?? 0) / 2
+    const mPlain = own ? "" : plain(place.name)
+    const mCompact = mPlain.replaceAll(" ", "")
+    const transp = !own && ev?.edits === 1 && isTransposition(qCompact, mCompact) ? 1 : 0
+    const dbl = !own && ev?.edits === 1 && (isDoubled(qCompact, mCompact) || isDoubled(mCompact, qCompact)) ? 1 : 0
+    const areaExactWhole = isArea && !own && mPlain === qPlain ? 1 : 0
+    const areaInMultiPart = isArea && !own && hasComma && mPlain !== qPlain ? 1 : 0
+    const firstPartExact = !own && hasComma && firstPart && mPlain === firstPart ? 1 : 0
+    const laterPartExact = !own && hasComma && firstPart && mPlain !== firstPart && mPlain.length >= 3 && ` ${qPlain} `.includes(` ${mPlain} `) ? 1 : 0
+    const sv = sightViewsOf(place)
+    const features = [
+      Math.log(Math.max(0.001, probability)) / 7, sureness / 7, own ? 0 : covered, isPostcode, isArea, first,
+      agrees, (agrees * w) / 7, at, (at * w) / 7, own ? 1 : 0, own ? w / 7 : 0,
+      (agrees * wr) / 7, (at * wr) / 7, own ? wr / 7 : 0, own ? wStrong : 0, at * wStrong,
+      ev?.exact ? 1 : 0, edits, ev?.codeOnly ? 1 : 0, ev?.farCode || ev?.guessedCode ? 1 : 0,
+      own ? hasDigits : 0, own ? nonLatin : 0, !own && mPlain === qPlain ? 1 : 0,
+      isPostcode && !ev?.codeOnly ? 1 : 0, own ? 1 - bestPackExact : 0, own ? 1 - bestPackFullExact : 0,
+      !own && !at ? edits * wRank : 0, !isArea ? (place.size ?? 3) / 8 : 0, own ? wEcho : 0,
+      own ? bestPackSure / 7 : 0, transp, dbl, hasDigits,
+      areaExactWhole, areaInMultiPart, at && !isArea ? 1 : 0, own && world?.verified ? 1 : 0,
+      !own && first && ev?.exact && covered >= 0.999 ? 1 : 0, firstPartExact, laterPartExact,
+      sv / 20, maxSightViews > 0 ? (sv - maxSightViews) / 10 : 0,
+      at * hasDigits, agrees * hasDigits,
+    ]
+    list.push({ place, score: scoreRank(features, rank) + nearness(place, near), features, sure: [] })
   }
   for (const { probability, found } of asked) {
     const sureness = odds(found)
@@ -65,8 +180,7 @@ export function choose(asked: Asked[], world: World, doubt: Doubt, { rank, sure 
   // The world package's own answer stands only where its country's pack has nothing there.
   if (world && !list.some((c) => kilometres(c.place, world) < SAME)) add(world, asked.find((a) => a.country === world.country)?.probability ?? 0, true, 0, 0, 0)
   list.sort((a, b) => b.score - a.score)
-  const letters = (doubt.text.match(/\p{L}/gu) ?? []).length, digits = (doubt.text.match(/\p{Nd}/gu) ?? []).length
-  const doubts = [doubt.passes, doubt.passes ? 0 : 1, doubt.silent ? 1 : 0, world ? logit(world.confidence) : 0, Math.min(1, letters / 20), digits ? 1 : 0, digits && !letters ? 1 : 0, /[\s,]/u.test(doubt.text.trim()) ? 0 : 1]
+  const doubts = [doubt.passes, doubt.passes ? 0 : 1, doubt.silent ? 1 : 0, w / 7, wr / 7, wStrong, Math.min(1, letters / 20), hasDigits, digits && !letters ? 1 : 0, /[\s,]/u.test(doubt.text.trim()) ? 0 : 1]
   const total = list.reduce((sum, c) => sum + Math.exp(c.score - list[0].score), 0)
   return list.map((c) => {
     // The chance among all candidates, counting those of the same place together.
@@ -94,6 +208,12 @@ export type GateAnswer = NonNullable<World> & {
   hasStateMark?: boolean
   hasCityMark?: boolean
   worldAgrees?: boolean
+  worldConfidence?: number
+  worldOwn?: boolean
+  worldVerified?: boolean
+  worldExact?: boolean
+  worldFull?: boolean
+  routedPostcode?: boolean
   isGivenCountry?: boolean
 }
 
@@ -102,6 +222,7 @@ export type GateAnswer = NonNullable<World> & {
 const geographic = /\b(?:airports?|railway|stations?|terminal|port|harbou?r|pier|bridges?|parks?|gardens?|square|market|street|road|avenue|plaza|beach|island|lake|mountain|volcano|river|valley|falls|national|museums?|gallery|university|college|stadium|speedway|arena|hall|tower|castle|fort|palace|temple|cathedral|church|mosque|monastery|hotel|hospital|zoo|aquarium|monument|memorial|theat(?:er|re)|brewery|factory|centre|center|county|district|province|region|city|town|village|aeroport|aeroporto|aeropuerto|flughafen|flugplatz|bahnhof|gare|stazione|estacion|estacao|puente|pont|brucke|musee|museo|muzeum|museu|cathedrale|catedral|duomo|eglise|iglesia|chiesa|kirche|schloss|teatro|staatstheater|parque|parc|platz|piazza|universite|universidad|universitat)\b|机场|機場|空港|博物[馆館]|美術館|火[车車]站|大[學学]|教堂|大聖堂|公[园園]|קתדרל|כנסי[יה]|מוזיאון/u
 
 const numberedLabel = /^[a-z]+\d* \d+$/
+const syntaxNoise = /[{}"=%#@…]|https?:|www\.|\.\.\.|^\[|\]$|\b(?:llc|inc|ltd|corp|gmbh|sarl|s\.a\.|ooo|ооо)\b/iu
 
 export function abstentionFeatures(input: string, answer: GateAnswer) {
   const text = input.toLowerCase()
@@ -122,10 +243,28 @@ export function abstentionFeatures(input: string, answer: GateAnswer) {
   const partial = unmarked && !same && !sight && !single
   const label = numberedLabel.test(query)
   const router = Math.log(Math.max(1e-8, nothing) / Math.max(1e-8, 1 - nothing)) / 10
+  const wConf = answer.worldConfidence ?? 0
+  const wStrong = +(wConf >= 0.2)
+  const wRank = worldRank(wConf)
+  const wAgrees = +!!answer.worldAgrees
+  const wOwn = +!!answer.worldOwn
+  const qWords = query ? query.split(" ") : []
+  const mWords = match ? match.split(" ") : []
+  const qCompact = query.replaceAll(" ", ""), mCompact = match.replaceAll(" ", "")
+  const edits = evidence?.edits ?? 0
+  const transp = +(edits === 1 && isTransposition(qCompact, mCompact))
+  const dbl = +(edits === 1 && (isDoubled(qCompact, mCompact) || isDoubled(mCompact, qCompact)))
+  const editRatio = edits / Math.max(qCompact.length, mCompact.length, 1)
+  const sameWordCount = +(qWords.length === mWords.length)
+  const sameFirstChar = +(!!qCompact && qCompact[0] === mCompact[0])
+  const hasNoise = +syntaxNoise.test(text.trim())
+  const shortAmbig = +(single && letters <= 3 && !digits)
+  const worldEcho = +(wOwn && query === match)
+  const wVerified = +!!answer.worldVerified
   return [
-    1, router, passes, logit(answer.confidence) / 7, covered, +!!evidence?.exact, (evidence?.edits ?? 0) / 2,
+    1, router, passes, logit(answer.confidence) / 7, covered, +!!evidence?.exact, edits / 2,
     +!!evidence?.guessedCode, +!!evidence?.farCode, +codeOnly, +(kind === "postcode"), +sight,
-    +!!answer.hasCountryMark, +!!answer.hasStateMark, +!!answer.hasCityMark, +!!answer.worldAgrees,
+    +!!answer.hasCountryMark, +!!answer.hasStateMark, +!!answer.hasCityMark, wAgrees,
     digits / Math.max(1, digits + letters), Math.min(1, letters / 20), size / 8, +!!answer.isGivenCountry,
     +(unmarked && !evidence), +(unmarked && full && !same && pair), +(single && letters <= 3),
     +(sight && size < 5), +(geographic.test(match) && !geographic.test(query)),
@@ -148,6 +287,13 @@ export function abstentionFeatures(input: string, answer: GateAnswer) {
     +/\(\d+\)/.test(text), +(label && !marked && !starts), +/^\d+ [a-z]{1,3}( |$)/.test(query),
     +(area && /^\d+$/.test(query)), +/^\d+\s*(?:[kmgpt]i?b|[kmg]hz|[ckm]m|kg|oz|lb|mg|ml|kw|mph|gbps)\b/i.test(text),
     +/^[a-z]{1,4}\d+\s+[a-z]{2,}$/i.test(text), +(label && !evidence?.exact),
+    // World corroboration quality + structural edit and noise signals.
+    wAgrees * wStrong, wAgrees * wRank, wOwn * wStrong, wOwn * wRank,
+    +(wAgrees && wRank >= 0.85 && passes >= 0.6 && (edits > 0 || nonLatin || wOwn)),
+    +(!!evidence?.farCode && wAgrees && wStrong),
+    transp, dbl, editRatio, sameWordCount, sameFirstChar,
+    hasNoise, shortAmbig, worldEcho,
+    wVerified, +!!answer.worldExact, +!!answer.worldFull,
   ]
 }
 
@@ -157,9 +303,13 @@ export function calibrate(text: string, answer: GateAnswer, weights = ABSTENTION
   // trust their confidence when the entire input is the code, even for that prefix lookup.
   const code = answer.evidence?.postcode
   if (answer.isGivenCountry && code && plain(text).replaceAll(" ", "") === plain(code).replaceAll(" ", "")) return answer.confidence
-  // Full coverage alone can combine a personal name with an unrelated region.
-  // Require the whole folded name, or a corroborating postcode, as well.
-  if (answer.evidence?.exact && answer.covered === 1 && answer.confidence >= 0.9 && (code || plain(text) === plain(answer.name))) return answer.confidence
+  if (answer.routedPostcode) return answer.confidence
+  // A short code is meaningful only when the world model independently
+  // puts the entire, uncorrected code at the town named by the country pack.
+  const agreedCode = answer.kind === "town" && /^[A-Z]{3}$/.test(text) &&
+    answer.worldAgrees && answer.worldExact && answer.worldFull
+  if (answer.evidence?.exact && answer.covered === 1 && answer.confidence >= 0.9 &&
+      (code || agreedCode || (answer.hasStateMark && answer.worldAgrees) || plain(text) === plain(answer.name))) return answer.confidence
   const x = abstentionFeatures(text, answer)
   let score = 0
   for (let base = 0; base < weights.length; base += x.length + 1) {

@@ -73,7 +73,7 @@ jobs:
       - name: typecheck
         run: |
           npm install --no-save --ignore-scripts typescript@5.9.3 @types/node@24
-          node_modules/.bin/tsc --strict --noEmit --target ESNext --module ESNext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck packs/join/*.ts packs/join/adapters/*.ts packs/join/cli/*.ts packs/join/build/cdn-export.ts page/build.ts
+          node_modules/.bin/tsc --strict --noEmit --target ESNext --module ESNext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck packs/join/*.ts packs/join/adapters/*.ts packs/join/cli/*.ts packs/join/build/cdn-export.ts packs/join/build/fit-abstention.ts packs/join/build/fit-weights.ts packs/sights/build/rare-index.ts page/build.ts
       - name: test[timezone]
         run: node packs/join/timezone.test.ts
       - name: test[suggest-engine]

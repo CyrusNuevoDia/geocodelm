@@ -1,6 +1,6 @@
 // Finds sights in a search: openSights() for one country's, openIndex() for which countries may have one, and openWords() for how both read it. Used by packs/join.
 import { fold } from "../engine/fold.ts"
-import { hash, INDEX_BITS, type Kind, KINDS, printOf, STEP } from "./format.ts"
+import { hash, INDEX_BITS, type Kind, KINDS, parts, printAt, printOf, PR24_MAGIC, rareBucket, STEP } from "./format.ts"
 import { keyMaker, type Words } from "./key.ts"
 
 export type Sight = {
@@ -64,10 +64,6 @@ function reader(bytes: Uint8Array) {
     }
   }
 }
-function parts(bytes: Uint8Array, count: number) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset), head = Array.from({ length: count }, (_, i) => view.getUint32(4 * i, true))
-  return { head, take: ((at) => (length: number) => bytes.subarray(at, (at += length)))(4 * count) }
-}
 
 type Landmark = Pick<Sight, "name" | "lat" | "lng" | "views" | "kind">
 export type SightSuggest = Landmark & { score: number }
@@ -130,7 +126,7 @@ function buildFind(country: Country, keyOf: (name: string) => string): Sights["f
   const all = new Float64Array(count + prints.length / 3)
   for (let s = 0, p = 0, n = 0; s < count; s++) {
     all[n++] = printOf(keyOf(names[s])) * 2 ** 20 + 2 * s
-    for (let i = 0; i < counts[s]; i++, p++) all[n++] = ((prints[3 * p] | (prints[3 * p + 1] << 8) | (prints[3 * p + 2] << 16)) + ((halves[p >> 1] >> (p & 1 ? 4 : 0)) & 15) * 2 ** 24) * 2 ** 20 + 2 * s + 1
+    for (let i = 0; i < counts[s]; i++, p++) all[n++] = printAt(prints, halves, p) * 2 ** 20 + 2 * s + 1
   }
   all.sort()
   country.aliases = new Uint8Array(0)
@@ -288,20 +284,27 @@ export function openWords(bytes: ArrayBuffer): Reader {
 
 export type Index = { countries(spans: Span[]): { country: string; covered: number }[] }
 export function openIndex(buffer: ArrayBuffer): Index {
-  const { head: [codes, names, ...sizes], take } = parts(new Uint8Array(buffer), 5)
-  const list = new TextDecoder().decode(take(2 * codes)), [gaps, who, more] = sizes.map(take)
-  const at = new Uint32Array(names), first = new Uint32Array(names), gap = reader(gaps)
+  // Famous names can be shared. A PR24 bucket has exactly one country, so its
+  // position in the sorted fingerprints is also its country offset.
+  const rare = new DataView(buffer).getUint32(0, true) === PR24_MAGIC
+  const { head, take } = parts(new Uint8Array(buffer), rare ? 4 : 5)
+  const [codes, names, gapBytes, countryBytes = names, flagBytes = 0] = rare ? head.slice(1) : head
+  const list = new TextDecoder().decode(take(2 * codes)), gap = reader(take(gapBytes))
+  const who = take(countryBytes).slice(), more = take(flagBytes).slice()
+  const at = new Uint32Array(names), first = rare ? undefined : new Uint32Array(names)
   for (let n = 0, bits = 0, e = 0; n < names; n++) {
     at[n] = bits += gap()
-    first[n] = e
-    while (more[e >> 3] & (1 << (e & 7))) e++
-    e++
+    if (first) {
+      first[n] = e
+      while (more[e >> 3] & (1 << (e & 7))) e++
+      e++
+    }
   }
   return {
     countries(spans) {
       const out: { country: string; covered: number }[] = []
       for (const { key, covered } of spans) {
-        const wanted = hash(key)[0] >>> (32 - INDEX_BITS)
+        const wanted = rare ? rareBucket(printOf(key)) : hash(key)[0] >>> (32 - INDEX_BITS)
         let [low, high] = [0, names]
         while (low < high) {
           const middle = (low + high) >> 1
@@ -309,10 +312,10 @@ export function openIndex(buffer: ArrayBuffer): Index {
           else high = middle
         }
         if (at[low] !== wanted) continue
-        for (let e = first[low]; ; e++) {
+        for (let e = first?.[low] ?? low; ; e++) {
           const country = list.slice(2 * who[e], 2 * who[e] + 2)
           if (!out.some((o) => o.country === country)) out.push({ country, covered })
-          if (!(more[e >> 3] & (1 << (e & 7)))) break
+          if (rare || !(more[e >> 3] & (1 << (e & 7)))) break
         }
       }
       return out

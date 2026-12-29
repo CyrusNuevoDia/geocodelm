@@ -1,7 +1,9 @@
 // [DIST=/path/to/build] node packs/join/sdk.test.ts — exercise the published entry point and check the unrounded calibration directly.
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
+import { setImmediate } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { brotliDecompressSync } from "node:zlib"
 import { calibrate } from "./choose.ts"
@@ -42,6 +44,25 @@ function cdn(beforeRead?: (name: string) => Promise<Response | void>) {
   }
   return { config, paths }
 }
+
+// Sample live buffers before each download, while preceding country decoders
+// would still be pinned. Measuring after geocode() misses this regression.
+if (process.argv.includes("--structured-memory")) {
+  async function retained() {
+    for (let i = 0; i < 3; i++) {
+      await setImmediate()
+      global.gc!()
+    }
+    return process.memoryUsage().arrayBuffers
+  }
+  const baseline = await retained()
+  let peak = 0
+  const { config } = cdn(async () => { peak = Math.max(peak, await retained() - baseline) })
+  await createGeocoder({ ...config, cacheBytes: 20e6 }).geocode({ city: "San Antnio" })
+  assert.ok(peak > 0 && peak <= 20e6, `Structured lookup retained ${peak} bytes`)
+  process.exit(0)
+}
+execFileSync(process.execPath, ["--expose-gc", import.meta.filename, "--structured-memory"], { stdio: "inherit" })
 
 const tower = await geocode("Eiffel Tower", { near: eiffel, language: "es" })
 assert.ok(tower)
@@ -100,7 +121,23 @@ assert.equal(await geocode("Eiffel Tower", { countries: ["US", "GB", "DE", "IT"]
 assert.equal((await geocode("New York", { country: "US", kinds: ["area"] }))?.kind, "area")
 assert.equal(await geocode("New York", { country: "US", kinds: ["postcode"] }), null)
 
-for (const text of ["Audi 80331", "Password 90210", "Client 75008", "asdfgh", "241105", "1024 MB"])
+const texas = await geocode("テキサス")
+assert.deepEqual([texas?.name, texas?.kind, texas?.country], ["Texas", "area", "US"])
+const london = await geocode("Londno")
+assert.deepEqual([london?.name, london?.country, london?.matchCode.locality], ["London", "GB", "fuzzy"])
+for (const [text, name] of [
+  ["12 Rue de la Paix, 75002", "Paris"], ["3 Rue Victor Hugo 33000", "Bordeaux"],
+  ["45 Avenue Jean Jaurès 69007", "Lyon"], ["10 rue des Lilas 59000", "Lille"],
+  ["8 Boulevard Haussmann 75009", "Paris 09"], ["22 Rue de la République 69002", "Lyon 02"],
+  ["5 Place Bellecour 69002", "Lyon 02"], ["5 Place Bellecour, 69002", "Lyon 02"],
+  ["Rue de la Paix, 75002", "Paris"], ["10 Rue Victor Hugo, 33000", "Bordeaux"],
+]) {
+  const hit = await geocode(text)
+  assert.deepEqual([hit?.country, hit?.name, hit?.kind, hit?.postcode, hit?.matchCode.postcode],
+    ["FR", name, "postcode", text.slice(-5), "exact"], text)
+}
+
+for (const text of ["Audi 80331", "Password 90210", "Client 75008", "model 23577", "asdfgh", "241105", "1024 MB"])
   assert.equal(await geocode(text), null, text)
 for (const [text, country] of [["Audi 80331", "DE"], ["Password 90210", "US"], ["Client 75008", "FR"], ["model 23577", "PK"], ["asdfgh", "DE"]])
   assert.equal(await geocode(text, { country }), null, `${text} (${country})`)
@@ -274,6 +311,10 @@ batch[0].matchCode.locality = "fuzzy"
 assert.equal(batch[3].name, "Berlin")
 assert.equal(batch[3].matchCode.locality, "exact")
 assert.notEqual(batch[0].viewport, batch[3].viewport)
+const airport = await geocode("JFK"), lower = await geocode("jfk")
+assert.equal(airport?.name, "New York")
+assert.deepEqual(await geocodeBatch(["JFK", "jfk"]), [airport, lower])
+assert.deepEqual(await geocodeBatch(["jfk", "JFK"]), [lower, airport])
 {
   const calls: string[] = []
   const local = createGeocoder({ fallback: async (text, opts) => {
@@ -508,6 +549,14 @@ async function lifecycle() {
 
 async function degraded() {
   const unavailable = () => new Response(null, { status: 503 })
+  const offline = cdn(async path => path.startsWith("world-") ? unavailable() : undefined)
+  const local = createGeocoder(offline.config)
+  for (const [name, country] of [["Berlin", "DE"], ["Paris", "FR"], ["Tokyo", "JP"]]) {
+    const hit = await local.geocode(name)
+    assert.deepEqual([hit?.name, hit?.country], [name, country])
+  }
+  assert.ok(offline.paths.some(path => path.startsWith("world-")))
+
   const failed = cdn(async path => path === "US.bin" ? unavailable() : undefined)
   const sdk = createGeocoder(failed.config)
   for (const [name, region] of [["San Francisco", "California"], ["Chicago", "Illinois"], ["Boston", "Massachusetts"]]) {

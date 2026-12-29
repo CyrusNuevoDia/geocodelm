@@ -1,3 +1,5 @@
+export const contexts = 27 ** 3
+
 export function fold(text) {
   if (/^[a-zA-Z]+$/.test(text)) return text.toLowerCase()
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")

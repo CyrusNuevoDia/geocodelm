@@ -4,7 +4,7 @@ import { quantize } from "./quantize.js"
 import { cross } from "./cross.js"
 import fs from "node:fs"
 
-import { fold, hash, needsAliasCheck } from "./common.js"
+import { fold, hash, needsAliasCheck, contexts } from "./common.js"
 import { encodeAliases } from "./alias-pack.js"
 import { pack } from "./pack.js"
 const root = "../../../data/"
@@ -272,6 +272,16 @@ const header = {
   widths: encoded.widths,
 }
 const words = (a) => Buffer.from(Uint16Array.from(a).buffer)
+const spell = Buffer.alloc(contexts * 4)
+for (const key of canonical.keys()) {
+  if (!/^[a-z]+$/.test(key)) continue
+  let prefix = 0
+  for (const c of key + "`") {
+    const next = c.charCodeAt(0) - 96
+    spell.writeUInt32LE(spell.readUInt32LE(prefix * 4) | (1 << next), prefix * 4)
+    prefix = (prefix * 27 + next) % contexts
+  }
+}
 const parts = [
   Buffer.from(Uint32Array.from(vocab, (x) => x[0]).buffer),
   words(vocab.map((x) => x[1])),
@@ -284,6 +294,7 @@ const parts = [
   Buffer.from(ranks),
   Buffer.from(extra),
   encoded.classes,
+  spell,
 ]
 for (const d of dict) if (!cc.includes(d[0])) throw Error("missing country " + d[0])
 const sights = fs.readFileSync("sights.bin")

@@ -45,3 +45,18 @@ export function parted(file: ArrayBuffer): { pack: ArrayBuffer; sights?: Uint8Ar
 
 /** The 28 bits of a name that a country's file keeps: three bytes in one stream and half a byte in another. */
 export const printOf = (key: string) => hash(key)[1] & 0xfffffff
+
+/** PR24 stores a single country for the high 24 bits of each 28-bit sight print. */
+export const PR24_MAGIC = 0x34325250
+export const rareBucket = (print: number) => print >>> 4
+
+export function printAt(prints: Uint8Array, halves: Uint8Array, index: number) {
+  const i = 3 * index
+  const high = (halves[index >> 1] >> (index & 1 ? 4 : 0)) & 15
+  return prints[i] | (prints[i + 1] << 8) | (prints[i + 2] << 16) | (high << 24)
+}
+
+export function parts(bytes: Uint8Array, count: number) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset), head = Array.from({ length: count }, (_, i) => view.getUint32(4 * i, true))
+  return { head, take: ((at) => (length: number) => bytes.subarray(at, (at += length)))(4 * count) }
+}

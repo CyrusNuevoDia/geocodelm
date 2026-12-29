@@ -1,4 +1,4 @@
-// node packs/sights/build/build.ts [worth=50] [most=600000] [index=900000] [only=US,MX] [out=packs/sights/dist]
+// node packs/sights/build/build.ts [worth=50] [most=600000] [index=combined-byte-limit] [only=US,MX] [out=packs/sights/dist]
 //
 // Makes the sights of every country (<out>/FR.bin), two indexes that say which country a name is in (<out>/index.bin for famous names, <out>/rare.bin) and the words that names are read with (<out>/words.bin).
 //   worth  page views a year that every byte has to earn. A sight with its name takes about 14 bytes. A further name takes 3.6, and earns the views of the people who would type it
@@ -6,7 +6,8 @@
 //          The pack is <out>/packs/FR.bin if there is one, made smaller for this, or else packs/dist/FR.bin
 //   only   makes these countries and no index
 //          The sights of the countries in APART are a file of their own, <out>/apart/US.bin, because their packs are full of hamlets that every byte would cost
-//   index  bytes both indexes may take after brotli. The most viewed names go in, without those whose country the router finds by itself
+//   index  optional combined Brotli limit. The 24-bit PR24 index gets up to 505 KB after the famous names.
+import { execFileSync } from "node:child_process"
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { brotliCompressSync, constants } from "node:zlib"
@@ -18,9 +19,9 @@ import { marked, openCities } from "../../join/marks.ts"
 import { ALIAS, OTHER, SHARE, spoken } from "./share.ts"
 
 const option = (name: string, otherwise: string) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? otherwise
-const WORTH = +option("worth", "50"), MOST = +option("most", "600000"), INDEX_ROOM = +option("index", "900000"), ONLY = option("only", "").split(",").filter(Boolean), OUT = option("out", "packs/sights/dist")
+const WORTH = +option("worth", "50"), MOST = +option("most", "600000"), INDEX_ROOM = +option("index", "Infinity"), ONLY = option("only", "").split(",").filter(Boolean), OUT = option("out", "packs/sights/dist")
 // A country that moved to apart/ must not keep its old file.
-if (!ONLY.length) for (const f of existsSync(OUT) ? readdirSync(OUT, { recursive: true }) as string[] : []) if (/^(apart\/)?\w+\.bin$/.test(f)) rmSync(`${OUT}/${f}`)
+if (!ONLY.length) for (const f of existsSync(OUT) ? readdirSync(OUT, { recursive: true, encoding: "utf8" }).sort() : []) if (/^(apart\/)?\w+\.bin$/.test(f)) rmSync(`${OUT}/${f}`)
 mkdirSync(`${OUT}/apart`, { recursive: true })
 const squeeze = (bytes: Uint8Array) => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } })
 
@@ -139,30 +140,29 @@ if (ONLY.length) {
 const codes = [...byCountry.keys()].sort((a, b) => byCountry.get(b)!.length - byCountry.get(a)!.length)
 const number = new Map(codes.map((c, i) => [c, i]))
 // More countries than two with a sight of one name say nothing about where it is.
-const entries = [...index].map(([at, countries]) => ({ at, top: [...countries].sort((a, b) => b[1] - a[1]).slice(0, 2) })).sort((a, b) => b.top[0][1] - a.top[0][1])
-function indexOf(from: number, to: number) {
+const entries = [...index].map(([at, countries]) => ({ at, top: [...countries].sort((a, b) => b[1] - a[1]).slice(0, 2) })).filter((e) => e.top[0][1] >= FAMOUS)
+function famousIndex() {
   const gaps: number[] = [], who: number[] = [], more: boolean[] = []
   let last = 0
-  for (const { at, top } of entries.slice(from, to).sort((a, b) => a.at - b.at)) {
+  for (const { at, top } of entries.sort((a, b) => a.at - b.at)) {
     varint(gaps, at - last)
     last = at
     top.forEach(([c], i) => { who.push(number.get(c)!); more.push(i + 1 < top.length) })
   }
   const flags = new Uint8Array(Math.ceil(more.length / 8))
   more.forEach((m, i) => { if (m) flags[i >> 3] |= 1 << (i & 7) })
-  const head = new Uint32Array([codes.length, to - from, gaps.length, who.length, flags.length])
+  const head = new Uint32Array([codes.length, entries.length, gaps.length, who.length, flags.length])
   return Buffer.concat([new Uint8Array(head.buffer), utf8.encode(codes.join("")), Uint8Array.from(gaps), Uint8Array.from(who), flags])
 }
-const famous = entries.findIndex((e) => e.top[0][1] < FAMOUS)
-const [head, headSize] = ((bytes) => [bytes, squeeze(bytes).length] as const)(indexOf(0, famous))
-let count = entries.length, rare = indexOf(famous, count)
-for (let size = squeeze(rare).length; size > INDEX_ROOM - headSize; size = squeeze(rare).length) rare = indexOf(famous, (count = famous + Math.floor((count - famous) * Math.min(0.995, (INDEX_ROOM - headSize) / size))))
+const head = famousIndex(), headSize = squeeze(head).length
+const budget = Math.min(505_000, INDEX_ROOM - headSize)
+if (budget <= 0) throw new Error(`The famous index alone needs ${headSize} bytes after Brotli`)
 const table = utf8.encode(JSON.stringify(words))
 writeFileSync(`${OUT}/index.bin`, head)
-writeFileSync(`${OUT}/rare.bin`, rare)
 writeFileSync(`${OUT}/words.bin`, table)
+execFileSync(process.execPath, [`${import.meta.dirname}/rare-index.ts`, `dir=${OUT}`, `budget=${budget}`], { stdio: "inherit" })
 const sum = (i: 1 | 2 | 3) => report.reduce((t, r) => t + r[i], 0)
 console.log(`${[...sights.values()].filter((s) => s.town && s.keys.size).length} towns and areas have names that the packs don't know`)
 console.log(`${sum(1)} sights with ${sum(2)} names in ${report.length} countries, ${sum(3)} bytes after brotli`)
-console.log(`index: ${count} of ${entries.length} names, the last with ${Math.round(entries[count - 1].top[0][1])} views, ${headSize} bytes after brotli for the ${famous} famous ones, ${squeeze(rare).length} for the rest, and ${squeeze(table).length} of words. The router knew ${knows} of ${asked} by itself`)
+console.log(`index: ${entries.length} famous names, ${headSize} bytes after brotli, and ${squeeze(table).length} of words. The router knew ${knows} of ${asked} by itself`)
 console.log(report.slice(0, 30).map(([c, n, m, b]) => `${c} ${n}/${m} ${Math.round(b / 1000)}k`).join("  "))

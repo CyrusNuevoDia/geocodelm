@@ -1,10 +1,14 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { joined, parted, type Kind } from "./format.ts"
-import { openSights, openWords, type Sights } from "./index.ts"
+import { openIndex, openSights, openWords, type Sights } from "./index.ts"
 
 const read = (file: string) => new Uint8Array(readFileSync(new URL(`./dist/${file}.bin`, import.meta.url)))
 const words = openWords(read("words").buffer)
+const rare = read("rare")
+assert.equal(new TextDecoder().decode(rare.subarray(0, 4)), "PR24")
+assert.deepEqual(openIndex(rare.buffer).countries(words.spans("Millau Viaduct")), [{ country: "FR", covered: 1 }])
+assert.deepEqual(openIndex(read("index").buffer).countries(words.spans("Eiffel Tower")), [{ country: "FR", covered: 1 }])
 
 function open(file: string) {
   const bytes = read(file)

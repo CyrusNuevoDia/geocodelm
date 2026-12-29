@@ -1,7 +1,7 @@
 import { quantize } from "./quantize.js"
 import fs from "node:fs"
 const source = (name) => fs.readFileSync(name, "utf8")
-const src = source("common.js") + source("cross.js") + source("address.js") + source("gate.js") +
+const src = source("common.js") + source("spell.js").replace(/^import .*\n/gm, "") + source("cross.js") + source("address.js") + source("gate.js") +
   "\nconst makePrint=(()=>{" + source("sight-key.js") + "\nreturn makePrint})()\n" +
   source("sights.js").replace(/^import .*\n/gm, "") + source("postal.js") + "\n" +
   source("script.js")

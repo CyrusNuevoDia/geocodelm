@@ -2,7 +2,7 @@
 import { openPack, type Found, type Pack } from "../engine/index.ts"
 import { withRegions } from "../names/asia.ts"
 import { openRouter, passesFromNothing, type Router, type Route } from "../router/src/index.ts"
-import { calibrate, type GateAnswer, choose, countriesFor, kilometres, nearness, odds, type Asked, type World } from "./choose.ts"
+import { calibrate, type GateAnswer, choose, countriesFor, isOneEdit, kilometres, nearness, odds, worldRank, type Asked, type World } from "./choose.ts"
 import { MAGIC, parted } from "../sights/format.ts"
 import { openIndex, openSights, openWords, type Index, type Reader, type Sights, type Span } from "../sights/index.ts"
 import { observe, weigh, type Seen } from "./sights.ts"
@@ -11,15 +11,22 @@ import {
   applyContextFilter, dedupeSuggestions, foldSuggest, guessCountryFromEnvironment, matchesRegion, openSuggestIndex, parseSuggestQuery,
   highlightMatch, querySuggestIndex, type SuggestCandidate, type SuggestIndex,
 } from "./suggest-engine.ts"
-import { ALONE, BOTH } from "./weights.ts"
+import { BOTH } from "./weights.ts"
 import { connectReverse } from "./reverse.ts"
 import { timezoneOf } from "./timezone.ts"
 import type { BatchQuery, CandidateOptions, QueryInput, Geocoder, GeocoderConfig, MatchCode, Options, Place, StructuredQuery, Suggestion, SuggestOptions } from "./types.d.ts"
 export type { Options, Place, MatchCode, MatchStatus, QueryInput, StructuredQuery } from "./types.d.ts"
 
 type ReverseMap = Awaited<ReturnType<Parameters<typeof connectReverse>[0]>>
-type WorldPackage = { forward(text: string): World }
-type WorldLookup = (text: string) => Promise<World>
+type WorldPackage = { forward(text: string): World; inspect?(text: string): World; romanize?(text: string, limit?: number): string[]; variants?(text: string, limit?: number): string[] }
+type WorldRequest = ["inspect", string] | ["romanize" | "variants", string, number]
+type WorldLookup = (request: WorldRequest) => Promise<World | string[]>
+
+function queryWorld(model: WorldPackage, [method, text, limit]: WorldRequest) {
+  if (method === "inspect") return model.inspect ? model.inspect(text) : model.forward(text)
+  return model[method]?.(text, limit) ?? []
+}
+
 export type Files = ({ world: () => Promise<WorldPackage>; worldLookup?: WorldLookup } |
   { world?: undefined; worldLookup: WorldLookup }) & {
   router: () => Promise<ArrayBuffer>
@@ -44,7 +51,7 @@ type Answer = GateAnswer & { namedCountry?: boolean }
 type Country = Pack & { sights?: Sights }
 type Routes = { router: Router; cities: ReturnType<typeof openCities>; index: Index }
 type Part = Country | WorldPackage | Routes | Reader | Index | Sights | ReverseMap | SuggestIndex
-type Search<T> = Generator<string | { world: string }, T, Part | World>
+type Search<T> = Generator<string | WorldRequest, T, Part | World | string[]>
 /** Below this the packs aren't sure enough, and the world package is asked too. */
 export const UNSURE = 0.9
 /** An answer less likely than this is none. */
@@ -101,7 +108,7 @@ function inCountry(asked: Asked[], near: Options["near"]): Answer[] {
 function* search(text: string, options: CandidateOptions, world: boolean): Search<Answer[]> {
   if (!text.trim() || text.length > LONGEST) return []
   const whole = yield* searchWhole(text, options, world)
-  if (whole[0]?.confidence >= DOUBTFUL) return whole
+  if (whole[0]?.routedPostcode || whole[0]?.confidence >= DOUBTFUL) return whole
   const parts = text.split(/[,;،、，；]/).filter((p) => p.trim())
   for (let cut = 1; cut < Math.min(parts.length, MOST_CUTS + 1); cut++) {
     const shorter = yield* searchWhole(parts.slice(cut).join(","), options, world)
@@ -121,7 +128,7 @@ function direct({ country, countries }: Options): Route[] | undefined {
 }
 
 const noCities = new Map<string, string[]>()
-function* searchWhole(input: string, options: CandidateOptions, useWorld: boolean): Search<Answer[]> {
+function* searchWhole(input: string, options: CandidateOptions, useWorld: boolean, rank = choose): Search<Answer[]> {
   const { countries, near, limit = 1, kinds } = options
   const given = direct(options)
   if (given ? !given.length : isOnlyNumber(input)) return []
@@ -134,67 +141,200 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
   const passes = inspection ? passesFromNothing(inspection.nothing, inspection.routes.length > 0) : 1
   const routes = inspection?.routes.filter(allowed) ?? []
   const state = stateOf && allowed({ country: stateOf, probability: 1 }) ? stateOf : undefined
-  const spans = isCountry || state || (given && kinds && !kinds.includes("sight")) ? [] : ((yield "words") as Reader).spans(text)
+  const words = isCountry || state || (given && kinds && !kinds.includes("sight")) ? null : (yield "words") as Reader
+  const spans = words?.spans(text) ?? []
+  // Japanese state names are indexed with 州. Prefer an indexed native alias
+  // to spelling corrections on an already approximate romanization.
+  if (words && router && /^\p{Script=Katakana}[\p{Script=Katakana}ー]+$/u.test(text) && !router.index.countries(spans).length)
+    spans.push(...words.spans(text + "州"))
   // A bare major city name already identifies its country. A namesake landmark abroad
   // shouldn't displace it or trigger two extra downloads. Keep alternatives on explicit requests.
   const city = hasCityMark && !near && !options.bbox && !kinds && named.length === 1 && allowed(named[0]) ? named[0].country : undefined
   const homesIn = (index: Index) => index.countries(spans)
     .filter((c) => c.covered >= LEAST_COVERED && (!city || c.country === city) && (!countries || countries.includes(c.country)))
-    .map(({ country }) => ({ country, probability: routes.find((r) => r.country === country)?.probability ?? 0.001 }))
+    .map(({ country, covered }) => ({ country, covered, probability: routes.find((r) => r.country === country)?.probability ?? 0.001 }))
   const homes = router && spans.length ? homesIn(router.index) : []
-  const plan = (hit: World) => {
+  const mergeHomes = (extra: ReturnType<typeof homesIn>) => {
+    for (const h of extra) {
+      const prev = homes.find((x) => x.country === h.country)
+      if (!prev) homes.push(h)
+      else if (h.covered > prev.covered) prev.covered = h.covered
+    }
+    homes.sort((a, b) => b.covered - a.covered || b.probability - a.probability)
+  }
+  const plan = (hit: World, maxSighted = MOST_SIGHTED) => {
     const open = countriesFor(routes, hit, undefined, undefined, named.filter(allowed))
-    return [...open, ...homes.filter((h) => !open.some((o) => o.country === h.country)).slice(0, MOST_SIGHTED)]
+    return [...open, ...homes.filter((h) => !open.some((o) => o.country === h.country)).slice(0, maxSighted)]
   }
   const found = new Map<string, Found[] | null>()
   const observations = new Map<string, ReturnType<typeof observe>>()
   const requested = given ? text : said
   const key = plain(requested)
   const depth = options.bbox || kinds ? 40 : Math.max(5, limit * 2)
+  const namedCountries = named.filter(allowed).map((r) => r.country)
+  const hasDigits = /\p{Nd}/u.test(text)
+  // Require a multi-word street with a house number or an explicit street type.
+  const streetCode = hasDigits && inspection && inspection.nothing < 0.25 &&
+    /^(?:\d+\p{L}? \p{L}+|rue|avenue|boulevard|place|route|chemin|quai|impasse)(?: \p{L}+)+ (\d{5})$/u.exec(plain(text))?.[1]
+  const CJK_PACKS = new Set(["CN", "JP", "KR", "TW"])
   let world: World = null
+  let checkedWorld: World = null
+  function verifyWorldWith(pk: Country | null) {
+    if (!world || world === checkedWorld || !pk || pk.country !== world.country) return
+    checkedWorld = world
+    const existing = found.get(world.country)
+    if (existing?.some((f) => kilometres(f, world!) < 25)) return
+    const pw = plain(world.name), pq = plain(text)
+    if (pw === pq || world.name === text.trim() || (pw.length >= 4 && pq.includes(pw)) || /\p{Nd}/u.test(world.name)) return
+    const hits = pk.find(world.name, 5, true)
+    const nearHit = hits.find((h) => kilometres(h, world!) < 25)
+    if (nearHit) {
+      world = { ...world, name: nearHit.name, region: nearHit.region ?? world.region, size: nearHit.size, verified: true }
+      checkedWorld = world
+      if (existing && (isOneEdit(pq.replaceAll(" ", ""), plain(nearHit.name).replaceAll(" ", "")) ||
+          (!homes.length && world.exact && world.full && world.confidence >= 0.85 && (!existing.length || !existing[0].evidence?.exact)))) {
+        found.set(world.country, [{ ...nearHit, covered: 1, evidence: { exact: false, edits: 1 } }, ...existing])
+      }
+      return
+    }
+    if (hits.some((h) => h.evidence?.exact && plain(h.name) === pw)) return
+    if (pw === plain(displayName(world.country)) || (world.region && pw === plain(world.region))) return
+    if (CJK_PACKS.has(world.country) && world.confidence >= 0.5) return
+    if (pk.sights) {
+      const ws = observations.get(world.country)
+      if (ws?.some((o) => kilometres(o.sight, world!) < 25)) {
+        world = { ...world, verified: true }
+        checkedWorld = world
+        return
+      }
+    }
+    // Unverified mutated name not present in its own country pack is a Ribbon edit collision.
+    if (world.confidence < 0.5 || (world.name.length >= 12 && !world.name.includes(" ") && text.trim().includes(" "))) {
+      world = null
+      checkedWorld = null
+    }
+  }
   function* answer(open: Route[], second: string[], combined = false): Search<Answer[]> {
     const asked: Asked[] = []
+    let hasStrongExact = false
     for (const route of open) {
       const code = route.country
       if (!found.has(code)) {
         const pack = (yield code) as Country | null
-        const matches = pack && regionFirst(key, pack.find(requested, depth))
+        const exactOnly = !given && !near && hasStrongExact
+        const matches = pack && regionFirst(key, pack.find(requested, depth, exactOnly))
         found.set(code, matches)
         if (spans.length && pack?.sights) observations.set(code, observe(pack, pack.sights.find(spans), limit))
+        if (combined && world && world.country === code) verifyWorldWith(pack)
+      } else if (combined && world && world !== checkedWorld && world.country === code) {
+        verifyWorldWith((yield code) as Country | null)
       }
-      asked.push({ ...route, found: found.get(code) ?? [] })
+      if (!given && !hasDigits && open.length > 1 && spans.length && found.get(code) && !observations.has(code) && second.includes(code)) {
+        const apart = (yield code + "-sights") as Sights | null
+        const hits = apart?.find(spans)
+        const pk = hits?.length ? (yield code) as Country | null : null
+        observations.set(code, pk ? observe(pk, hits!, limit) : [])
+      }
+      const list = found.get(code) ?? []
+      if (!hasStrongExact && list[0]?.evidence?.exact && list[0].covered >= 0.999 && list[0].confidence >= 0.85) hasStrongExact = true
+      asked.push({ ...route, found: list, sights: observations.get(code)?.map((o) => o.sight) })
     }
-    const towns: Answer[] = given ? inCountry(asked, near) :
-      choose(asked, world, { passes, text, silent: combined && !world }, combined ? BOTH : ALONE, near)
-        .map(({ place, confidence }) => ({ ...place, confidence }))
+    // A uniquely named state already identifies its pack. Preserve that pack's
+    // ordering and confidence instead of estimating a cross-country competition.
+    const towns: Answer[] = given || (state && !combined) ? inCountry(asked, near) :
+      rank(asked, world, { passes, text, silent: combined && !world }, BOTH, near)
+        .map(({ place, confidence }, i, ranked) => {
+          // The ranker estimates which town wins. For a list of exact namesakes in
+          // that country, retain the pack's confidence, capped by the winning town.
+          const first = ranked[0].place
+          if (i && limit > 1 && place.kind === "town" && first.kind === "town" &&
+              place.evidence?.exact && first.evidence?.exact && place.country === first.country &&
+              place.name === first.name && plain(place.name) === key)
+            confidence = Math.min(place.confidence, ranked[0].confidence)
+          return { ...place, confidence, worldOwn: !!world && !place.evidence, worldVerified: !!(world?.verified && !place.evidence) }
+        })
+    if (streetCode) {
+      // A shared code by itself cannot overrule the country inferred from the street.
+      // Where the router is unsure, require independent pack and world agreement.
+      const route = routes[0]
+      const strong = passes === 1 && route?.probability >= 0.5
+      const worldCode = world?.exact && world.name === streetCode && world.confidence >= 0.9
+      const country = strong ? route.country : worldCode && world?.country
+      const postal = country && found.get(country)?.find(f => f.kind === "postcode" &&
+        f.evidence?.exact && f.evidence.postcode === streetCode &&
+        (strong || (world && kilometres(f, world) < 25)))
+      if (postal) {
+        const pack = postal.confidence < DOUBTFUL ? (yield postal.country) as Country | null : null
+        const exact = pack?.find(streetCode, 1, true)[0]
+        const confidence = exact?.evidence?.postcode === streetCode ? exact.confidence : postal.confidence
+        return [{ ...postal, confidence, routedPostcode: true }, ...towns.filter(t => t.country !== country || t.kind !== "postcode")]
+      }
+    }
     if (isCountry || !spans.length) return towns
     const first = towns[0]
     const complete = first?.confidence >= UNSURE && first.covered === 1 &&
       (first.kind !== "area" || plain(first.name) === plain(text))
+    const confirmedTown = !kinds?.includes("sight") && !!first && !first.worldOwn &&
+      first.kind === "town" && !!first.evidence?.exact && (first.covered ?? 0) >= 0.999 &&
+      (!!first.evidence.postcode || (!!world && world.confidence >= 0.7 && kilometres(world, first) < 25))
     // Ask for separate sights according to this query alone. Never inspect which other packs are warm.
     const sources = []
     for (const { country, probability } of open) {
       if (!found.get(country)) continue
-      const want = given ? !complete || kinds?.includes("sight") : second.includes(country)
+      const want = given ? !complete || kinds?.includes("sight") : second.includes(country) && !confirmedTown
       if (want && !observations.has(country)) {
         const apart = (yield country + "-sights") as Sights | null
         const hits = apart?.find(spans)
-        observations.set(country, hits?.length ? observe((yield country) as Country, hits, limit) : [])
+        const pk = hits?.length ? (yield country) as Country | null : null
+        observations.set(country, pk ? observe(pk, hits!, limit) : [])
       }
       const matches = observations.get(country)
       if (matches?.length) sources.push({ probability, matches })
     }
-    const seen = weigh(text, sources, first, passes, near, limit)
-    return sighted(text, towns, seen)
+    const seen = weigh(text, sources, first, passes, near, limit, world, namedCountries)
+    return sighted(text, towns, seen, world)
   }
-  let open = given ?? (state ? [{ country: state, probability: 1 }] : plan(null))
-  let best = yield* answer(open, homes.slice(0, MOST_SIGHTED).map((h) => h.country))
+  const worldQuery = (q: string) => q.replace(/(?<!\p{L})\p{Lu}{4,}(?!\p{L})/gu, (w) => w.toLowerCase())
+  if (!given && !state && !isCountry && useWorld) {
+    const hit = (yield ["inspect", worldQuery(text)]) as World
+    if (hit && (!countries || countries.includes(hit.country))) world = hit
+  }
+  const combined = !given && !state && !isCountry && useWorld
+  let open: Route[], best: Answer[]
+  const canFast = combined && !!world && !hasDigits && !near && !options.bbox && (!kinds || !kinds.includes("sight")) &&
+    !homes.some((h) => h.country !== world!.country) && !named.some((n) => allowed(n) && n.country !== world!.country) &&
+    (!routes[0] || routes[0].country === world.country || routes[0].probability < 0.25) &&
+    (world.confidence >= 0.5 || worldRank(world.confidence) >= 0.7 || routes[0]?.country === world.country || !routes.length)
+  let rareChecked = false
+  if (canFast) {
+    open = [{ country: world!.country, probability: routes.find((r) => r.country === world!.country)?.probability ?? 0.001 }]
+    best = yield* answer(open, homes.slice(0, MOST_SIGHTED).map((h) => h.country), true)
+    const top = best[0]
+    if (world && top && found.get(world.country) && !top.worldOwn && top.country === world.country && kilometres(world, top) < 25 &&
+        top.confidence >= 0.35 && (top.covered ?? 0) >= 0.99) {
+      if (top.evidence?.exact && !top.evidence?.edits && (!spans.length || (top.size ?? 0) >= 5.0)) return finish()
+      if ((top.evidence?.edits ?? 0) <= 1 && spans.length) {
+        rareChecked = true
+        mergeHomes(homesIn((yield "rare") as Index))
+        if (!homes.some((h) => h.country !== world!.country)) return finish()
+      } else if ((top.evidence?.edits ?? 0) <= 1 && !spans.length) {
+        return finish()
+      }
+    }
+  }
+  open = given ?? (state ? [{ country: state, probability: 1 }] : plan(world))
+  best = yield* answer(open, homes.slice(0, MOST_SIGHTED).map((h) => h.country), combined)
   function finish() {
     return best.map((a) => ({
       ...a, kind: isCountry && named[0]?.country === a.country && a.kind === "area" && !a.region ? "country" as const : a.kind ?? "town" as const,
       nothing, passes, hasCountryMark, hasCityMark, hasStateMark, isGivenCountry: !!given,
       namedCountry: hasCountryMark && named.some(r => r.country === a.country),
       worldAgrees: !!world && world.country === a.country && kilometres(world, a) < 25,
+      worldConfidence: world?.confidence,
+      worldOwn: !!world && !a.evidence && a.kind !== "sight",
+      worldVerified: !!(world?.verified && !a.evidence && a.kind !== "sight"),
+      worldExact: !!world?.exact,
+      worldFull: !!world?.full,
     }))
   }
   if (given) {
@@ -203,30 +343,158 @@ function* searchWhole(input: string, options: CandidateOptions, useWorld: boolea
     const primary = options.country
     const missing = primary && found.has(primary) ? found.get(primary) === null : given.every(r => found.get(r.country) === null)
     if (useWorld && missing) {
-      const hit = (yield { world: `${text}, ${displayName(given[0].country)}` }) as World
-      best = hit && given.some(r => r.country === hit.country) ? [hit] : []
+      const hit = (yield ["inspect", `${text}, ${displayName(given[0].country)}`]) as World
+      world = hit && given.some(r => r.country === hit.country) ? hit : null
+      // The appended country is context. Measure coverage against the original query.
+      best = !world ? [] : world.exact && plain(world.name) === plain(text)
+        ? [{ ...world, covered: 1, evidence: { exact: true, edits: 0 } }]
+        : [world]
     }
     return finish()
   }
-  const sure = () => open.every((r) => found.get(r.country)) && (best[0]?.confidence >= UNSURE ||
+  const cleanHit = (a?: Answer) => !!a && !a.worldOwn && !a.evidence?.codeOnly && !a.evidence?.farCode && !a.evidence?.guessedCode
+  const sure = () => open.every((r) => found.get(r.country)) && cleanHit(best[0]) && (best[0]?.confidence >= UNSURE ||
     (best[0]?.kind === "area" && !best[0].region && plain(best[0].name) === plain(said)))
   if (sure() && (best[0].kind !== "sight" || homes.length) && (!kinds?.includes("sight") || best[0].kind === "sight")) return finish()
-  if (spans.length) {
-    homes.push(...homesIn((yield "rare") as Index))
-    open = plan(null)
-    best = yield* answer(open, open.map((r) => r.country))
+  if (spans.length && !rareChecked) {
+    mergeHomes(homesIn((yield "rare") as Index))
+    open = plan(world, MOST_SIGHTED + 2)
+    best = yield* answer(open, open.map((r) => r.country), combined)
     if (sure()) return finish()
   }
-  if (useWorld) {
-    const hit = (yield { world: text }) as World
+  if (useWorld && !combined) {
+    const hit = (yield ["inspect", worldQuery(text)]) as World
     if (hit && (!countries || countries.includes(hit.country))) world = hit
     open = plan(world)
     best = yield* answer(open, open.map((r) => r.country), true)
   }
+  // Cross-script EM romanization and Latin spelling/router recovery when no confirmed pack match exists.
+  const top = best[0]
+  const nonLatin = /[^\p{Script=Latin}\P{L}]/u.test(said)
+  const needRecovery = !top || top.confidence < 0.55 ||
+    (top.worldOwn && ((world?.confidence ?? 0) < 0.5 || !world?.verified)) ||
+    (!top.evidence?.exact && !(world && kilometres(world, top) < 25))
+  if (needRecovery && !hasDigits && !isCountry && !state && (nothing ?? 0) < (nonLatin ? 0.85 : 0.4) && router) {
+    let changed = false
+    // Fast exactOnly probe across deeper router countries (ranks 0..8) for both Latin and non-Latin queries.
+    if (!top || top.worldOwn || !top.evidence?.exact || (top.covered ?? 0) < 0.99) {
+      const cap = (nothing ?? 0) < 0.25 ? 9 : 6
+      const minProb = (nothing ?? 0) < 0.25 ? 0.008 : 0.015
+      for (const r of routes.slice(0, cap)) {
+        if (r.probability < minProb || open.some((o) => o.country === r.country)) continue
+        const pack = (yield r.country) as Country | null
+        if (!pack) continue
+        const m = regionFirst(key, pack.find(requested, depth, true))
+        if (m[0]?.evidence?.exact && m[0].covered >= 0.99) {
+          found.set(r.country, m)
+          if (spans.length && pack.sights) observations.set(r.country, observe(pack, pack.sights.find(spans), limit))
+          open.push(r)
+          changed = true
+          if (m[0].confidence >= 0.8) break
+        }
+      }
+    }
+    if (nonLatin && !changed) {
+      const forms = useWorld ? (yield ["romanize", said, 12]) as string[] : []
+      if (forms.length) {
+        if (useWorld && (!world || (world.confidence < 0.2 && !world.verified))) {
+          for (const f of forms.slice(0, 6)) {
+            const hit = (yield ["inspect", f]) as World
+            if (hit?.exact && hit.confidence >= 0.5 && hit.confidence > (world?.confidence ?? 0) && (!countries || countries.includes(hit.country))) {
+              world = hit
+              checkedWorld = null
+              changed = true
+              break
+            }
+          }
+        }
+        const extra = new Map<string, number>()
+        for (const f of forms.slice(0, 3)) {
+          for (const r of router.router.inspect(f, 252, { near }).routes.filter(allowed).slice(0, 3)) {
+            if (!extra.has(r.country)) extra.set(r.country, r.probability)
+          }
+        }
+        if (world && !extra.has(world.country)) extra.set(world.country, routes.find((r) => r.country === world!.country)?.probability ?? 0.05)
+        for (const [code, prob] of [...extra].slice(0, 4)) {
+          const pack = (yield code) as Country | null
+          if (!pack) continue
+          const prev = found.get(code) ?? []
+          let bestFound: Found[] = []
+          for (const f of forms.slice(0, 10)) {
+            const m = regionFirst(plain(f), pack.find(f, 3, true))
+            if (m[0]?.evidence?.exact && m[0].covered >= 0.99 && (!bestFound[0] || m[0].confidence > bestFound[0].confidence)) {
+              bestFound = m.map((x) => ({ ...x, evidence: { ...x.evidence, exact: false, edits: 1 } }))
+              break
+            }
+          }
+          if (!bestFound.length && (!world || !world.verified) && forms[0].length >= 5) {
+            const m = regionFirst(plain(forms[0]), pack.find(forms[0], 3, false))
+            if (m[0] && (m[0].evidence?.edits ?? 2) <= 1 && m[0].covered >= 0.99 && m[0].confidence >= 0.4) {
+              bestFound = m.map((x) => ({ ...x, evidence: { ...x.evidence, exact: false, edits: 1 } }))
+            }
+          }
+          if (bestFound.length && (!prev[0] || !prev[0].evidence?.exact)) {
+            found.set(code, bestFound)
+            if (!open.some((r) => r.country === code)) open.push({ country: code, probability: Math.max(prob, 0.05) })
+            changed = true
+          }
+        }
+      }
+    } else if (!nonLatin && !changed) {
+      // Fuzzy check on deeper router ranks 3..4 when neither world nor packs found a clean match.
+      if ((!top || (top.worldOwn && !world?.verified) || (top.evidence?.edits ?? 0) >= 2) && (nothing ?? 0) < 0.25) {
+        for (const r of routes.slice(3, 5)) {
+          if (r.probability < 0.02 || open.some((o) => o.country === r.country)) continue
+          const pack = (yield r.country) as Country | null
+          if (!pack) continue
+          const m = regionFirst(key, pack.find(requested, depth, false))
+          if (m[0] && m[0].covered >= 0.99 && (m[0].evidence?.edits ?? 2) <= 1 && m[0].confidence >= 0.4) {
+            found.set(r.country, m)
+            open.push(r)
+            changed = true
+            break
+          }
+        }
+      }
+      const vars = useWorld ? (yield ["variants", said, 24]) as string[] : []
+      if (vars.length) {
+        for (const r of open.slice(0, 3)) {
+          const prev = found.get(r.country) ?? []
+          if (prev[0]?.evidence?.exact && prev[0].covered >= 0.99) continue
+          const pack = (yield r.country) as Country | null
+          if (!pack) continue
+          for (const v of vars) {
+            const m = regionFirst(plain(v), pack.find(v, 3, true))
+            if (m[0]?.evidence?.exact && m[0].covered >= 0.99) {
+              found.set(r.country, m.map((x) => ({ ...x, evidence: { ...x.evidence, exact: false, edits: 1 } })))
+              changed = true
+              break
+            }
+          }
+        }
+        if (!changed && useWorld && (!world || (world.confidence < 0.2 && !world.verified))) {
+          for (const v of vars.slice(0, 10)) {
+            const hit = (yield ["inspect", v]) as World
+            if (hit?.exact && hit.confidence >= 0.5 && hit.confidence > (world?.confidence ?? 0) && (!countries || countries.includes(hit.country))) {
+              world = hit
+              checkedWorld = null
+              if (!open.some((o) => o.country === hit.country)) open.push({ country: hit.country, probability: routes.find((r) => r.country === hit.country)?.probability ?? 0.03 })
+              changed = true
+              break
+            }
+          }
+        }
+      }
+    }
+    if (changed) {
+      if (world && !open.some((r) => r.country === world!.country)) open.push({ country: world.country, probability: 0.05 })
+      best = yield* answer(open, open.map((r) => r.country), useWorld)
+    }
+  }
   return finish()
 }
 
-function sighted(text: string, towns: Answer[], seen: Seen[]): Answer[] {
+function sighted(text: string, towns: Answer[], seen: Seen[], world?: World): Answer[] {
   if (!seen.length) return towns
   const sights = seen.map(({ sight, country, confidence, region }): Answer => ({
     name: sight.name, region, country, lat: sight.lat, lng: sight.lng, kind: sightKind(sight.kind), confidence,
@@ -235,7 +503,11 @@ function sighted(text: string, towns: Answer[], seen: Seen[]): Answer[] {
   const [first] = seen, [town] = towns
   if (first.wins && town) {
     if (duplicate(town, sights[0])) return [{ ...town, confidence: Math.max(town.confidence, first.confidence) }, ...towns.slice(1), ...sights.slice(1)]
-    const namesake = town.kind === "town" && plain(town.name) === plain(text) && plain(first.sight.name) === plain(town.name)
+    const worldPrefersSight = !!world && world.confidence >= 0.5 && kilometres(world, sights[0]) < 25 && kilometres(world, town) >= 25
+    const worldPrefersTown = !!world && world.confidence >= 0.7 && !town.worldOwn && kilometres(world, town) < 25 && kilometres(world, sights[0]) >= 25
+    if (worldPrefersTown && (first.sight.kind === "town" || first.sight.covered < 0.85)) return [...towns, ...sights]
+    if (!worldPrefersSight && !town.worldOwn && town.evidence?.exact && (town.covered ?? 0) >= 0.99 && first.sight.covered < 0.85) return [...towns, ...sights]
+    const namesake = !worldPrefersSight && town.kind === "town" && plain(town.name) === plain(text) && plain(first.sight.name) === plain(town.name)
     if (namesake && (first.sight.kind === "town" || (first.sight.kind === "area" && first.country === town.country))) return [...towns, ...sights]
     if (first.confidence < LEAST && town.confidence >= LEAST) return [...towns, ...sights]
   }
@@ -537,15 +809,15 @@ function normalizeInput(input: QueryInput, options: Options): QueryInput | null 
   return { street, city, locality, region, postcode, country }
 }
 
-function batchKey(input: QueryInput, opts: Options, caseSensitive: boolean, signalId?: number) {
+function batchKey(input: QueryInput, opts: Options, signalId?: number) {
   const { country, countries, kinds, bbox, near, radiusKm, language, minConfidence } = opts
   // Keep ZIP+4 distinct from an unscoped five-digit number while ignoring delivery routes.
   const zip = typeof input === "string" && (!country || country === "US") && zipPlus4.test(input)
   const fields = typeof input === "string"
     ? [zip ? input.replace(zipPlus4, "$1") : input]
     : [input.street, input.city, input.locality, input.region, input.postcode, input.country]
-  const key = caseSensitive ? fields : fields.map(s => s?.toLowerCase())
-  return JSON.stringify([key, zip, country, countries, kinds, bbox, near?.lat, near?.lng, radiusKm, language, minConfidence, signalId])
+  // Both the model (e.g. airport codes) and a caller's fallback can distinguish case.
+  return JSON.stringify([fields, zip, country, countries, kinds, bbox, near?.lat, near?.lng, radiusKm, language, minConfidence, signalId])
 }
 
 type Decoded = { part: Part | null; bytes: number }
@@ -615,12 +887,14 @@ async function scorer(files: Files, countries: string[], config: GeocoderConfig)
   const parts = new Map<string, Part | null>()
   for (const name of ["words", "router", "rare", "world", ...countries, ...countries.map((c) => c + "-sights")])
     parts.set(name, (await decode(files, name, parts.get("words") as Reader)).part)
-  function inspect(text: string, options: CandidateOptions = {}) {
-    const work = search(query(text), clean(options), true)
+  function inspect(text: string, options: CandidateOptions = {}, rank?: typeof choose) {
+    // The fitter needs the whole query's candidates before comma-suffix retries.
+    const work = rank ? searchWhole(query(text), clean(options), true, rank) : search(query(text), clean(options), true)
     let step = work.next()
     while (!step.done) {
       const request = step.value
-      step = work.next(typeof request === "string" ? parts.get(request) ?? null : (parts.get("world") as WorldPackage).forward(request.world))
+      if (typeof request === "string") step = work.next(parts.get(request) ?? null)
+      else step = work.next(queryWorld(parts.get("world") as WorldPackage, request))
     }
     return step.value
   }
@@ -686,15 +960,25 @@ function cache(files: Files, room: number) {
   }
   // Count borrowers before awaiting a shared decode. An aborted caller can release
   // its loan before the pack exists, in which case the decoder does the cleanup.
-  async function withParts<T>(use: (load: Load) => Promise<T>): Promise<T> {
+  async function withParts<T>(use: (load: Load) => Promise<T>, singlePack = false): Promise<T> {
     const mine = new Map<string, Loan>()
     function load(name: string): Promise<Part | null> {
       const known = mine.get(name)
       if (known) return known.work
+      // Under a Worker memory cap, release previously decoded uncached country packs before opening
+      // another so multi-country forward queries never hold multiple large packs resident at once.
+      if (singlePack && room <= 60e6 && /^[A-Z]{2}$/.test(name)) {
+        for (const [other, old] of mine) {
+          if (other !== name && /^[A-Z]{2}$/.test(other)) {
+            mine.delete(other)
+            if (--old.borrows === 0) old.disposable?.dispose?.()
+          }
+        }
+      }
       const loan = shared(name, load)
-      // The generator extracts the rare countries immediately. Don't keep the
-      // full index alongside subsequent country decodes in a zero-budget worker.
-      if (!room && name === "rare") return loan.work
+      // These readers return plain values. Let the LRU evict them between requests
+      // instead of pinning them alongside every subsequent country decode.
+      if (room <= 60e6 && (name === "rare" || (singlePack && (name === "world" || name.endsWith("-sights"))))) return loan.work
       loan.borrows++
       mine.set(name, loan)
       return loan.work
@@ -898,14 +1182,28 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       }
     }
     const work = search(text, options, useWorld)
+    // A failed download or RPC disables only this lookup's optional world evidence.
+    // Keep local inference outside the catch so model errors still surface.
+    let unavailable = false
+    async function world(request: WorldRequest) {
+      const empty = request[0] === "inspect" ? null : []
+      if (unavailable) return empty
+      let model
+      try {
+        if (files.worldLookup) return await wait(files.worldLookup(request), options.signal)
+        model = await wait(load("world"), options.signal) as WorldPackage
+      } catch {
+        options.signal?.throwIfAborted()
+        unavailable = true
+        return empty
+      }
+      return queryWorld(model, request)
+    }
     let step = work.next()
     while (!step.done) {
       const name = step.value
       if (typeof name !== "string") {
-        const hit = files.worldLookup
-          ? await wait(files.worldLookup(name.world), options.signal)
-          : (await wait(load("world"), options.signal) as WorldPackage).forward(name.world)
-        step = work.next(hit)
+        step = work.next(await world(name))
         continue
       }
       let part
@@ -976,7 +1274,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
     const address = [street, city, region, postcode].filter(Boolean).join(", ")
     if (!address) {
       if (!country || (options.kinds && !options.kinds.includes("country"))) return null
-      const [place] = await withParts(load => lookup(load, country, { ...options, country, kinds: ["country"] }))
+      const [place] = await withParts(load => lookup(load, country, { ...options, country, kinds: ["country"] }), true)
       return place?.kind === "country" && place.country === country ? place : null
     }
     // Structured country is strict. Avoid looking for US addresses in Puerto Rico
@@ -1018,7 +1316,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       }
       if (!postcode) return { ...place, matchCode: code }
       return await withPostcode(load, { ...place, matchCode: code }, postcode, opts.signal) ?? null
-    })
+    }, true)
   }
 
   // A town can displace its postal result. Restore the ZIP only with independent evidence.
@@ -1084,7 +1382,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
         if (place) verified.push(place)
       }
       return verified
-    })
+    }, !opts.country)
   }
 
   async function forward(input: QueryInput, opts: Options) {
@@ -1136,7 +1434,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
             continue
           }
           if (signal && !signals.has(signal)) signals.set(signal, signals.size)
-          const key = batchKey(normalized, opts, typeof config.fallback === "function", signal && signals.get(signal))
+          const key = batchKey(normalized, opts, signal && signals.get(signal))
           let work = cache.get(key)
           if (!work) {
             if (defaults.signal && signal && signal !== defaults.signal) opts.signal = AbortSignal.any([defaults.signal, signal])

@@ -13,7 +13,7 @@ cp ./*.js ./*.json checksums.txt "$build/"
   node cross-build.js
   node recover.js
   node postal-build.js
-  node sights-build.js 8050 16
+  node sights-build.js 1000 16
   node build.js
   node compile.js
   node --experimental-vm-modules smoke.js
