@@ -481,7 +481,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <p>If the photo was taken in Japan, you already know its time zone. Every town has the same answer, <code>Asia/Tokyo</code>. A single lookup by country settles it for 219 country and territory codes.</p>
   <p>For the remaining 31 codes, including the US, the country alone won’t do. But if you know San Francisco is in California, you can stop there. One entry for the state covers every city in it.</p>
   <p>Texas is different. El Paso and Dallas set their clocks an hour apart. In split states like Texas, Indiana and Kentucky, or when we have no region to look up, we finally need the pin.</p>
-  <p>We keep <strong>613 points</strong> around the world whose time zones we know. Call them <strong>anchors</strong>. The nearest one in the country gets to name the zone.</p>
+  <p>We keep <strong>2,285 points</strong> around the world whose time zones we know. Call them <strong>anchors</strong>. The nearest one in the country gets to name the zone.</p>
   <figure id="zones">
     <figcaption><strong>Where can we stop?</strong>
       <div class="choices" role="group" aria-label="Time zone examples">
@@ -506,12 +506,12 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 <section id="runtime">
   <span class="kicker">06 / Running it anywhere</span>
   <h2>Who has to keep the files?</h2>
-  <p>A search box can ship just 659 KB of autocomplete. A photo app can ship the 5.0 MB reverse map. A form that turns an address into a pin can use the 5.0 MB forward package and get country packs as it goes.</p>
+  <p>A search box can ship just 669 KB of autocomplete. A photo app can ship the 5.05 MB reverse map. A form that turns an address into a pin can use the 4.95 MB forward package and get country packs as it goes.</p>
   <p>For a computer that will never go online, take the optional 46.7 MB data package too. Bundling all four together would make everyone download 250 countries before suggesting “San Francisco.”</p>
   <p>Online, the files can live in Cloudflare R2, which charges <a href="https://developers.cloudflare.com/r2/pricing/">$0 for data leaving storage</a>. A browser or Worker can keep a copy in the Web Cache API. A Worker can also read the bucket directly through <code>env.GEOCODELM_R2</code>. Only the file name needs to travel.</p>
   <p>In Node, keep recently used packs in memory and evict the least recently used one when space runs low. That’s an <strong>LRU cache</strong>. None of these options assumes you can write to <code>~/.cache</code>.</p>
-  <p>How much memory does that 2 MB world index need once it’s open? The old engine used 91 MB. The new one checks a name against a compact table of fingerprints called a <strong>ribbon filter</strong>. It reads the table directly from the model bytes, so the engine uses <strong>9.5 MB</strong> and needs no WebAssembly.</p>
-  <p>That leaves room for country packs in the same Worker. Across 150 queries from 37 countries, one Worker peaked at <strong>69.0 MB</strong> of its <a href="https://developers.cloudflare.com/workers/platform/limits/">128 MiB allowance</a>. A second Worker behind <code>env.WORLD</code> is optional.</p>
+  <p>How much memory does that 2 MB world index need once it’s open? The old engine used 91 MB. The new one checks a name against a compact table of fingerprints called a <strong>ribbon filter</strong>. It reads the table directly from the model bytes, so the engine uses <strong>9.9 MB</strong> and needs no WebAssembly.</p>
+  <p>That leaves room for country packs in the same Worker. Across 150 queries from 37 countries, one Worker peaked at <strong>61.8 MB</strong> of its <a href="https://developers.cloudflare.com/workers/platform/limits/">128 MiB allowance</a>. A second Worker behind <code>env.WORLD</code> is optional.</p>
   <p>You can also skip R2 and bundle the model and time zones into a standalone Worker. On Cloudflare Workers Paid, the forward download is 9.40 MB gzipped and the reverse download is 5.10 MB.</p>
 </section>
 <div class="landing">

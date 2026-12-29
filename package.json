@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node packs/join/build/build.ts",
-    "test": "node packs/join/timezone.test.ts && node packs/join/suggest-engine.test.ts && node packs/join/sdk.test.ts && node packs/join/reverse.test.ts && node packs/join/adapters/compat.test.ts && node packs/join/adapters/adapters.test.ts && node packs/join/cli/cli.test.ts && node .github/scripts/r2-sync.test.mjs",
+    "build": "bun packs/join/build/build.ts",
+    "test": "bun packs/join/timezone.test.ts && bun packs/join/suggest-engine.test.ts && bun packs/join/sdk.test.ts && bun packs/join/reverse.test.ts && bun packs/join/adapters/compat.test.ts && bun packs/join/adapters/adapters.test.ts && bun packs/join/cli/cli.test.ts && bun packs/sights/sights.test.ts && node .github/scripts/r2-sync.test.mjs",
     "smoke": "node packs/join/build/pack-smoke.ts",
-    "site": "node page/build.ts packs/join/dist reverse/2mb/dist data/page/site",
+    "site": "bun page/build.ts packs/join/dist reverse/2mb/dist data/page/site",
     "verify:workers": "node workers/verify.mjs",
     "verify:memory": "node bench/runtime/workerd-isolate-mem.ts packs/join/dist --worker-only"
   }

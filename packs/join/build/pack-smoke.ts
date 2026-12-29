@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("../", import.meta.url))
 const dist = join(root, "dist")
 const consumer = mkdtempSync(join(tmpdir(), "geocodelm-consumer-"))
-const env = { ...process.env, npm_config_cache: join(consumer, ".npm"), npm_config_offline: "true", DIST: dist }
+const env = { ...process.env, DIST: dist }
 
 function which(cmd: string): string | null {
   try {
@@ -80,15 +80,14 @@ function sharedChunks(dir: string) {
 
 function pack(name: Name) {
   const cwd = join(dist, "packages", name)
-  const [info] = JSON.parse(execFileSync("npm", ["pack", "--json", "--offline", "--ignore-scripts", "--pack-destination", consumer],
-    { cwd, env, encoding: "utf8" }))
-  const file = join(consumer, info.filename)
+  const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"))
+  const file = execFileSync("bun", ["pm", "pack", "--destination", consumer, "--ignore-scripts", "--quiet"],
+    { cwd, env, encoding: "utf8" }).trim().split("\n").pop()!
   const bytes = statSync(file).size
-  assert.equal(info.name, "@geocodelm/" + name)
-  assert.equal(bytes, info.size)
-  console.log(`${info.name} · ${bytes} bytes · ${info.entryCount} files`)
-  assert.ok(bytes <= budgets[name], `${name} exceeds ${budgets[name]} bytes`)
+  assert.equal(pkg.name, "@geocodelm/" + name)
   const entries = execFileSync("tar", ["-tzf", file], { encoding: "utf8" }).trim().split("\n")
+  console.log(`${pkg.name} · ${bytes} bytes · ${entries.length} files`)
+  assert.ok(bytes <= budgets[name], `${name} exceeds ${budgets[name]} bytes`)
   const chunks = name === "forward" || name === "reverse" ? sharedChunks(cwd) : []
   assert.deepEqual(entries.sort(), [...shared, ...expected[name], ...chunks].map(p => "package/" + p).sort())
   return { file, name }

@@ -626,24 +626,24 @@ Remote</textarea>
   <h2>Install what you need.</h2>
   <div class="bundles">
     <article class="bundle">
-      <h3>@geocodelm/autocomplete<span>659 KB</span></h3>
+      <h3>@geocodelm/autocomplete<span>669 KB</span></h3>
       <p>35,000 places and landmarks. Standalone, multilingual suggestions with IANA timezones. MapLibre and Leaflet adapters. Zero network calls.</p>
-      <button class="install" aria-label="Copy install command for @geocodelm/autocomplete"><span>npm install @geocodelm/autocomplete</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+      <button class="install" aria-label="Copy install command for @geocodelm/autocomplete"><span>bun add @geocodelm/autocomplete</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
-      <h3>@geocodelm/reverse<span>5.01 MB</span></h3>
+      <h3>@geocodelm/reverse<span>5.05 MB</span></h3>
       <p>Turn GPS coordinates into a locality and IANA timezone. Tag photos and telemetry offline with a standalone map. Zero network calls.</p>
-      <button class="install" aria-label="Copy install command for @geocodelm/reverse"><span>npm install @geocodelm/reverse</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+      <button class="install" aria-label="Copy install command for @geocodelm/reverse"><span>bun add @geocodelm/reverse</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
-      <h3>@geocodelm/forward<span>4.94 MB</span></h3>
+      <h3>@geocodelm/forward<span>4.95 MB</span></h3>
       <p>Cities, regions and countries work offline. Fetch country packs on demand for finer detail. Use <code>geocode(string | StructuredQuery)</code> for both input formats.</p>
-      <button class="install" aria-label="Copy install command for @geocodelm/forward"><span>npm install @geocodelm/forward</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+      <button class="install" aria-label="Copy install command for @geocodelm/forward"><span>bun add @geocodelm/forward</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
       <h3>@geocodelm/data<span>46.7 MB · optional</span></h3>
-      <p>All 250 Brotli-only (.br) packs for air-gapped Node, Docker and CLI jobs. The forward package detects them automatically.</p>
-      <button class="install" aria-label="Copy install command for @geocodelm/data"><span>npm install @geocodelm/data</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+      <p>All 250 Brotli-only (.br) packs for air-gapped Node, Bun, Docker and CLI jobs. The forward package detects them automatically.</p>
+      <button class="install" aria-label="Copy install command for @geocodelm/data"><span>bun add @geocodelm/data</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
   </div>
   <p class="architecture">Each country pack is at most 976 KB with Brotli. Workers can read packs directly from <code>env.GEOCODELM_R2</code>. To run without R2 on Cloudflare Workers Paid, deploy a standalone Worker with its model and time zones bundled in. The forward Worker is 9.40 MB gzipped and the reverse Worker is 5.10 MB.</p>
@@ -690,7 +690,7 @@ Remote</textarea>
     <div class="metric"><span>Ambiguous names</span><b>50 / 51</b><p>Namesake cases passed. Autocomplete returned 0% duplicate hits.</p></div>
   </div>
   <p class="note">Against Nominatim, @geocodelm resolved 413 vs 422 of 500 Bing queries, 1,302 vs 1,015 of 1,393 real searches, and 55 vs 66 of 99 landmarks and stations. Locality tests allow 25 km or the place’s own size, whichever is larger.</p>
-  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>69.0 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.8 MB of memory and runs without WebAssembly.</p>
+  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>61.8 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.9 MB of memory and runs without WebAssembly.</p>
 </section>
 <section class="band" id="playground">
   <span class="kicker">05 / Playground</span>
@@ -1814,7 +1814,7 @@ function updateCode() {
       '}',
     ),
     'Batch CSV': lines(
-      '// npm install @geocodelm/forward @geocodelm/data',
+      '// bun add @geocodelm/forward @geocodelm/data',
       'import { geocodeBatch } from "@geocodelm/forward"',
       '',
       '// Parsed CSV rows, in input order',

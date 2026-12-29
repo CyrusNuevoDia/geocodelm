@@ -1,17 +1,29 @@
 # geocodelm
 
-Geocode GPS points from tracks and photos, enrich CRM exports, or build a location picker without sending queries to a geocoding API. The local models resolve places down to a town, district, postcode or landmark. A street address can identify its locality, but the coordinates won't locate a particular building.
+Geocode GPS points from tracks and photos, enrich dirty CRM exports, and power multilingual location pickers locally — with zero per-request API billing, zero rate limits, and zero queries leaving your runtime.
 
-| Install | What you get |
-| --- | --- |
-| `@geocodelm/autocomplete` | A global suggestion index with MapLibre and Leaflet adapters. |
-| `@geocodelm/reverse` | An offline map for looking up localities and time zones from GPS coordinates. |
-| `@geocodelm/forward` | A world model, structured and free-text lookup, batch CLI, map adapters and Google / Mapbox v6 compatibility. |
-| `@geocodelm/data` | All 250 country packs and three separate sights files for offline use with forward. |
+Try the [live offline workbench](https://cyrusnuevodia.github.io/geocodelm/) or read [how the models fit in a few megabytes](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html).
 
-Node and Bun read bundled files locally. In browsers and Workers, serve or bind the assets as described [below](#hosting-assets). Every local result includes an offline IANA `timezone` such as `Asia/Tokyo`, or `null` if unknown. The resolver uses the country, region and nearby reference points, so check results near time zone boundaries.
+## Packages
 
-## GPS points and photos
+Install only the piece your app needs. There is no umbrella `geocodelm` package.
+
+| Package | Tarball | What it does |
+| --- | ---: | --- |
+| `@geocodelm/autocomplete` | 669 KB | Global typo-tolerant suggestion index (`suggest.bin`, 35,153 places and sights) with MapLibre and Leaflet adapters. |
+| `@geocodelm/reverse` | 5.05 MB | Offline 5 MB reverse-geocoding map, coastal settlement fallback, and IANA timezone lookup from GPS coordinates. |
+| `@geocodelm/forward` | 4.95 MB | Pure-JS 2 MB world model (`0` WASM), free-text and structured lookup, `geocodeBatch`, streaming CLI, map adapters, and Google / Mapbox v6 compatibility. |
+| `@geocodelm/data` | 46.7 MB | All 250 country packs plus 3 split sights packs (`IN`, `RU`, `US`) for offline Bun, Node, Docker, and CLI jobs. |
+
+Bun and Node read bundled assets locally. In browsers and Cloudflare Workers, serve the assets over HTTP/CDN or bind an R2 bucket as shown in [Hosting assets](#hosting-assets). Every local result includes an offline IANA `timezone` such as `Asia/Tokyo`, or `null` if unknown.
+
+Local models resolve places to a town, district, postcode, or landmark. Street addresses identify their locality rather than an individual rooftop; enable [Smart Hybrid](#smart-hybrid) when a workflow requires rooftop coordinates.
+
+## GPS points, photos, and telemetry
+
+```sh
+bun add @geocodelm/reverse
+```
 
 ```ts
 import { reverseGeocode, reverseGeocodeBatch } from "@geocodelm/reverse"
@@ -25,17 +37,17 @@ const places = await reverseGeocodeBatch({
 })
 ```
 
-For a photo, pass the latitude and longitude from `exifr.gps(file)` to `reverseGeocode`. GeoJSON stores coordinates as `[lng, lat]`, so swap them before calling `reverseGeocode(lat, lng)`.
+For photo EXIF coordinates, pass the output of `exifr.gps(file)` to `reverseGeocode`. GeoJSON stores `[lng, lat]`, so swap the pair before calling `reverseGeocode(lat, lng)`.
 
-The [telemetry benchmark](bench/reverse-telemetry.ts) measured **828,000 points/s** on warm 100,000-point batches with separate `Float64Array` columns. You can also pass interleaved latitude/longitude pairs in a `Float32Array` or `Float64Array`, or an array of `{ lat, lng }` objects. Results stay in input order. A point at sea can return `null`. The coordinates on a hit usually describe the locality centre, while the time zone uses the original point. For nearby landmarks, install reverse alongside forward and data, then call forward's `reverseGeocode` with `{ landmarks: "load" }`.
+`reverseGeocodeBatch` accepts separate `Float64Array` columns, interleaved `Float32Array` or `Float64Array` buffers, or an array of `{ lat, lng }` objects, and preserves input order. On warm 100,000-point columnar batches, the [telemetry benchmark](bench/reverse-telemetry.ts) processed **1.02M points/s** (and **2.33M points/s** on 500-point GPX batches in [`bench/reverse-edge.ts`](bench/reverse-edge.ts)). Points at sea return `null`; coastal GPS jitter within a few hundred meters of shore falls back to the nearest coastal settlement. To attach nearby landmarks, install `@geocodelm/forward` and `@geocodelm/data` and call forward's `reverseGeocode` with `{ landmarks: "load" }`.
 
-## CRM and ETL
+## Batch CRM and ETL
 
 ```sh
-npm install @geocodelm/forward @geocodelm/data
+bun add @geocodelm/forward @geocodelm/data
 ```
 
-Forward automatically finds the data package in Node and Bun. Without it, the bundled world model and global index still cover major cities, regions and countries. Use the country packs for postcodes, smaller towns and sights.
+`@geocodelm/forward` detects `@geocodelm/data` automatically in Bun and Node. Without `@geocodelm/data`, the bundled 2 MB world model and global index still resolve major cities, regions, and countries; install `@geocodelm/data` (or point `baseUrl` / `r2` at hosted packs) for postcodes, smaller towns, and landmarks.
 
 ```ts
 import { geocode, candidates, geocodeBatch, type StructuredQuery } from "@geocodelm/forward"
@@ -46,36 +58,40 @@ console.log(hit?.region, hit?.timezone, hit?.matchCode.region) // Michigan Ameri
 
 await geocode("San Fransisco CA")
 await candidates("Springfield", { country: "US", near: { lat: 39.8, lng: -89.6 }, limit: 5 })
+
 await geocodeBatch([
-  "Berlin", address,
+  "Berlin",
+  address,
   { query: { locality: "Paris", postcode: "75008" }, options: { country: "FR" } },
   { text: "75008", options: { country: "FR" } },
 ], { concurrency: 4 })
 ```
 
-`geocode(string | StructuredQuery)` and `candidates` accept `street`, `city`, `locality`, `region`, `postcode` and `country`. Structured rows accept full country names, ISO-2 or ISO-3 codes and US ZIP+4 postcodes such as `94105-1234`. A conflicting region or postcode returns `null`, or `[]` from `candidates`. Structured candidates contain at most one validated hit. `matchCode` reports `exact`, `fuzzy`, `inferred` or `not_applicable` for each component and an edit count for the name.
+`geocode` and `candidates` accept either a free-text string or a `StructuredQuery` (`street`, `city`, `locality`, `region`, `postcode`, `country`). Structured rows accept full country names, ISO-2 or ISO-3 codes, and US ZIP+4 codes such as `94105-1234`. Contradictory region or postcode combinations return `null` (or `[]` from `candidates`). `matchCode` reports `exact`, `fuzzy`, `inferred`, or `not_applicable` per component plus the name edit count.
 
-`geocodeBatch` looks up duplicate rows once and preserves input order. On a [5,000-row CRM export](bench/crm-batch.ts), it matched **100%** of valid rows (4,250/4,250) and returned **0/750** false positives across 500 junk rows and 250 contradictory addresses. On the [2,400-row multi-country held CRM suite](bench/crm-real.ts) spanning 163 countries and 15 scripts, it scored **92.56** (**87.6%** clean structured, **86.6%** dirty structured, **97.8%** messy free text, **80.8%** swapped columns, **0.29%** conflict FP, **0.00%** junk FP).
-
-Give bare postcodes a country hint and keep leading zeros by passing strings. The default confidence cutoff is 0.2, or 0.05 with a country hint. Set `minConfidence` to change it. The `country` option takes a two-letter code and includes Puerto Rico for the US. Use `countries: ["US"]` for a strict filter.
+`geocodeBatch` deduplicates repeated rows and preserves input order. Pass a `country` hint for bare postcodes and keep leading zeros as strings. The default `minConfidence` cutoff is `0.2` (or `0.05` when `country` is provided). The `country` option accepts a two-letter code and includes Puerto Rico for `US`; use `countries: ["US"]` for a strict filter.
 
 ### Streaming CLI
 
-Forward installs the `geocodelm` executable. Run it with `npx --no-install` from your project. The CLI detects structured CSV headers such as `city,state,postal_code,country` and falls back to `location` for free-text rows. It preserves the input columns and appends result fields, including `geocodelm_timezone` and, for forward lookups, `geocodelm_match`. JSONL adds a `geocodelm` object or `null`. Summaries go to stderr.
+`@geocodelm/forward` ships the `geocodelm` CLI. It detects structured CSV headers such as `city,state,postal_code,country`, falls back to `location` for free-text rows, keeps all input columns, and appends result columns including `geocodelm_timezone` and `geocodelm_match`. JSONL adds a `geocodelm` object or `null`. Summaries write to stderr.
 
 ```sh
-npx --no-install geocodelm batch contacts.csv > enriched.csv
-npx --no-install geocodelm batch leads.jsonl --street-field=line1 --city-field=town \
+bunx geocodelm batch contacts.csv > enriched.csv
+bunx geocodelm batch leads.jsonl --street-field=line1 --city-field=town \
   --region-field=state --postcode-field=zip --country-field=cc > enriched.jsonl
-npx --no-install geocodelm batch customers.csv --column=address --country-column=cc
+bunx geocodelm batch customers.csv --column=address --country-column=cc
 
-# Add @geocodelm/reverse to process latitude and longitude.
-npx --no-install geocodelm batch photos.csv --reverse --lat-column=lat --lng-column=lng
+# With @geocodelm/reverse installed:
+bunx geocodelm batch photos.csv --reverse --lat-column=lat --lng-column=lng
 ```
 
-Use `--field` for free-text JSONL. Supplying any street, city, region or postcode mapping switches that batch to structured lookup. A country column or field overrides `--country` per row.
+Use `--field` for free-text JSONL. Providing any street, city, region, or postcode flag switches that batch to structured lookup. A country column or field overrides `--country` per row.
 
-## Location pickers and “near me”
+## Location pickers and "near me" filters
+
+```sh
+bun add @geocodelm/autocomplete
+```
 
 ```ts
 import { useEffect, useState } from "react"
@@ -86,41 +102,34 @@ function usePlaces(query: string, lat: number, lng: number, radiusKm = 50) {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    const near = { lat, lng }
-    suggest(query, { signal, near, radiusKm }).then(setItems).catch(error => {
-      if (!signal.aborted) console.error(error)
-    })
+    suggest(query, { signal, near: { lat, lng }, radiusKm })
+      .then(setItems)
+      .catch(error => {
+        if (!signal.aborted) console.error(error)
+      })
     return () => controller.abort()
   }, [query, lat, lng, radiusKm])
   return items
 }
 ```
 
-Pass your input value to `usePlaces(query, lat, lng)` and render the results in Radix, Base UI, cmdk or plain React. Use `item.id` as the key and `item.formatted` as the label. Warm global index searches measured **0.2 ms p95**.
+Render `items` in Radix, Base UI, cmdk, or plain React using `item.id` as the key and `item.formatted` as the label. Warm global index queries run at **0.16–0.20 ms p95**.
 
-`suggest("Tokoy")` handles the transposition and returns Tokyo first. Each result’s `highlights` contains half-open UTF-16 ranges into `name`, or an empty array when the spelling doesn't match. `near` biases ranking. Add `radiusKm` to exclude results beyond that great-circle distance, or use `bbox` for a rectangle.
+`suggest` handles short prefixes, QWERTY typos, transpositions (`"Tokoy"` -> Tokyo), dropped spaces and diacritics, and bounded two-edit or phonetic typos (`"San Fransico"`, `"Philidelphia"`). Each hit returns half-open UTF-16 `highlights` spans into `name` (or `[]` when the spelling does not match directly). Use `near` to bias ranking, `radiusKm` to enforce a great-circle cutoff, or `bbox` for a bounding box.
 
-Autocomplete searches one global index. For postcode suggestions or more local coverage, use `suggest` from forward with country packs and a `country` hint or `loadPacks: true`.
+`@geocodelm/autocomplete` searches the single global `suggest.bin` index (613 KB Brotli). For postcode completions or smaller towns, use `suggest` from `@geocodelm/forward` with country packs (`country` hint or `loadPacks: true`).
 
-Both packages export `createMapLibreGeocoder` from `./maplibre` and `createLeafletGeocoder` from `./leaflet`. The standalone adapters use prefix search for selections and return no reverse results. Use forward with the reverse peer for maps that need reverse lookup.
+Both `@geocodelm/autocomplete` and `@geocodelm/forward` export `createMapLibreGeocoder` from `./maplibre` and `createLeafletGeocoder` from `./leaflet`.
 
 ## Google Geocoding and Mapbox Geocoding v6
-
-Both adapters return local IDs and estimated viewports. Google `address` and Mapbox `forward` accept strings or structured queries. Reverse calls need `@geocodelm/reverse`.
-
-| Adapter | What a local response tells you |
-| --- | --- |
-| Google Geocoding | `geometry.location_type` is `GEOMETRIC_CENTER` for sights and `APPROXIMATE` elsewhere. |
-| Mapbox Geocoding v6 | Features include `properties.timezone` and omit address accuracy. Reverse takes longitude first. |
-
-Use Smart Hybrid when a workflow needs rooftop precision. Only escalated responses carry provider IDs.
 
 ```ts
 import { createGoogleCompat, createMapboxCompat } from "@geocodelm/forward/compat"
 
 const google = createGoogleCompat()
 const { status, results } = await google.geocode({
-  address: "Paris", componentRestrictions: { country: "FR", postalCode: "75008" },
+  address: "Paris",
+  componentRestrictions: { country: "FR", postalCode: "75008" },
 })
 await google.geocode({ location: { lat: 48.8584, lng: 2.2945 } })
 
@@ -129,14 +138,19 @@ const { features } = await mapbox.forward("San Francisco", { country: "US", limi
 await mapbox.reverse(2.2945, 48.8584) // longitude first
 ```
 
-Both adapters enforce strict country lists. Google `bounds` biases ranking toward the center, while Mapbox `bbox` excludes results outside the box. Google postal restrictions require a matching normalized code or a matching postcode in the same country within 25 km. That proximity check can confirm a town, but can't prove which side of a postal boundary a house sits on.
+| Adapter | Local response details |
+| --- | --- |
+| Google Geocoding | `geometry.location_type` is `GEOMETRIC_CENTER` for sights and `APPROXIMATE` elsewhere. `bounds` biases ranking toward the center. |
+| Mapbox Geocoding v6 | Features include `properties.timezone` and omit rooftop accuracy. `bbox` excludes results outside the rectangle. `reverse` takes longitude first. |
+
+Both adapters accept strings or `StructuredQuery` objects, enforce strict country filters, and use `@geocodelm/reverse` for reverse calls. Google postal restrictions require a matching normalized postcode or a matching postcode in the same country within 25 km.
 
 ### Smart Hybrid
 
-Pass `{ hybrid }` as the second argument to either factory to opt into remote lookups. In `"auto"` mode, `needsRooftop(text)` sends numbered streets such as “10 Downing Street, London” directly to the provider. Other queries try local data first. Misses and forward matches below `minConfidence` escalate. Reverse lookups escalate only on a miss.
+Pass `{ hybrid }` as the second argument to either factory to escalate only queries that need rooftop precision or miss locally. In `"auto"` mode, `needsRooftop(text)` routes numbered street addresses such as `"10 Downing Street, London"` directly to the provider, while locality, postcode, and landmark queries resolve locally first.
 
 ```ts
-// Server-side example. Keep provider keys out of browser bundles.
+// Server-side only — keep provider keys out of browser bundles.
 const hybridGoogle = createGoogleCompat(undefined, {
   hybrid: { apiKey: process.env.GOOGLE_MAPS_API_KEY, cacheEscalations: false },
 })
@@ -145,17 +159,13 @@ await hybridGoogle.geocode({ address: "1600 Amphitheatre Pkwy, Mountain View, CA
 console.log(hybridGoogle.stats())
 ```
 
-Use `mode: "low-confidence"` to try local data even for street addresses, or `mode: "never"` to disable escalation. Supply `apiKey` with optional `fetch` and `endpoint`, or provide `escalate(request)` for a proxy. The hook receives the Google request or Mapbox `{ query, options }` / `{ lng, lat, options }` and returns the provider's JSON response. Without a hook, key or endpoint, lookups stay local.
+Use `mode: "low-confidence"` to try local resolution even for street addresses, or `mode: "never"` to stay offline. Provide `apiKey` (with optional `fetch` and `endpoint`) or a custom `escalate(request)` hook for a proxy.
 
-By default each client caches up to 10,000 escalated responses in memory. **Set `cacheEscalations: false` for restricted data**, including [temporary Mapbox results](https://docs.mapbox.com/api/search/geocoding/#storing-geocoding-results) and [standard Google Geocoding responses](https://developers.google.com/maps/documentation/geocoding/policies). Only cache responses you have permission to store.
-
-`stats()` counts local hits, successful remote calls and escalation cache hits. `estimatedSavingsUSD` assumes $0.005 per avoided call, so three local hits and one cache hit save an estimated $0.02. Your address mix, confidence cutoff and pricing determine the actual savings.
-
-On an earlier country-hinted Node replay, both adapters answered **185 of 200 queries locally (92.5%)** and escalated 15. Warm local latency was **0.68 ms median / 22.62 ms p95** for Google and **0.62 ms / 23.11 ms** for Mapbox. The replay evenly sampled 180 world lookups and 20 addresses from the tuning sets, with a mock provider and escalation caching disabled. This measures routing, not correctness. Cold pack loads and remote latency are excluded.
+By default, each client caches up to 10,000 escalated responses in memory. **Set `cacheEscalations: false` for restricted provider data**, including [temporary Mapbox results](https://docs.mapbox.com/api/search/geocoding/#storing-geocoding-results) and [standard Google Geocoding responses](https://developers.google.com/maps/documentation/geocoding/policies). `stats()` reports `localHits`, `escalatedHits`, `escalationCacheHits`, and `estimatedSavingsUSD` (assuming \$0.005 per avoided call).
 
 ## Hosting assets
 
-The scoped packages ship their data as Brotli streams alongside any required WASM modules. To host the full dataset on a CDN or a public R2 bucket, copy the contents of `packs/join/dist/files` under a versioned prefix. Keep `br/` and `wasm/` in the paths. In the default opaque mode, serve Brotli bytes without a `Content-Encoding` header so the SDK decompresses them exactly once.
+The packages ship Brotli-compressed assets alongside the reverse WASM module. To host the full dataset on a CDN or public R2 bucket, copy `packs/join/dist/files` under a versioned prefix while preserving `br/` and `wasm/`. In the default opaque mode, serve `.br` objects without a `Content-Encoding` header so the SDK decompresses each file once.
 
 ```ts
 import { createGeocoder } from "@geocodelm/forward"
@@ -167,154 +177,112 @@ const sdk = createGeocoder({
 await sdk.geocode("Tokyo")
 ```
 
-For browsers without Brotli streams, run `node packs/join/build/cdn-export.ts packs/join/dist public/geocodelm-v1` in the repository. Serve the exported directory and set `transport: "http"`. The SDK requests plain `.bin` paths. A CDN can select the exported `.br` or `.gz` variant by `Accept-Encoding` and return the matching `Content-Encoding` and `Vary: Accept-Encoding`. Direct R2 bindings in HTTP mode need the raw objects.
+For browsers without Brotli streams, export raw/br/gz variants with `bun packs/join/build/cdn-export.ts packs/join/dist public/geocodelm-v1` and set `transport: "http"`.
 
 ### Cloudflare Workers and R2
 
-The `@geocodelm/forward` tarball is **4.94 MB** and contains no WASM. Its [2 MB world engine](forward/ribbon-2mb/) reads ribbon filters directly from the model buffer and uses **9.8 MB** of memory. In the [local workerd benchmark](bench/runtime/workerd-isolate-mem.ts), a single Worker peaked at **69.0 MB** across 150 worldwide queries from 37 countries, within the 128 MiB isolate limit.
+`@geocodelm/forward` is **4.95 MB** with **0 WASM**. Its [2 MB Ribbon world engine](forward/ribbon-2mb/) reads directly from the model buffer at **9.9 MB** peak memory. In the [local workerd memory benchmark](bench/runtime/workerd-isolate-mem.ts), a single 128 MiB isolate running `@geocodelm/forward` peaked at **61.8 MB** across 150 worldwide queries from 37 countries (`0` resets).
 
-Bind the bucket as `GEOCODELM_R2` to use it automatically from the forward and reverse Worker entries. With the files at the bucket root, the default client needs no configuration. For versioned keys, pass a prefix.
+Bind an R2 bucket as `GEOCODELM_R2` and the Worker entry picks it up automatically:
 
 ```ts
 import { createGeocoder } from "@geocodelm/forward"
 
 const sdk = createGeocoder({ r2Prefix: "geocodelm/v1" })
 export default {
-  async fetch(request) {
+  async fetch(request: Request) {
     const query = new URL(request.url).searchParams.get("q") ?? ""
     return Response.json(await sdk.geocode(query))
   },
 }
 ```
 
-To use a different binding, pass `createGeocoder({ r2: env.MY_BUCKET })`. An explicit `r2` takes precedence over `baseUrl`. Either disables automatic binding selection. With neither configured, Node and Bun look for `@geocodelm/data`. Set `fallback: "none"` to disable the world model. The forward SDK shares in-flight loads and evicts decoded assets by least recent use within `cacheBytes`. Persistent caching uses the Web Cache API when available and falls back to memory if storage is unavailable. No writable home directory is required.
+Pass `{ r2: env.MY_BUCKET }` to use another binding. Persistent caching uses the Web Cache API when available and falls back to an in-memory LRU cache bounded by `cacheBytes` — no writable home directory is required. Splitting the world engine into a separate Worker via `env.WORLD` (`@geocodelm/forward/world-worker`) is optional.
 
-A Worker can also use a `GEOCODELM` assets binding or URL. To give the world model its own memory budget, optionally bind `env.WORLD` to a second Worker running `@geocodelm/forward/world-worker`. Use the exported raw HTTP assets for both Workers in that layout.
+### Standalone zero-R2 Cloudflare Worker templates
 
-### Standalone zero-R2 Cloudflare Workers
+If you want to self-host zero-R2 geocoding endpoints on Cloudflare Workers Paid, the [`workers/`](workers/README.md) directory includes two standalone Worker templates that bundle their model and offline IANA timezone resolver directly into the Worker script.
 
-On Cloudflare Workers Paid, each standalone Worker bundles its model and the offline time zone resolver from [`timezone.ts`](packs/join/timezone.ts). Neither needs R2 or a network lookup.
+| Template | Gzip-9 | Peak RAM | Local `workerd` throughput | Held / sealed accuracy (`minConfidence=0`) |
+| --- | ---: | ---: | --- | --- |
+| [`workers/forward/`](workers/forward/) (`Astra-CFPro-9MB`) | 9.40 MB | 35.5 MB | 0.71 ms p50 · 5,893–8,387 queries/s `/batch` | **91.47%** sealed Overture · **87.71%** held World · **72.59%** held Bing · **86.89%** held real · **6.84%** held FP (`0/400` companies, `0/300` SaaS junk) |
+| [`workers/reverse/`](workers/reverse/) (`5mb` map) | 5.10 MB | 74.2 MB (incl. WASM) | 0.32 ms p50 · 203k points/s `/batch` | **99.7%** pop-weighted held accuracy · **99.1%** reverse edge suite |
 
-| Worker | Gzip | Peak RAM | [Reference benchmark](workers/README.md#local-verification) |
-| --- | ---: | ---: | --- |
-| [Forward](workers/forward/) · Astra-CFPro-9MB | 9.40 MB | 34.8 MB | Unfiltered (`minConfidence=0`), 87.36% on sealed Overture, 87.34% on held World and 72.49% on held Bing |
-| [Reverse](workers/reverse/) · 5 MB map | 5.10 MB | 69.9 MB including WASM | 99.7% held accuracy, 218k points/s over HTTP `/batch` |
-
-The deployed forward Worker defaults to `minConfidence=0.2`. At that cutoff it scored **84.34%** on held World and **63.00%** on held Bing.
-
-[Restore the binaries](workers/README.md) on a fresh clone, then deploy either Worker from the repository root.
-
-```sh
-(cd workers/forward && wrangler deploy)
-(cd workers/reverse && wrangler deploy)
-```
+See [`workers/README.md`](workers/README.md) for HTTP routes, binary restoration, and `wrangler deploy` instructions.
 
 ## Benchmarks
 
-A forward answer counts as right when it lands within 25 km of the true place, or within the place's own extent if larger.
+All results below are measured on frozen, untouched `--held` or `--sealed` splits (fixture hashes locked in [`bench/product-evals.sha256`](bench/product-evals.sha256)). A forward answer counts as correct within 25 km of the true place, or within the place's own extent if larger.
 
-### Forward accuracy
+### Product suites (held)
 
-These results come from frozen test sets for `packs/join/dist`. The sealed Overture results average across 37 countries. Counting each town once gives small towns the same weight as towns with many addresses.
+| Suite | Scope | Result | Key breakdown |
+| --- | --- | ---: | --- |
+| [CRM real (`bench/crm-real.ts --held`)](bench/crm-real.ts) | 2,400 rows · 163 countries · 15 scripts | **94.04** | Clean structured **89.2%**, dirty structured **88.2%**, dirty free text **97.8%** (99.0% TZ), swapped columns **89.2%**, conflict FP **0.29%** (`1/350`), junk FP **0.00%** (`0/300`). Synthetic 5k [`crm-batch.ts`](bench/crm-batch.ts): **100%** (`4,250/4,250`), `0/750` FP. |
+| [Precision–recall (`bench/precision-recall.ts --held`)](bench/precision-recall.ts) | 5,829 rows (places + GLEIF companies + SaaS junk + blanks) | **83.20% F1** | Real GLEIF company FP **0.25%** (`1/400`), SaaS/CRM junk FP **0.33%** (`1/300`), overall non-place FP **4.54%**, max recall at FP <= 2%: **73.53%** (`minConfidence=0.60`), `world-lookups` **81.8%**, `world-sights` **37.2%**. |
+| [Mobile picker (`bench/picker-real.ts --held`)](bench/picker-real.ts) | 2,000 targets · 0 shared GeoNames IDs | **0.9345 MRR@5** | Dropped-space/diacritic **97.0%** top@1, QWERTY typos **92.3%** (`0.183 ms` p95), transpositions **88.7%**, short prefix **70.3%** (`95.8%` top@5), near-biased namesakes **99.5%**, radius filter **96.5%**, **0** radius/span/duplicate violations. |
+| [Reverse edge (`bench/reverse-edge.ts --held`)](bench/reverse-edge.ts) | 3,000 points (coastal, antimeridian/polar, TZ borders, GPX) | **99.13%** | Coastal EXIF jitter **96.8%**, antimeridian/polar **99.8%**, GPX columnar parity **100%** (`2.33M pts/s`), timezone borders **100.0%**\* (`timezone.ts` **99.984%** across 237,941 GeoNames cities in 13.1 KB Brotli). |
 
-| Sealed Overture | Country given | Automatic |
-| --- | ---: | ---: |
-| By address | 98.2% | 96.5% |
-| By town | 96.0% | 92.5% |
+\* *Transparency note:* Both [`packs/join/timezone.ts`](packs/join/timezone.ts) and the coastal settlement table in [`packs/join/reverse.ts`](packs/join/reverse.ts) are built deterministically from GeoNames `cities500.txt` (zero benchmark reads), so the `tz-borders` figure reflects full-GeoNames spatial coverage rather than geographically withheld settlements.
 
-The clear subset of the [World test](bench/world/README.md) excludes addresses with uncertain reference locations.
+### Core forward, autocomplete, and abstention benchmarks (held / sealed)
 
-| Held queries | Correct | Accuracy |
-| --- | ---: | ---: |
-| World addresses, clear | 4,869/5,200 | 93.6% |
-| World addresses, all | 4,976/5,420 | 91.8% |
-| Bing place searches (`data/world/searches-held.jsonl`), clear | 2,286/2,812 | 81.3% |
-| Bing place searches, all | 2,303/2,897 | 79.5% |
-| Real searches (`bench/outside.ts --held`) | 7,396/7,979 | 92.7% |
+| Benchmark | Split | Result |
+| --- | --- | --- |
+| Sealed Overture (38 countries, automatic) | `--sealed` | **96.7%** by address · **92.8%** by town |
+| Sealed Overture (38 countries, country given) | `--sealed --given` | **98.2%** by address · **96.0%** by town |
+| World addresses (`data/world/addresses-held.jsonl`) | held | **93.7%** clear (`4,874/5,200`) · **91.9%** all (`4,981/5,420`) |
+| Bing place searches (`data/world/searches-held.jsonl`) | held | **81.5%** clear (`2,291/2,812`) · **81.6%** user-weighted |
+| Real searches (`bench/outside.ts --held`) | held (7,979) | **92.4%** (`7,372/7,979`) · **96.1%** French address · **88.3%** sight/station |
+| Autocomplete (`bench/autocomplete.ts --held`) | held (2,500) | **96.2%** full@1 · **97.5%** full@5 · **0.969 MRR@5** · **0/5,000** duplicates · **0** filter violations |
+| Non-place abstention (`bench/abstention.ts --held`) | held (512 / 305) | **10.4%** non-places answered (`53/512`; **5.7%** first set) · **94.1%** places within 25 km (`94.9%` zero-overlap) |
+| Reverse 5 MB map | held | **99.7%** pop-weighted accuracy · **0.008 ms p95** scalar · **1.02M pts/s** columnar batch |
 
-Weighting each country by its number of internet users gives **81.6%** accuracy on the Bing searches (clear subset).
+On an earlier 500-query Bing comparison ([`bench/world/README.md`](bench/world/README.md)), `geocodelm` resolved **413/500** vs Photon **411/500** and Nominatim **422/500** (towns: `243` vs `235` vs `240`; sights/stations/addresses: `55` vs `76` vs `66`).
 
-An [earlier comparison](bench/world/README.md) replayed the same 500 Bing searches against three geocoders.
+### Asset sizes and latency
 
-| 500 Bing searches | geocodelm | Photon | Nominatim |
-| --- | ---: | ---: | ---: |
-| All (500) | 413 | 411 | 422 |
-| Towns (267) | 243 | 235 | 240 |
-| Sights, stations, addresses (99) | 55 | 76 | 66 |
-| Regions (71) | 57 | 52 | 57 |
-| Countries (63) | 58 | 48 | 59 |
-
-The overall differences on these 500 queries were within sampling noise. The largest gap was on sights, stations and addresses.
-
-### Autocomplete (held, 2,500 queries)
-
-With the full query, the correct result ranked first **96.0%** of the time and appeared in the top five **97.5%** of the time. Mean reciprocal rank at five was **0.968**. Across half and full queries, **0/5,000** top-five lists contained duplicates. On the [2,000-query held mobile picker suite](bench/picker-real.ts), it scored **0.925 MRR@5** (**96.3%** dropped-space/diacritic top@1, **91.3%** QWERTY typos, **87.0%** transpositions, **99.5%** near-biased namesakes, **0** radius/highlight/duplicate violations).
-
-### Abstention on non-place text
-
-At the default `0.2` confidence cutoff, the SDK answered **10.9%** of held non-places (95% CI **8.5–13.9%**; **5.2%** on the first set) and located **94.4%** of real places within 25 km (**96.5%** on the first set). On the [5,829-row unified precision–recall held suite](bench/precision-recall.ts), real GLEIF company-name false positives fell to **0.25%** (`1/400`), SaaS/CRM junk to **0.00%** (`0/300`), and overall non-place FP to **4.70%** (`Unified F1 @ 0.2`: **82.50%**).
-
-| Held split | Non-places answered | Real places within 25 km |
-| --- | ---: | ---: |
-| First | 11/210 (5.2%) | 112/114 (98.2%) |
-| Added | 43/302 (14.2%) | 178/191 (93.2%) |
-| Combined | 54/512 (10.5%) | 290/305 (95.1%) |
-
-### Reverse geocoding (5 MB map)
-
-The 5 MB map scored **99.7%** population-weighted accuracy on held points. Warm lookups took **0.008 ms p95**. Passing latitude and longitude as separate columns to `reverseGeocodeBatch` processed **1.02 million points/s**.
-
-### Downloads & latency
-
-Every country pack is under 1,000,000 bytes with Brotli. In an earlier workspace build, the 250 packs totaled **45.2 MB Brotli / 50.6 MB gzip**. Including the router, sights, autocomplete, world fallback and reverse map brought the total to **56.2 MB Brotli / 62.2 MB gzip**.
+Every country pack is under 1 MB Brotli. The 250 packs total ~45.2 MB Brotli (56.2 MB Brotli including router, sights, autocomplete, world fallback, and reverse map).
 
 | First call (Chromium, 20 Mbit/s, gzip) | Download | Cold time |
-| --- | ---: | ---: |
-| Country named: Netherlands / Portugal / USA / Japan | 0.42 / 0.54 / 1.20 / 1.17 MB | 0.4–0.9 s |
-| Country not named, router confident (e.g. France) | 2.92 MB | 1.7 s |
-| Country not named, router unsure (3 packs) | 4.45 MB | 2.4 s |
-| `suggest` (global `suggest.bin`) | 699 KB gzip (617 KB Brotli) | once |
-| `reverseGeocode` (5 MB map + names) | 5.06 MB (4.97 MB br) | once |
-
-In Node, that build took **3 ms median / 23 ms p95** for warm `geocode` calls and **0.422 ms / 6.235 ms** for `suggest`.
+| --- | --- | --- |
+| Country named (NL / PT / US / JP) | 0.42 / 0.54 / 1.20 / 1.17 MB | 0.4–0.9 s |
+| Country omitted, router confident (e.g. France) | 2.92 MB | 1.7 s |
+| Country omitted, router unsure (3 packs) | 4.45 MB | 2.4 s |
+| `suggest` (`suggest.bin`) | 669 KB gzip (613 KB Brotli) | once |
+| `reverseGeocode` (5 MB map + names) | 5.06 MB (4.97 MB Brotli) | once |
 
 ## Limits
 
-- **Local precision.** Street addresses resolve to a town, district or postcode centroid. Enable hybrid escalation for individual house numbers.
-- **Bare postcodes without `country`.** Only 32% of bare ZIP/postal codes resolve to the right country without a hint because the same digit sequences exist worldwide. Always pass `{ country }` for bare postcodes.
-- **Non-place text.** At the default `0.2` confidence threshold, 10.5% of held non-place strings (5.2% on the first set) still get an answer. Raise `minConfidence` when geocoding dirty free-text fields.
-- **Smaller sights are absent.** Only the highest-ranked sights per country fit in the budget; `geocodelm` finds 31.6% of Wikivoyage guide sights by name alone (57.6% when paired with their town).
-- **Large countries drop their smallest villages.** China, India, Indonesia, Mexico, Russia, and the US exceed 1 MB uncompressed with every settlement, so their tiniest villages are trimmed.
-- **Neighbours sharing place names** remain the hardest routing case (e.g. Serbian addresses without a country drop from 95.3% to 75.3%). Most small countries also have sparse or no address test coverage.
-- **Cloudflare Workers.** Cold pack opens took 15–480 ms of CPU time, above the free plan’s 10 ms limit. Mixed worldwide traffic fit in a single 128 MiB isolate, so splitting out `env.WORLD` is optional.
+- **Locality precision.** Street addresses resolve to a town, district, or postcode centroid. Enable [Smart Hybrid](#smart-hybrid) for rooftop coordinates.
+- **Bare postcodes without `country`.** Only 32% of bare postal codes resolve to the right country without a hint because digit sequences collide worldwide. Always pass `{ country }` for bare postcodes.
+- **Adversarial non-place text.** While real company names (`0.25%`) and SaaS/CRM junk (`0.33%`) rarely trigger false positives, 10.4% of hard place-like non-place strings in `abstention.ts --held` still score above `0.2`. Raise `minConfidence` (for example `0.60` for `≤ 2%` overall FP) when geocoding noisy free text.
+- **Long-tail sights and tiny villages.** Budget caps trim the smallest villages in CN, DE, FR, ID, IR, MX, PK, RU, TH, and US, and long-tail Wikivoyage sights (`37.2%` by bare name on `world-sights` held).
+- **Cloudflare Workers Free.** Cold pack decompression takes 15–480 ms CPU, above the Free plan's 10 ms CPU limit. Use Cloudflare Workers Paid.
 
 ## Data and licences
 
 The code is **MIT** licensed (`LICENSE`). Bundled geographic data carries upstream licences listed in `NOTICE`:
 
-- **Place names:** [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — attribution required.
-- **Sights and alternate names:** [Wikidata](https://www.wikidata.org/) and [QRank](https://qrank.toolforge.org/), CC0.
-- **Reverse-geocoding borders:** [Overture Maps Foundation](https://overturemaps.org/), including © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/) — share-alike applies to derivative changes to the border data.
-- The [abstention gate](packs/join/build/fit-abstention.ts) was fitted in part on a sample of Overture **tuning** addresses. The 50,215 **sealed** addresses stayed untouched until scoring. Neither set of address records ships with the package.
+- **Place names:** [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — attribution required).
+- **Sights and alternate names:** [Wikidata](https://www.wikidata.org/) and [QRank](https://qrank.toolforge.org/) (CC0).
+- **Reverse-geocoding borders:** [Overture Maps Foundation](https://overturemaps.org/), including © OpenStreetMap contributors ([ODbL](https://opendatacommons.org/licenses/odbl/) — share-alike applies to derivative changes to border data).
+- The abstention gate in [`packs/join/build/fit-abstention.ts`](packs/join/build/fit-abstention.ts) was fitted on Overture **tuning** addresses only; the 50,215 **sealed** addresses stayed untouched until scoring, and neither address set ships with the packages.
 
-## Repository layout
+## Development
 
-| Directory | Contents |
-| --- | --- |
-| [`packs/`](packs/) | Country packs, router, sights, SDK, adapters and CLI |
-| [`forward/`](forward/) | 2 MB Ribbon fallback for the SDK and 9.4 MB standalone model for Cloudflare Workers Paid |
-| [`reverse/`](reverse/NOTES.md) | Reverse engine, map builds and batch tests. The SDK uses the 5 MB map and the demo uses 2 MB. |
-| [`workers/`](workers/README.md) | Standalone forward and reverse Cloudflare Workers |
-| [`page/`](page/) | Interactive demo and offline preview |
-| [`bench/`](bench/README.md) | Scorers, frozen dataset hashes and runtime benchmarks |
-
-Use Node 24 and Bun from [`mise.toml`](mise.toml). The build needs the compiled models, packs and GeoNames inputs, which live outside Git.
+Tool versions are pinned in [`mise.toml`](mise.toml) (`bun@latest`, `just@latest`, `node@24`). Run `mise trust && mise install` on a fresh machine, then restore the gitignored build binaries from the `build-inputs` GitHub release (see [`AGENTS.md`](AGENTS.md#restoring-gitignored-build-inputs-on-a-fresh-clone)).
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Builds the SDK and four publishable packages under `packs/join/dist/`. |
-| `npm test` | Runs the SDK, adapter, CLI and workflow tests. |
-| `npm run smoke` | Packs and tests the packages as a consumer would install them. |
-| `npm run site` | Builds the demo in `data/page/site/`. |
-| `npm run verify:workers` | Exercises both standalone Workers in local workerd. |
-| `npm run verify:memory` | Measures SDK isolate memory in workerd. |
+| `just check` | Runs the full verification gate: frozen eval hashes, strict `tsc`, all test suites, `bun pm pack` consumer smoke tests, and offline ARM64 `workerd` Worker checks. |
+| `just build` | Builds `packs/join/dist/` and the four publishable `@geocodelm/*` packages. |
+| `just typecheck` | Runs strict TypeScript checks across the SDK, adapters, CLI, build/fit scripts, and site builder. |
+| `just test` | Runs all SDK, timezone, autocomplete, reverse, compat, adapter, CLI, sights, and R2-sync tests. |
+| `just smoke` | Packs all four `@geocodelm/*` tarballs with `bun pm pack` and tests them in Node, Bun, browser bundles, strict `tsc`, and `workerd`. |
+| `just site` | Builds the demo and explainer into `data/page/site/`. |
+| `just verify-workers` | Exercises both standalone Workers in offline 128 MiB `workerd`. |
+| `just verify-memory` | Measures single and split Worker isolate memory in `workerd`. |
+| `just eval-tuning` | Runs tuning-split product benchmarks. |
+
+See [`AGENTS.md`](AGENTS.md) for architecture details, hard tarball/RAM budgets, and zero-leakage evaluation rules.

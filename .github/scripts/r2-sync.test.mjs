@@ -430,9 +430,14 @@ test("PR checks build Pages and the SDK, typecheck strictly and run the fast sui
   checkPagesBuild(pages)
   assert.equal(step(r2, "test[r2-sync]").run, "node .github/scripts/r2-sync.test.mjs")
   assert(step(geocodelm, "restore[inputs]").run.includes("gh release download build-inputs -p fixtures.tar.gz"))
-  assert.equal(step(geocodelm, "build[sdk]").run, "node packs/join/build/build.ts")
-  assert.match(step(geocodelm, "typecheck").run, /\btsc\b[^\n]*--strict/)
+  assert.equal(step(geocodelm, "build[sdk]").run, "just build")
+  assert.equal(step(geocodelm, "check[eval-integrity]").run, "just eval-integrity")
+  assert.equal(step(geocodelm, "typecheck").run, "just typecheck")
+  assert.equal(step(geocodelm, "test[all]").run, "just test")
+  const justfile = await readFile(new URL("../../justfile", import.meta.url), "utf8")
+  assert.match(justfile, /\btsc\b[^\n]*--strict/)
   for (const path of ["timezone", "suggest-engine", "sdk", "reverse", "adapters/compat", "adapters/adapters", "cli/cli"]) {
-    assert(geocodelm.steps.some(step => step.run === `node packs/join/${path}.test.ts`), path)
+    assert(justfile.includes(`packs/join/${path}.test.ts`), path)
   }
+  assert(justfile.includes("packs/sights/sights.test.ts"))
 })

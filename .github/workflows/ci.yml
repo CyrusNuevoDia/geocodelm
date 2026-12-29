@@ -69,25 +69,13 @@ jobs:
               "${flags[@]}" --outfile="reverse/$size/dist/index.js"
           done
       - name: build[sdk]
-        run: node packs/join/build/build.ts
+        run: just build
+      - name: check[eval-integrity]
+        run: just eval-integrity
       - name: typecheck
-        run: |
-          npm install --no-save --ignore-scripts typescript@5.9.3 @types/node@24
-          node_modules/.bin/tsc --strict --noEmit --target ESNext --module ESNext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck packs/join/*.ts packs/join/adapters/*.ts packs/join/cli/*.ts packs/join/build/cdn-export.ts packs/join/build/fit-abstention.ts packs/join/build/fit-weights.ts packs/sights/build/rare-index.ts page/build.ts
-      - name: test[timezone]
-        run: node packs/join/timezone.test.ts
-      - name: test[suggest-engine]
-        run: node packs/join/suggest-engine.test.ts
-      - name: test[sdk]
-        run: node packs/join/sdk.test.ts
-      - name: test[reverse]
-        run: node packs/join/reverse.test.ts
-      - name: test[compat]
-        run: node packs/join/adapters/compat.test.ts
-      - name: test[adapters]
-        run: node packs/join/adapters/adapters.test.ts
-      - name: test[cli]
-        run: node packs/join/cli/cli.test.ts
+        run: just typecheck
+      - name: test[all]
+        run: just test
 
   pages:
     name: check[pages]
