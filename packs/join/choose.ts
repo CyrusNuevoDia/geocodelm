@@ -299,6 +299,10 @@ export function abstentionFeatures(input: string, answer: GateAnswer) {
     transp, dbl, editRatio, sameWordCount, sameFirstChar,
     hasNoise, shortAmbig, worldEcho,
     wVerified, +!!answer.worldExact, +!!answer.worldFull,
+    // A complete alias in the country file corroborates translated names.
+    +(full && !!evidence?.exact && (sight || area)), +(area && same),
+    +(landmarkTerm(query) && !landmarkTerm(match) && (starts || ends)),
+    +(worldEcho && !wVerified && !answer.worldExact),
   ]
 }
 
@@ -319,17 +323,36 @@ export function calibrate(text: string, answer: GateAnswer, weights = ABSTENTION
   // of the shorter routing fingerprint. Retain its own confidence.
   const query = plain(text), name = plain(answer.name)
   if (answer.evidence?.exact && answer.covered === 1) {
+    // The literal spelling of an exonym often shares no letters with
+    // the canonical name. Require a complete alias and a clear route.
+    if ((answer.kind === "town" || answer.kind === "area") && answer.confidence >= 0.7 &&
+        (answer.nothing ?? 1) < 0.05 && (answer.passes ?? 0) >= 0.8 &&
+        /[^\p{Script=Latin}\P{L}]/u.test(text) && !/\d/.test(text)) return answer.confidence
     if (answer.kind === "sight" && answer.confidence >= 0.65 && query.length >= 6 &&
         (query === name || landmarkTerm(query))) return answer.confidence
     if (answer.kind === "area" && query.includes(name) && landmarkTerm(query)) return answer.confidence
   }
   // When the only evidence is an unverified world-model echo of a multiword
   // landmark, it cannot locate that sight reliably without a matching pack.
-  if (answer.worldOwn && !answer.worldVerified && query.includes(" ") && landmarkTerm(query) &&
+  if (answer.worldOwn && !answer.worldVerified && query.includes(" ") &&
+      landmarkTerm(query) &&
       !/[,،、，\d]/.test(text) && !answer.hasCountryMark) return Math.min(answer.confidence, answer.worldConfidence ?? 0, 0.1)
   if (answer.evidence?.exact && (answer.size ?? 0) >= 5 && (answer.kind === "town" || answer.kind === "area") &&
       landmarkTerm(query) && !landmarkTerm(name) && name.length >= 4 && query.split(" ").includes(name) &&
       (answer.worldAgrees || query.startsWith(name + " "))) return Math.max(answer.confidence, 0.25)
+  // A locality spanning multiple words is stronger than an isolated
+  // given name when both models put the landmark in that town.
+  if (answer.kind === "town" && answer.evidence?.exact && answer.worldAgrees && name.includes(" ") &&
+      query.startsWith(name + " ") && landmarkTerm(query)) return Math.max(answer.confidence, 0.25)
+  // Independent, complete agreement can confirm a transliteration or typo.
+  if ((answer.kind === "town" || answer.kind === "area") && answer.worldFull && answer.worldAgrees &&
+      (answer.passes ?? 0) >= 0.6 && (answer.worldVerified || answer.covered === 1) &&
+      query.length >= 5 && /^[\p{L}\p{M} '-]+$/u.test(text)) {
+    const world = answer.worldConfidence ?? 0
+    if (world >= 0.9 && answer.evidence?.exact) return Math.max(answer.confidence, 0.25)
+    if (worldRank(world) >= 0.9 && (answer.worldVerified || answer.evidence?.exact || query.length >= 7))
+      return answer.confidence
+  }
   const x = abstentionFeatures(text, answer)
   let score = 0
   for (let base = 0; base < weights.length; base += x.length + 1) {
@@ -337,12 +360,19 @@ export function calibrate(text: string, answer: GateAnswer, weights = ABSTENTION
     for (let j = 0; j < x.length; j++) z += weights[base + j] * x[j]
     score += Math.tanh(z) * weights[base + x.length]
   }
-  // The weighted classifier's even odds correspond to the automatic shipping cutoff (0.2).
-  // Keep the separate country-given calibration, which has no router evidence.
+  // Even odds normally correspond to the automatic cutoff (0.2). A bare
+  // phrase with unexplained words can be a person or product, and editing
+  // one letter of an acronym changes its meaning. Require stronger odds
+  // unless a postal, geographic or administrative marker corroborates it.
   // A country hint does not corroborate a product-like label whose number
   // matched no postcode and whose word only partially matched a town.
   const unsupported = !code && !answer.evidence?.exact && numberedLabel.test(plain(text))
-  const place = 1 / (1 + (answer.isGivenCountry && !unsupported ? 1 : 4) * Math.exp(-score))
+  const uncertainCode = /^[A-Z]{3,4}$/.test(text) && answer.worldOwn && !answer.worldExact
+  const barePhrase = !answer.worldAgrees && !code && !answer.hasCountryMark && !answer.hasStateMark && !answer.hasCityMark &&
+    !/[,،、，\d]/.test(text) && !landmarkTerm(query) && query.includes(" ") && query !== name &&
+    (answer.kind === "sight" || query.startsWith(name + " ") || query.endsWith(" " + name) || !answer.evidence?.exact)
+  const odds = answer.isGivenCountry && !unsupported ? 1 : uncertainCode || barePhrase ? 8 : 4
+  const place = 1 / (1 + odds * Math.exp(-score))
   // A country hint skips the router. If only a postcode supports a mixed query,
   // discount the pack by the chance the unexplained words belong to an address.
   if (answer.isGivenCountry && answer.evidence?.codeOnly) return answer.confidence * place

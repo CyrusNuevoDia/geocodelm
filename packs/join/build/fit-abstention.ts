@@ -84,6 +84,7 @@ export function examples() {
   searches("addresses", lines("data/addresses/tuning.jsonl", 6), true)
   searches("regional", rows.filter(r => !isHeld(r)).filter((_, i) => i % 6 === 0), true)
   searches("lookups", lines("data/world/lookups-tuning.jsonl", 4))
+  searches("sights", lines("data/world/sights-tuning.jsonl", 3))
   searches("messy", lines("data/train/messy.jsonl", 75))
   const places = lines<Place>("data/train/places.jsonl")
   const byId = new Map(places.map(p => [p.id, p]))
@@ -111,9 +112,9 @@ export function examples() {
 // The gate only lowers confidence, so omit wrong locations and already rejected hits.
 const costs: Record<string, number> = {
   blanks: 600, "blanks real": 400, synthetic: 10, "synthetic given": 50, distractors: 25, formats: 12,
-  regional: 8, given: 8, addresses: 100, lookups: 700, aliases: 90, typos: 90, messy: 80, towns: 6,
+  regional: 8, given: 8, addresses: 100, lookups: 400, sights: 200, aliases: 90, typos: 90, messy: 80, towns: 6,
 }
-const hidden = 12, l2 = 0.001, epochs = 50
+const hidden = 12, l2 = 0.01, epochs = 50
 export function fitAbstention(rows: Example[], sdk: Awaited<ReturnType<typeof open>>) {
   const train: { x: number[]; y: number; weight: number }[] = []
   function add({ group, text, truth, country }: Example) {

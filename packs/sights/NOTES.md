@@ -51,6 +51,6 @@ node packs/sights/build/unknown.ts
 packs/sights/build/room.sh && node --max-old-space-size=60000 packs/sights/build/build.ts
 ```
 
-To rebuild just `rare.bin` from the compiled country files, run `node packs/sights/build/rare-index.ts`. It reads `index.bin`, `words.bin`, the router and the city list, and ranks names and aliases by popularity. The full sights build runs the same compiler.
+To rebuild both `index.bin` and `rare.bin` from the compiled country files, run `bun packs/sights/build/rare-index.ts` (pass `out=...` to rebuild only `rare.bin` against an existing `index.bin`). It reads `words.bin`, the router, and the city list, and ranks names and aliases by popularity. The full sights build runs the same compiler.
 
 The SDK uses the fitted weights in `packs/join/sight-weights.ts`.

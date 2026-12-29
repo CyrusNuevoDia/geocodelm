@@ -46,9 +46,29 @@ export function parted(file: ArrayBuffer): { pack: ArrayBuffer; sights?: Uint8Ar
 /** The 28 bits of a name that a country's file keeps: three bytes in one stream and half a byte in another. */
 export const printOf = (key: string) => hash(key)[1] & 0xfffffff
 
-/** PR24 stores a single country for the high 24 bits of each 28-bit sight print. */
-export const PR24_MAGIC = 0x34325250
-export const rareBucket = (print: number) => print >>> 4
+export const PR28_MAGIC = 0x38325250
+// The SDK builder imports this tag by its old name to invalidate restored indexes.
+export { PR28_MAGIC as PR24_MAGIC }
+
+function mix(x: number) {
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d)
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b)
+  return (x ^ (x >>> 16)) >>> 0
+}
+
+// Each bit of a country's prefix code is a parity over 64 adjacent bits.
+// Independent bands keep long codes from concentrating work at one position.
+export function band(print: number, depth: number, bits: number) {
+  const x = mix(print + Math.imul(depth, 0x9e3779b9))
+  return { at: Math.floor(x / 2 ** 32 * (bits - 63)), lo: mix(x + 1) | 1, hi: mix(x + 2) }
+}
+
+export function parity(x: number) {
+  x ^= x >>> 16
+  x ^= x >>> 8
+  x ^= x >>> 4
+  return (0x6996 >>> (x & 15)) & 1
+}
 
 export function printAt(prints: Uint8Array, halves: Uint8Array, index: number) {
   const i = 3 * index

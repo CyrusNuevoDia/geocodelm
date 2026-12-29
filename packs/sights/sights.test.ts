@@ -6,9 +6,20 @@ import { openIndex, openSights, openWords, type Sights } from "./index.ts"
 const read = (file: string) => new Uint8Array(readFileSync(new URL(`./dist/${file}.bin`, import.meta.url)))
 const words = openWords(read("words").buffer)
 const rare = read("rare")
-assert.equal(new TextDecoder().decode(rare.subarray(0, 4)), "PR24")
-assert.deepEqual(openIndex(rare.buffer).countries(words.spans("Millau Viaduct")), [{ country: "FR", covered: 1 }])
+assert.equal(new TextDecoder().decode(rare.subarray(0, 4)), "PR28")
+assert.deepEqual(openIndex(read("index").buffer).countries(words.spans("Millau Viaduct")), [{ country: "FR", covered: 1 }])
 assert.deepEqual(openIndex(read("index").buffer).countries(words.spans("Eiffel Tower")), [{ country: "FR", covered: 1 }])
+
+// A supplemental route is a short list. Only a verified name can survive it.
+for (const [query, country] of [["Denzū-in", "JP"], ["Zamek Patras", "GR"]]) {
+  const spans = words.spans(query)
+  const routes = openIndex(rare.buffer).countries(spans)
+  const verified = routes.filter(r => {
+    const path = ["IN", "RU", "US"].includes(r.country) ? "apart/" + r.country : r.country
+    return openSights(read(path), words.keyOf).find([spans[0]], 1, true).length
+  })
+  assert.deepEqual(verified, [{ country, covered: 1 }])
+}
 
 function open(file: string) {
   const bytes = read(file)
@@ -100,4 +111,22 @@ parity(jp, "Shibuya Station", [
   ["Shibuya", 35.66, 139.704, 16, "sight", -3, 1, 0.5, "station"],
   ["Shibuya", 35.653999999999996, 139.70999999999998, 12.75, "town", -6.25, 1, 0.5, "station"],
 ])
+// Malformed, truncated, out-of-bounds, and cyclic PR28 tables must fail at open time.
+assert.throws(() => openIndex(new ArrayBuffer(8)), RangeError)
+assert.throws(() => openIndex(rare.slice(0, 20).buffer), RangeError)
+{
+  const cyclic = new Uint8Array(64)
+  const v = new DataView(cyclic.buffer)
+  v.setUint32(0, 0x38325250, true) // PR28
+  v.setUint32(4, 2, true) // size = 2 countries
+  v.setUint32(8, 0, true) // check = 0
+  v.setUint32(12, 1, true) // group = 1 -> count = 2, root = 2
+  cyclic.set(new TextEncoder().encode("FRDE"), 16)
+  v.setUint16(20, 2, true) // root points to itself
+  v.setUint16(22, 1, true)
+  assert.throws(() => openIndex(cyclic.buffer), RangeError)
+  v.setUint16(20, 99, true) // out-of-bounds child
+  assert.throws(() => openIndex(cyclic.buffer), RangeError)
+}
+
 console.log("All sights checks passed")

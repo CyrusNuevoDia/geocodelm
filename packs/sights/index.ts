@@ -1,6 +1,6 @@
 // Finds sights in a search: openSights() for one country's, openIndex() for which countries may have one, and openWords() for how both read it. Used by packs/join.
 import { fold } from "../engine/fold.ts"
-import { hash, INDEX_BITS, type Kind, KINDS, parts, printAt, printOf, PR24_MAGIC, rareBucket, STEP } from "./format.ts"
+import { band, hash, parity, INDEX_BITS, type Kind, KINDS, parts, printAt, printOf, PR28_MAGIC, STEP } from "./format.ts"
 import { keyMaker, type Words } from "./key.ts"
 
 export type Sight = {
@@ -71,7 +71,7 @@ export type SightSuggestOptions = { near?: { lat: number; lng: number }; kinds?:
 export type NearbySight = Landmark & { distanceKm: number }
 export type NearbyOptions = { radiusMeters?: number; limit?: number; kinds?: readonly Kind[] }
 export type Sights = {
-  find(spans: Span[], limit?: number): Sight[]
+  find(spans: Span[], limit?: number, exactOnly?: boolean): Sight[]
   suggest(prefix: string, limit?: number, options?: SightSuggestOptions): SightSuggest[]
   nearby(lat: number, lng: number, options?: NearbyOptions): NearbySight[]
 }
@@ -90,7 +90,7 @@ export function openSights(bytes: Uint8Array, keyOf: (name: string) => string): 
   let suggest: Sights["suggest"] | undefined
   let nearby: Sights["nearby"] | undefined
   return {
-    find: (spans, limit) => (find ??= buildFind(country(), keyOf))(spans, limit),
+    find: (spans, limit, exactOnly) => (find ??= buildFind(country(), keyOf))(spans, limit, exactOnly),
     suggest: (prefix, limit, options) => (suggest ??= buildSuggest(country()))(prefix, limit, options),
     nearby: (lat, lng, options) => (nearby ??= buildNearby(country()))(lat, lng, options),
   }
@@ -167,14 +167,14 @@ function buildFind(country: Country, keyOf: (name: string) => string): Sights["f
     out.forEach((s, i) => (s.lead = i ? 8 * (s.alike - out[0].alike) : out[1] ? 8 * (s.alike - out[1].alike) : 20))
     return out.slice(0, most)
   }
-  return function find(spans, limit = 6) {
+  return function find(spans, limit = 6, exactOnly = false) {
     const out: Sight[] = []
     for (const { key, covered, rest, words, short, common } of spans) {
       const same = [...new Set(named(key, covered >= LEAST_OTHER))].sort((a, b) => popular[b] - popular[a])
       same.slice(0, 40).forEach((s, i) => out.push({ ...record(s), covered, rest, words, short, common, alike: 1, lead: i ? (popular[s] - popular[same[0]]) / 8 : same.length > 1 ? (popular[s] - popular[same[1]]) / 8 : 20 }))
       if (out.length >= limit && covered < 0.5) break
     }
-    if (!out.some((s) => s.covered > 0.8)) for (const span of spans.filter((s) => s.words > 1 && s.covered >= 0.5).slice(0, 4)) for (const s of similar(span, 2)) if (!out.some((o) => o.lat === s.lat && o.lng === s.lng)) out.push(s)
+    if (!exactOnly && !out.some((s) => s.covered > 0.8)) for (const span of spans.filter((s) => s.words > 1 && s.covered >= 0.5).slice(0, 4)) for (const s of similar(span, 2)) if (!out.some((o) => o.lat === s.lat && o.lng === s.lng)) out.push(s)
     return out
   }
 }
@@ -274,37 +274,33 @@ function buildNearby({ count, latitude, longitude, kinds, popular, record }: Cou
   }
 }
 
-export type Reader = { keyOf: (name: string) => string; spans(text: string): Span[] }
+export type Reader = { meaning: (word: string) => string; keyOf: (name: string) => string; spans(text: string): Span[] }
 export function openWords(bytes: ArrayBuffer): Reader {
   const words: Words = JSON.parse(new TextDecoder().decode(bytes))
   const keyOf = keyMaker(words)
   const kinds = new Set([...Object.values(words.words), ...Object.values(words.endings)].map((w) => keyOf(w)))
-  return { keyOf, spans: (text) => spansOf(text, keyOf, kinds) }
+  return { keyOf, meaning: (word) => words.words[fold(word)] ?? word, spans: (text) => spansOf(text, keyOf, kinds) }
 }
 
 export type Index = { countries(spans: Span[]): { country: string; covered: number }[] }
 export function openIndex(buffer: ArrayBuffer): Index {
-  // Famous names can be shared. A PR24 bucket has exactly one country, so its
-  // position in the sorted fingerprints is also its country offset.
-  const rare = new DataView(buffer).getUint32(0, true) === PR24_MAGIC
-  const { head, take } = parts(new Uint8Array(buffer), rare ? 4 : 5)
-  const [codes, names, gapBytes, countryBytes = names, flagBytes = 0] = rare ? head.slice(1) : head
+  if (buffer.byteLength < 16) throw new RangeError("sights index is too short")
+  if (new DataView(buffer).getUint32(0, true) === PR28_MAGIC) return openRoutes(buffer)
+  const { head: [codes, names, gapBytes, countryBytes, flagBytes], take } = parts(new Uint8Array(buffer), 5)
   const list = new TextDecoder().decode(take(2 * codes)), gap = reader(take(gapBytes))
   const who = take(countryBytes).slice(), more = take(flagBytes).slice()
-  const at = new Uint32Array(names), first = rare ? undefined : new Uint32Array(names)
+  const at = new Uint32Array(names), first = new Uint32Array(names)
   for (let n = 0, bits = 0, e = 0; n < names; n++) {
     at[n] = bits += gap()
-    if (first) {
-      first[n] = e
-      while (more[e >> 3] & (1 << (e & 7))) e++
-      e++
-    }
+    first[n] = e
+    while (more[e >> 3] & (1 << (e & 7))) e++
+    e++
   }
   return {
     countries(spans) {
       const out: { country: string; covered: number }[] = []
       for (const { key, covered } of spans) {
-        const wanted = rare ? rareBucket(printOf(key)) : hash(key)[0] >>> (32 - INDEX_BITS)
+        const wanted = hash(key)[0] >>> (32 - INDEX_BITS)
         let [low, high] = [0, names]
         while (low < high) {
           const middle = (low + high) >> 1
@@ -312,13 +308,77 @@ export function openIndex(buffer: ArrayBuffer): Index {
           else high = middle
         }
         if (at[low] !== wanted) continue
-        for (let e = first?.[low] ?? low; ; e++) {
+        for (let e = first[low]; ; e++) {
           const country = list.slice(2 * who[e], 2 * who[e] + 2)
           if (!out.some((o) => o.country === country)) out.push({ country, covered })
-          if (rare || !(more[e >> 3] & (1 << (e & 7)))) break
+          if (!(more[e >> 3] & (1 << (e & 7)))) break
         }
       }
       return out
     },
   }
+}
+
+// The supplemental table has no membership bits. Probe only a whole name,
+// and let the country's full 28-bit alias index decide whether it exists.
+function openRoutes(buffer: ArrayBuffer): Index {
+  if (buffer.byteLength < 16) throw new RangeError("sights route table is truncated")
+  const { head: [, size, check, group], take } = parts(new Uint8Array(buffer), 4)
+  if (!size || !group || check > 28) throw new RangeError("invalid sights route header")
+  const count = Math.ceil(size / group)
+  const codesBytes = 2 * size, treeBytes = 4 * (count - 1)
+  if (16 + codesBytes + treeBytes + 9 > buffer.byteLength) throw new RangeError("sights route table is truncated")
+  const codes = new TextDecoder().decode(take(codesBytes))
+  const tree = new Uint16Array(take(treeBytes).slice().buffer)
+  const limit = 2 * count - 1
+  const state = new Uint8Array(limit)
+  const stack = [limit - 1]
+  while (stack.length) {
+    const entry = stack.pop()!
+    if (entry < 0) {
+      state[~entry] = 2
+      continue
+    }
+    if (entry >= limit) throw new RangeError("sights route node out of bounds")
+    if (entry < count) continue
+    if (state[entry] === 1) throw new RangeError("cyclic sights route tree")
+    if (state[entry] === 2) continue
+    state[entry] = 1
+    stack.push(~entry)
+    const base = 2 * (entry - count)
+    const left = tree[base], right = tree[base + 1]
+    if (left >= limit || right >= limit) throw new RangeError("sights route child out of bounds")
+    stack.push(left, right)
+  }
+  const data = new DataView(buffer, 16 + codesBytes + treeBytes)
+  const bits = (data.byteLength - 1) * 8
+  if (bits < 64) throw new RangeError("sights route payload is truncated")
+  function country(print: number) {
+    let node = 2 * count - 2, verified = 0
+    for (let depth = 0; node >= count || verified < check; depth++) {
+      const { at, lo, hi } = band(print, depth, bits)
+      const pos = at >>> 3, shift = at & 7
+      const a = data.getUint32(pos, true), b = data.getUint32(pos + 4, true)
+      const low = shift ? (a >>> shift) | (b << (32 - shift)) : a
+      const high = shift ? (b >>> shift) | (data.getUint8(pos + 8) << (32 - shift)) : b
+      const bit = parity((lo & low) ^ (hi & high))
+      if (node >= count) node = tree[2 * (node - count) + bit]
+      else if (bit !== ((print >>> verified++) & 1)) return
+    }
+    return codes.slice(2 * node * group, 2 * (node + 1) * group)
+  }
+  return { countries(spans) {
+    const out: { country: string; covered: number }[] = []
+    for (const span of spans) {
+      if (!check && (span.covered < 1 || span.common)) break
+      const matches = country(printOf(span.key))
+      if (!matches) continue
+      for (let i = 0; i < matches.length; i += 2) {
+        const code = matches.slice(i, i + 2)
+        if (!out.some(r => r.country === code)) out.push({ country: code, covered: span.covered })
+      }
+      if (span.covered === 1) break
+    }
+    return out
+  } }
 }

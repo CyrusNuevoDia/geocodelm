@@ -80,6 +80,14 @@ assert.deepEqual(await candidates("Paris", { country: "FR", near: maine, radiusK
 assert.equal(await createGeocoder({ fallback: async () => tower }).geocode("asdfgh", { near: maine, radiusKm: 50 }), null)
 const statue = await geocode("Statue of Liberty")
 assert.ok(statue && statue.kind === "sight" && statue.country === "US" && statue.name === "Statue of Liberty")
+for (const [query, name, country] of [
+  ["Denzū-in", "Denzū-in Temple", "JP"],
+  ["Zamek Patras", "Patras Castle", "GR"],
+  ["Universidade do Tennessee", "University of Tennessee", "US"],
+]) {
+  const hit = await geocode(query)
+  assert.deepEqual([hit?.name, hit?.country, hit?.kind], [name, country, "sight"], query)
+}
 assert.equal((await geocode("1600 Pennsylvania Ave NW, Washington DC 20500"))?.region, "District of Columbia")
 for (const [name, country] of [
   ["France", "FR"], ["Germany", "DE"], ["Brazil", "BR"], ["United Kingdom", "GB"], ["Spain", "ES"], ["Japan", "JP"],
@@ -280,6 +288,9 @@ assert.equal((await geocode({ city: "New York", country: "US", postcode: "11201"
 assert.equal((await geocode({ city: "Queens", country: "US", postcode: "11375" }))?.name, "Queens")
 assert.equal(await geocode({ city: "Queens", country: "US", postcode: "11201" }), null)
 assert.equal((await geocode({ city: "Lyon", country: "FR", postcode: "69002" }))?.matchCode.postcode, "exact")
+assert.equal((await geocode({ city: "Fukuoka", country: "JP", postcode: "812-0011" }))?.matchCode.postcode, "exact")
+assert.equal(await geocode({ city: "Suwon", country: "KR", postcode: "17960" }), null)
+assert.equal(await geocode({ city: "Anyós", country: "AD", postcode: "AD300" }), null)
 const conflict = { city: "Miami", region: "New York", postcode: "10001", country: "US" }
 assert.equal(await geocode(conflict), null)
 assert.deepEqual(await candidates(conflict), [])
@@ -297,6 +308,13 @@ assert.equal((await geocode({ postcode: "94105", region: "CA", country: "us" }))
 assert.equal(await geocode({ postcode: "94105", region: "NY", country: "us" }), null)
 assert.equal((await geocode({ city: "Munich", region: "Bayern", country: "DE" }))?.region, "Bavaria")
 assert.equal((await geocode({ city: "Düsseldorf", region: "07", country: "DE" }))?.region, "North Rhine-Westphalia")
+assert.equal((await geocode({ city: "Agat", region: "Agat", country: "GU" }))?.name, "Agat Village")
+assert.equal((await geocode({ city: "Kuldīga", region: "Kuldīga Municipality", country: "LV" }))?.region, "Kuldīgas novads")
+assert.equal(await geocode({ city: "Valmiera", region: "Valm", country: "LV" }), null)
+const embedded = await geocode({ city: "Almaty 050000", country: "KZ" })
+assert.deepEqual([embedded?.name, embedded?.matchCode.postcode], ["Almaty", "inferred"])
+assert.equal(await geocode({ city: "Almaty 05000", country: "KZ" }), null)
+assert.equal(await geocode({ city: "Almaty", country: "KZ", postcode: "050000" }), null)
 const typoCity = await geocode({ street: "Floor 2, Am Sandtorkai 3", city: "Hambug", region: "Hamburg", country: "DE" })
 assert.deepEqual([typoCity?.name, typoCity?.matchCode.locality, typoCity?.matchCode.edits], ["Hamburg", "fuzzy", 1])
 const district = await geocode({ city: "Toronto", region: "Ontario", postcode: "M5V 3L9", country: "CA" })
