@@ -1,7 +1,7 @@
 // node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { gzipSync } from "node:zlib"
 
@@ -15,6 +15,11 @@ for (const key of ["router", "cities", "suggest", "index", "words", "rare"]) {
 
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
+copyFileSync(`${import.meta.dirname}/index.html`, `${out}/index.html`)
+const preview = `${import.meta.dirname}/world.png`
+if (existsSync(preview)) copyFileSync(preview, `${out}/world.png`)
+writeFileSync(`${out}/.nojekyll`, "")
+
 // Keep the SDK's opaque gzip bodies. No base64 overhead or server-side content encoding.
 for (const name of names) copyFileSync(`${dist}/files/gz/${name}.bin`, `${out}/files/${name}.bin`)
 const map = readdirSync(reverse).filter(name => name.endsWith(".bin")).sort()

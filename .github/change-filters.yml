@@ -1,0 +1,35 @@
+shared: &shared
+  - mise.toml
+  - .github/change-filters.yml
+  - packs/join/dist/**
+
+checks:
+  - *shared
+  - packs/**/!(*.md)
+  - forward/final/2mb/dist/**
+  - reverse/final2/5mb/dist/**
+  - page/build.ts
+  - .github/workflows/ci.yml
+
+# The browser bundle imports the SDK source alongside the released assets.
+pages: &pages
+  - *shared
+  - page/**
+  - packs/{join,engine,names,router/src,rules/asia,sights}/!(*.test).ts
+  - reverse/final2/2mb/dist/**
+  - .github/workflows/deploy-pages.yml
+
+pages_checks:
+  - *pages
+  - .github/workflows/ci.yml
+
+r2: &r2
+  - *shared
+  - packs/join/build/cdn-export.ts
+  - .github/scripts/r2-sync.mjs
+  - .github/workflows/deploy-r2.yml
+
+r2_checks:
+  - *r2
+  - .github/scripts/r2-sync.test.mjs
+  - .github/workflows/{ci,deploy-pages}.yml

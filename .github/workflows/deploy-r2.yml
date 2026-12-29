@@ -1,0 +1,151 @@
+name: deploy[r2]
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview changes without writing to R2
+        type: boolean
+        default: true
+      force:
+        description: Upload even unchanged files
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-r2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      r2: ${{ github.event_name == 'workflow_dispatch' || steps.baseline.outputs.force == 'true' || steps.filter.outputs.r2 == 'true' }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Successful runs with skipped deploy jobs are valid: they diffed an earlier baseline.
+      # Failed deploys never become baselines because only successful runs qualify.
+      - name: resolve[baseline]
+        id: baseline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          echo "force=true" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            exit 0
+          fi
+          baseline=""
+          for page in 1 2 3; do
+            if ! runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-r2.yml/runs?branch=main&status=success&per_page=100&page=$page")"; then
+              echo "Could not read successful runs; deploying everything."
+              exit 0
+            fi
+            if ! baseline="$(jq -r --arg run_id "$GITHUB_RUN_ID" '[.workflow_runs[] | select(.conclusion == "success" and (.id | tostring) != $run_id)][0].head_sha // empty' <<< "$runs")"; then
+              echo "Could not parse successful runs; deploying everything."
+              exit 0
+            fi
+            if [ -n "$baseline" ]; then
+              break
+            fi
+          done
+          if [[ ! "$baseline" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "No successful baseline found; deploying everything."
+            exit 0
+          fi
+          if ! git cat-file -e "$baseline^{commit}" && ! git fetch --no-tags origin "$baseline"; then
+            echo "Could not fetch baseline; deploying everything."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"; then
+            echo "Baseline is not an ancestor; deploying everything."
+            exit 0
+          fi
+          echo "sha=$baseline" >> "$GITHUB_OUTPUT"
+          echo "force=false" >> "$GITHUB_OUTPUT"
+      - name: filter[changes]
+        uses: dorny/paths-filter@v3
+        id: filter
+        if: steps.baseline.outputs.force == 'false'
+        with:
+          base: ${{ steps.baseline.outputs.sha }}
+          ref: ${{ github.sha }}
+          filters: .github/change-filters.yml
+
+  check:
+    name: check[r2-sync]
+    needs: changes
+    if: needs.changes.outputs.r2 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: setup[tools]
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+      - name: test[r2-sync]
+        run: node .github/scripts/r2-sync.test.mjs
+
+  r2:
+    name: deploy[r2]
+    needs: [changes, check]
+    if: |
+      !cancelled() && needs.changes.outputs.r2 == 'true' && needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: setup[tools]
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+      - name: restore[inputs]
+        if: hashFiles('packs/join/dist/manifest.json') == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist
+      - name: export[cdn]
+        run: node packs/join/build/cdn-export.ts packs/join/dist /tmp/geocodelm-cdn
+      - name: sync[r2]
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
+        run: |
+          flags=()
+          if [[ "$DRY_RUN" == true || -z "$R2_ACCOUNT_ID" || -z "$R2_ACCESS_KEY_ID" || -z "$R2_SECRET_ACCESS_KEY" || -z "$R2_BUCKET" || -z "$R2_PUBLIC_URL" ]]; then
+            echo "Dry run requested or R2 configuration incomplete. No objects will be written."
+            flags+=(--dry-run)
+          fi
+          if [[ "$FORCE" == true ]]; then flags+=(--force); fi
+          node .github/scripts/r2-sync.mjs /tmp/geocodelm-cdn "${flags[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

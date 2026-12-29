@@ -1,0 +1,133 @@
+name: deploy[pages]
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      pages: ${{ github.event_name == 'workflow_dispatch' || steps.baseline.outputs.force == 'true' || steps.filter.outputs.pages == 'true' }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Successful runs with skipped deploy jobs are valid: they diffed an earlier baseline.
+      # Failed deploys never become baselines because only successful runs qualify.
+      - name: resolve[baseline]
+        id: baseline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          echo "force=true" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            exit 0
+          fi
+          baseline=""
+          for page in 1 2 3; do
+            if ! runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs?branch=main&status=success&per_page=100&page=$page")"; then
+              echo "Could not read successful runs; deploying everything."
+              exit 0
+            fi
+            if ! baseline="$(jq -r --arg run_id "$GITHUB_RUN_ID" '[.workflow_runs[] | select(.conclusion == "success" and (.id | tostring) != $run_id)][0].head_sha // empty' <<< "$runs")"; then
+              echo "Could not parse successful runs; deploying everything."
+              exit 0
+            fi
+            if [ -n "$baseline" ]; then
+              break
+            fi
+          done
+          if [[ ! "$baseline" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "No successful baseline found; deploying everything."
+            exit 0
+          fi
+          if ! git cat-file -e "$baseline^{commit}" && ! git fetch --no-tags origin "$baseline"; then
+            echo "Could not fetch baseline; deploying everything."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$baseline" "$GITHUB_SHA"; then
+            echo "Baseline is not an ancestor; deploying everything."
+            exit 0
+          fi
+          echo "sha=$baseline" >> "$GITHUB_OUTPUT"
+          echo "force=false" >> "$GITHUB_OUTPUT"
+      - name: filter[changes]
+        uses: dorny/paths-filter@v3
+        id: filter
+        if: steps.baseline.outputs.force == 'false'
+        with:
+          base: ${{ steps.baseline.outputs.sha }}
+          ref: ${{ github.sha }}
+          filters: .github/change-filters.yml
+
+  build:
+    name: build[pages]
+    needs: changes
+    if: needs.changes.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: setup[tools]
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+      # Both dist trees are gitignored. Prefer checked-in assets when present.
+      - name: restore[inputs]
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/final2/2mb/dist/index.js ]]; then
+            gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/final2/2mb/dist
+          fi
+      - name: build[pages]
+        run: |
+          node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
+          cp page/index.html data/page/site/
+          touch data/page/site/.nojekyll
+      - name: upload[pages]
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: data/page/site
+
+  pages:
+    name: deploy[pages]
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: deploy[pages]
+        uses: actions/deploy-pages@v4
+        id: deploy
+      - name: smoke[pages]
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: curl --fail --silent --show-error --location --retry 12 --retry-delay 5 --retry-all-errors "$PAGE_URL" >/dev/null

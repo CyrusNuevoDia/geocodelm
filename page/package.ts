@@ -15,17 +15,31 @@ let offline = false, bytes = 0, backgroundBytes = 0, requests = 0, blocked = 0, 
 let cacheGeneration = 0
 const pending = new Map<string, Promise<ArrayBuffer>>()
 
+function getCacheStorage(): CacheStorage | null {
+  try {
+    return typeof globalThis.caches !== "undefined" ? globalThis.caches : null
+  } catch {
+    return null
+  }
+}
+
 const detected = guessCountryFromEnvironment()
 export const localCountry = detected && countries.includes(detected) ? detected : null
 export const cacheName = CACHE_NAME
-export const hasPersistentCache = typeof caches !== "undefined"
+export const hasPersistentCache = getCacheStorage() !== null
 
 // Prune caches from older builds after startup so it never contends with initial fetches.
 if (hasPersistentCache) {
   setTimeout(() => {
-    caches.keys().then(keys => Promise.all(
-      keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key))
-    )).catch(() => {})
+    const storage = getCacheStorage()
+    if (!storage) return
+    try {
+      storage.keys().then(keys => Promise.all(
+        keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => storage.delete(key))
+      )).catch(() => {})
+    } catch {
+      // Ignore restricted CacheStorage environments.
+    }
   }, 2000)
 }
 
@@ -44,23 +58,63 @@ function assetUrl(name: string) {
 
 let bucketPromise: Promise<Cache | null> | undefined
 function openBucket(): Promise<Cache | null> {
-  if (!hasPersistentCache) return Promise.resolve(null)
-  return bucketPromise ??= caches.open(CACHE_NAME).catch(() => {
+  const storage = getCacheStorage()
+  if (!storage) return Promise.resolve(null)
+  try {
+    return bucketPromise ??= storage.open(CACHE_NAME).catch(() => {
+      bucketPromise = undefined
+      return null
+    })
+  } catch {
     bucketPromise = undefined
-    return null
-  })
+    return Promise.resolve(null)
+  }
+}
+
+function validateHeader(name: string, raw: ArrayBuffer) {
+  if (raw.byteLength < 4) throw new Error(`Invalid header for ${name}`)
+  const view = new DataView(raw)
+  if (name.endsWith(".wasm")) {
+    if (view.getUint32(0) !== 0x0061736d || !WebAssembly.validate(raw)) throw new Error(`Invalid ${name}`)
+    return
+  }
+  if (name === "suggest") {
+    if (raw.byteLength < 12 || view.getUint32(0) !== 0x53554732) throw new Error("Invalid SUG2 header for suggest")
+    // Check both tables fit before caching, without constructing the search index twice.
+    const count = view.getUint32(4, true), aliases = view.getUint32(8, true)
+    if (!count || count > 65536 || 12 + count * 8 + aliases * 2 >= raw.byteLength) {
+      throw new Error("Invalid SUG2 table sizes for suggest")
+    }
+    return
+  }
+  if (name === "router") {
+    if (raw.byteLength < 32 || view.getUint32(0, true) !== 3) throw new Error("Invalid header for router")
+    return
+  }
+  if (/^[A-Z]{2}$/.test(name)) {
+    const magic = view.getUint32(0)
+    if (magic === 0x53494748) {
+      if (raw.byteLength < 8 || 8 + view.getUint32(4) > raw.byteLength) throw new Error(`Invalid SIGH header for ${name}`)
+      return
+    }
+    if (magic === 0x41534941) return
+    const headLength = view.getUint32(0, true)
+    if (headLength > 0 && 4 + headLength <= raw.byteLength && view.getUint8(4) === 0x7b) return
+    throw new Error(`Invalid header for ${name}`)
+  }
 }
 
 async function decode(name: string, data: ArrayBuffer) {
   if (name.endsWith(".wasm")) {
-    if (!WebAssembly.validate(data)) throw new Error(`Invalid ${name}`)
-    return data
+    validateHeader(name, data)
+    return data.slice(0)
   }
   const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))
   const raw = await new Response(stream).arrayBuffer()
   if (!raw.byteLength || (sizes[name] !== undefined && raw.byteLength !== sizes[name])) {
     throw new Error(`Invalid size for ${name}`)
   }
+  validateHeader(name, raw)
   return raw
 }
 
@@ -76,13 +130,16 @@ async function read(name: string) {
       }
     }
   }
-  const current = pending.get(name)
-  if (current) return current
-  const work = loadAsset(name).finally(() => {
-    if (pending.get(name) === work) pending.delete(name)
-  })
-  pending.set(name, work)
-  return work
+  let work = pending.get(name)
+  if (!work) {
+    work = loadAsset(name).finally(() => {
+      if (pending.get(name) === work) pending.delete(name)
+    })
+    pending.set(name, work)
+  }
+  // Always hand each consumer its own ArrayBuffer so concurrent decoders calling
+  // ArrayBuffer.prototype.transfer(0) never detach a shared buffer.
+  return (await work).slice(0)
 }
 
 async function loadAsset(name: string) {
@@ -216,9 +273,10 @@ export async function clearCache() {
   opening = undefined
   bucketPromise = undefined
   await sdk.clearCache()
-  if (hasPersistentCache) {
+  const storage = getCacheStorage()
+  if (storage) {
     try {
-      await caches.delete(CACHE_NAME)
+      await storage.delete(CACHE_NAME)
     } catch {
       // Ignore restricted CacheStorage environments.
     }

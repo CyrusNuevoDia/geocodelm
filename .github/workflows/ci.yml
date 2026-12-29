@@ -1,0 +1,123 @@
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# If enrolled, switch runners to blacksmith-2vcpu-ubuntu-2404 and register it in .github/actionlint.yml.
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      checks: ${{ steps.filter.outputs.checks }}
+      pages: ${{ steps.filter.outputs.pages_checks }}
+      r2: ${{ steps.filter.outputs.r2_checks }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: filter[changes]
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: .github/change-filters.yml
+
+  geocodelm:
+    name: check[geocodelm]
+    needs: changes
+    if: needs.changes.outputs.checks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: setup[tools]
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+      # Reuse the same GeoNames snapshot as the pinned city-router digest.
+      - name: restore[inputs]
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! -f packs/join/dist/index.js ]]; then
+            gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist
+          fi
+          gh release download build-inputs -p fixtures.tar.gz -D "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/fixtures.tar.gz" --skip-old-files \
+            data/geonames data/geonames-all data/world/lookups-tuning.jsonl \
+            packs/dist packs/sights/dist packs/router/dist forward/final/2mb/dist reverse/final2/5mb/dist
+      # Reuse verified compressed assets, but test the JS built from this revision.
+      - name: build[sdk]
+        run: node packs/join/build/build.ts
+      - name: typecheck
+        run: |
+          npm install --no-save --ignore-scripts typescript@5.9.3 @types/node@24
+          node_modules/.bin/tsc --strict --noEmit --target ESNext --module ESNext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck packs/join/*.ts packs/join/adapters/*.ts packs/join/cli/*.ts packs/join/build/cdn-export.ts page/build.ts
+      - name: test[timezone]
+        run: node packs/join/timezone.test.ts
+      - name: test[suggest-engine]
+        run: node packs/join/suggest-engine.test.ts
+      - name: test[sdk]
+        run: node packs/join/sdk.test.ts
+      - name: test[compat]
+        run: node packs/join/adapters/compat.test.ts
+      - name: test[cli]
+        run: node packs/join/cli/cli.test.ts
+
+  pages:
+    name: check[pages]
+    needs: changes
+    if: needs.changes.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: setup[tools]
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+      # Both dist trees are gitignored. Prefer checked-in assets when present.
+      - name: restore[inputs]
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/final2/2mb/dist/index.js ]]; then
+            gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/final2/2mb/dist
+          fi
+      - name: build[pages]
+        run: |
+          node page/build.ts packs/join/dist reverse/final2/2mb/dist data/page/site
+          cp page/index.html data/page/site/
+          touch data/page/site/.nojekyll
+
+  r2:
+    name: check[r2-sync]
+    needs: changes
+    if: needs.changes.outputs.r2 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: setup[tools]
+        uses: jdx/mise-action@v3
+        with:
+          cache: true
+      - name: test[r2-sync]
+        run: node .github/scripts/r2-sync.test.mjs
