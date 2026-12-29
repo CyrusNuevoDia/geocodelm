@@ -349,7 +349,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
     <div class="packages" data-zoom="true">
       <code>@geocodelm/autocomplete</code><b>659 KB</b><div class="track"><i style="--size:1.318%"></i></div>
       <code>@geocodelm/reverse</code><b>5.0 MB</b><div class="track"><i style="--size:10%"></i></div>
-      <code>@geocodelm/forward</code><b>4.8 MB</b><div class="track"><i style="--size:9.6%"></i></div>
+      <code>@geocodelm/forward</code><b>5.0 MB</b><div class="track"><i style="--size:10%"></i></div>
       <code>@geocodelm/data <small>optional</small></code><b>46.7 MB</b><div class="track"><i class="optional" style="--size:93.4%"></i></div>
     </div>
   </figure>
@@ -371,7 +371,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <h3>3. Make the answer explain the question.</h3>
   <p>Try <strong>Audi 80331</strong>. A German postcode lookup would happily put a pin in Munich. But what did “Audi” have to do with the address?</p>
   <p>A second, smaller network checks how much of the text the answer explains, whether only a postcode matched and how sure the router was. It ignores capitalization. Each of four units weighs the same 72 inputs a little differently. One more weight sets how much its vote counts, for 73 weights per unit.</p>
-  <p>If the score falls below the cutoff, the search returns nothing. This <strong>abstention gate</strong> helped cut false matches from <strong>18.8% to 6.6%</strong>. Of 512 held-out non-places, 34 still got a pin, down from 96.</p>
+  <p>If the score falls below the cutoff, the search returns nothing. This <strong>abstention gate</strong> helped cut false matches from <strong>18.8% to 10.5%</strong> across 512 held-out non-places (5.2% on the first set) while keeping <strong>95.1%</strong> real-place recall.</p>
   <p>Some answers are clearer still. In a customer list, “Remote” could put someone in Remote, Oregon. The engine filters bare placeholders like “Remote” and “N/A” up front. In a test of customer records, it returned a place for <strong>0 of 500</strong> junk rows. It still finds <strong>Earth, TX 79031</strong> because the state and postcode back up the town.</p>
   <h3>4. Keep a smaller world in reserve.</h3>
   <p>What if the French pack never downloaded? A bundled <strong>2 MB</strong> index still knows major cities, regions and countries offline. It can find Paris even if it can’t narrow it down to a postcode. It can also suggest another country to check before the gate decides.</p>
@@ -506,12 +506,12 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 <section id="runtime">
   <span class="kicker">06 / Running it anywhere</span>
   <h2>Who has to keep the files?</h2>
-  <p>A search box can ship just 659 KB of autocomplete. A photo app can ship the 5.0 MB reverse map. A form that turns an address into a pin can use the 4.8 MB forward package and get country packs as it goes.</p>
+  <p>A search box can ship just 659 KB of autocomplete. A photo app can ship the 5.0 MB reverse map. A form that turns an address into a pin can use the 5.0 MB forward package and get country packs as it goes.</p>
   <p>For a computer that will never go online, take the optional 46.7 MB data package too. Bundling all four together would make everyone download 250 countries before suggesting “San Francisco.”</p>
   <p>Online, the files can live in Cloudflare R2, which charges <a href="https://developers.cloudflare.com/r2/pricing/">$0 for data leaving storage</a>. A browser or Worker can keep a copy in the Web Cache API. A Worker can also read the bucket directly through <code>env.GEOCODELM_R2</code>. Only the file name needs to travel.</p>
   <p>In Node, keep recently used packs in memory and evict the least recently used one when space runs low. That’s an <strong>LRU cache</strong>. None of these options assumes you can write to <code>~/.cache</code>.</p>
   <p>How much memory does that 2 MB world index need once it’s open? The old engine used 91 MB. The new one checks a name against a compact table of fingerprints called a <strong>ribbon filter</strong>. It reads the table directly from the model bytes, so the engine uses <strong>9.5 MB</strong> and needs no WebAssembly.</p>
-  <p>That leaves room for country packs in the same Worker. Across 150 queries from 37 countries, one Worker peaked at <strong>63.2 MB</strong> of its <a href="https://developers.cloudflare.com/workers/platform/limits/">128 MiB allowance</a>. A second Worker behind <code>env.WORLD</code> is optional.</p>
+  <p>That leaves room for country packs in the same Worker. Across 150 queries from 37 countries, one Worker peaked at <strong>63.6 MB</strong> of its <a href="https://developers.cloudflare.com/workers/platform/limits/">128 MiB allowance</a>. A second Worker behind <code>env.WORLD</code> is optional.</p>
   <p>You can also skip R2 and bundle the model and time zones into a standalone Worker. On Cloudflare Workers Paid, the forward download is 9.40 MB gzipped and the reverse download is 5.10 MB.</p>
 </section>
 <div class="landing">

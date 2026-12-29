@@ -171,7 +171,7 @@ For browsers without Brotli streams, run `node packs/join/build/cdn-export.ts pa
 
 ### Cloudflare Workers and R2
 
-The `@geocodelm/forward` tarball is **4.80 MB** and contains no WASM. Its [2 MB world engine](forward/ribbon-2mb/) reads ribbon filters directly from the model buffer and uses **9.5 MB** of memory. In the [local workerd benchmark](bench/runtime/workerd-isolate-mem.ts), a single Worker peaked at **63.2 MB** across 150 worldwide queries from 37 countries, within the 128 MiB isolate limit.
+The `@geocodelm/forward` tarball is **4.99 MB** and contains no WASM. Its [2 MB world engine](forward/ribbon-2mb/) reads ribbon filters directly from the model buffer and uses **9.8 MB** of memory. In the [local workerd benchmark](bench/runtime/workerd-isolate-mem.ts), a single Worker peaked at **63.6 MB** across 150 worldwide queries from 37 countries, within the 128 MiB isolate limit.
 
 Bind the bucket as `GEOCODELM_R2` to use it automatically from the forward and reverse Worker entries. With the files at the bucket root, the default client needs no configuration. For versioned keys, pass a prefix.
 
@@ -219,20 +219,20 @@ These results come from frozen test sets for `packs/join/dist`. The sealed Overt
 
 | Sealed Overture | Country given | Automatic |
 | --- | ---: | ---: |
-| By address | 98.2% | 96.4% |
-| By town | 95.9% | 92.4% |
+| By address | 98.2% | 96.5% |
+| By town | 96.0% | 92.5% |
 
 The clear subset of the [World test](bench/world/README.md) excludes addresses with uncertain reference locations.
 
 | Held queries | Correct | Accuracy |
 | --- | ---: | ---: |
-| World addresses, clear | 4,815/5,200 | 92.6% |
-| World addresses, all | 4,913/5,420 | 90.6% |
-| Bing place searches (`data/world/searches-held.jsonl`), clear | 2,241/2,812 | 79.7% |
-| Bing place searches, all | 2,255/2,897 | 77.8% |
-| Real searches (`bench/outside.ts --held`) | 7,275/7,979 | 91.2% |
+| World addresses, clear | 4,869/5,200 | 93.6% |
+| World addresses, all | 4,976/5,420 | 91.8% |
+| Bing place searches (`data/world/searches-held.jsonl`), clear | 2,284/2,812 | 81.2% |
+| Bing place searches, all | 2,300/2,897 | 79.4% |
+| Real searches (`bench/outside.ts --held`) | 7,381/7,979 | 92.5% |
 
-Weighting each country by its number of internet users gives **81.2%** accuracy on the Bing searches.
+Weighting each country by its number of internet users gives **81.6%** accuracy on the Bing searches (clear subset).
 
 An [earlier comparison](bench/world/README.md) replayed the same 500 Bing searches against three geocoders.
 
@@ -252,13 +252,13 @@ With the full query, the correct result ranked first **96.0%** of the time and a
 
 ### Abstention on non-place text
 
-At the default `0.2` confidence cutoff, the SDK answered **6.6%** of held non-places (95% CI **4.8–9.1%**) and located **92.5%** of real places within 25 km.
+At the default `0.2` confidence cutoff, the SDK answered **10.5%** of held non-places (95% CI **8.2–13.5%**; **5.2%** on the first set) and located **95.1%** of real places within 25 km (**98.2%** on the first set). On the 5,000-row dirty CRM benchmark, it achieved **98.61%** valid accuracy with **0/750** false positives at **9,985 rows/s**.
 
 | Held split | Non-places answered | Real places within 25 km |
 | --- | ---: | ---: |
-| First | 10/210 (4.8%) | 108/114 (94.7%) |
-| Added | 24/302 (7.9%) | 174/191 (91.1%) |
-| Combined | 34/512 (6.6%) | 282/305 (92.5%) |
+| First | 11/210 (5.2%) | 112/114 (98.2%) |
+| Added | 43/302 (14.2%) | 178/191 (93.2%) |
+| Combined | 54/512 (10.5%) | 290/305 (95.1%) |
 
 ### Reverse geocoding (5 MB map)
 
@@ -282,7 +282,7 @@ In Node, that build took **3 ms median / 23 ms p95** for warm `geocode` calls an
 
 - **Local precision.** Street addresses resolve to a town, district or postcode centroid. Enable hybrid escalation for individual house numbers.
 - **Bare postcodes without `country`.** Only 32% of bare ZIP/postal codes resolve to the right country without a hint because the same digit sequences exist worldwide. Always pass `{ country }` for bare postcodes.
-- **Non-place text.** At the default `0.2` confidence threshold, 6.6% of held non-place strings still get an answer. Raise `minConfidence` when geocoding dirty free-text fields.
+- **Non-place text.** At the default `0.2` confidence threshold, 10.5% of held non-place strings (5.2% on the first set) still get an answer. Raise `minConfidence` when geocoding dirty free-text fields.
 - **Smaller sights are absent.** Only the highest-ranked sights per country fit in the budget; `geocodelm` finds 31.6% of Wikivoyage guide sights by name alone (57.6% when paired with their town).
 - **Large countries drop their smallest villages.** China, India, Indonesia, Mexico, Russia, and the US exceed 1 MB uncompressed with every settlement, so their tiniest villages are trimmed.
 - **Neighbours sharing place names** remain the hardest routing case (e.g. Serbian addresses without a country drop from 95.3% to 75.3%). Most small countries also have sparse or no address test coverage.
