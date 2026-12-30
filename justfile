@@ -13,6 +13,9 @@ restore-inputs:
 
 # Build the combined SDK and each public workspace’s dist/ directory.
 build:
+    # Reuse the restored maps and their calibration with the current reverse engine.
+    bun build models/reverse/src/index.ts --target=browser --external node:fs --minify --define NAMES=false --define CITY_RIGHT=0.98 --define REGION_RIGHT=0.99 --outfile=models/reverse/2mb/dist/index.js
+    bun build models/reverse/src/index.ts --target=browser --external node:fs --minify --define NAMES=true --define CITY_RIGHT=1 --define REGION_RIGHT=1 --outfile=models/reverse/5mb/dist/index.js
     bun scripts/build.ts
 
 # Verify frozen product-eval fixtures have not been modified.

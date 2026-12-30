@@ -49,17 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/restore-inputs.sh ci
-      # Keep the fixture maps and their calibration, but test this revision's reverse engine.
-      - name: build[reverse]
-        run: |
-          for size in 2mb 5mb; do
-            flags=(--define NAMES=false --define CITY_RIGHT=0.98 --define REGION_RIGHT=0.99)
-            if [[ "$size" == 5mb ]]; then
-              flags=(--define NAMES=true --define CITY_RIGHT=1 --define REGION_RIGHT=1)
-            fi
-            bun build models/reverse/src/index.ts --target=browser --external node:fs --minify \
-              "${flags[@]}" --outfile="models/reverse/$size/dist/index.js"
-          done
       - name: build[sdk]
         run: just build
       - name: check[eval-integrity]
