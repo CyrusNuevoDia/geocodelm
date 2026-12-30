@@ -1,6 +1,6 @@
 {
   "name": "@geocodelm/autocomplete",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Offline global place suggestions for location pickers",
   "type": "module",
   "license": "MIT",
@@ -37,5 +37,10 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CyrusNuevoDia/geocodelm.git",
+    "directory": "packages/autocomplete"
+  }
 }

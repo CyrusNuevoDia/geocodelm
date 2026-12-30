@@ -1,6 +1,6 @@
 {
   "name": "@geocodelm/data",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Offline country packs for @geocodelm/forward",
   "type": "module",
   "license": "MIT",
@@ -20,5 +20,10 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CyrusNuevoDia/geocodelm.git",
+    "directory": "packages/data"
+  }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@geocodelm/forward",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Forward geocoding, structured batch enrichment and global place search",
   "type": "module",
   "license": "MIT",
@@ -33,7 +33,7 @@
     "access": "public"
   },
   "bin": {
-    "geocodelm": "./dist/cli.js"
+    "geocodelm": "dist/cli.js"
   },
   "peerDependencies": {
     "@geocodelm/data": "*",
@@ -57,5 +57,10 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CyrusNuevoDia/geocodelm.git",
+    "directory": "packages/forward"
+  }
 }

@@ -54,3 +54,9 @@ Use `just eval-tuning` for iteration. [Country](evals/countries/judge/), [outsid
 | Standalone forward model | Run `sh models/world/cf-pro-9mb/rebuild.sh`. It verifies `checksums.txt` before replacing the output. Sync `model.bin` and `index.js` to `apps/worker-forward/dist/`. |
 
 Keep datasets, binary models, WASM, package builds and site output out of Git. Keep the standalone forward Worker’s [JavaScript engine](apps/worker-forward/dist/index.js) in source control. For an authorized release refresh, use `COPYFILE_DISABLE=1 tar -czf` to package the affected inputs as `dist.tar.gz`, `fixtures.tar.gz` or `workers-assets.tar.gz`. Match [the restore script](scripts/restore-inputs.sh), verify a fresh restore, then replace the affected assets on the `build-inputs` GitHub release. The standalone Workers are templates for users to deploy.
+
+## Releases
+
+For a user-visible package change, run `bunx changeset` and commit the generated note. The four public workspaces share a build manifest and must ship at the same version. [Changesets](.changeset/config.json) keeps them together and excludes private core.
+
+When preparing a release, run `bunx changeset version && bun install` so the lockfile matches the new versions. Run `just build && just check` and review `bunx changeset publish-plan`. Once the version changes are on `main`, an authorized maintainer can dispatch [Publish to npm](.github/workflows/publish.yml) from that branch. Each package must trust `publish.yml` on npm and allow direct publishing.
