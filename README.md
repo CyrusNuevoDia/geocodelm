@@ -1,23 +1,31 @@
 # geocodelm
 
-geocodelm turns addresses into coordinates, GPS points into place names, and partial names into suggestions. Lookups run locally by default. You can process a CSV or search a map without sending queries to a geocoding service.
+[![geocodelm — Geocoding, even offline. Pip the fox reads a trail map in the mountains.](https://cyrusnuevodia.github.io/geocodelm/share.png)](https://cyrusnuevodia.github.io/geocodelm/)
 
-Try the [offline workbench](https://cyrusnuevodia.github.io/geocodelm/), see [how the models fit in a few megabytes](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html), or jump to [development](#development).
+**geocodelm is an open-source JavaScript SDK for offline geocoding.** Turn a GPS point into a place and time zone, find coordinates for a town or postcode, or suggest places as someone types. Once the data is on the device, lookups run locally without an API key.
 
-## Packages
+[Try it offline](https://cyrusnuevodia.github.io/geocodelm/#try) · [Watch the 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) · [Open the playground](https://cyrusnuevodia.github.io/geocodelm/playground.html) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html) · [Benchmarks](#benchmarks) · [Development](#development)
 
-Install the packages you need. For example, a postcode lookup in Bun or Node uses the forward geocoder and the local country files.
+## Get started
+
+To label a photo from its GPS coordinates, install the reverse geocoder. The package includes the world map, so Bun and Node can run this example offline after installation.
 
 ```sh
-bun add @geocodelm/forward @geocodelm/data
+bun add @geocodelm/reverse
 ```
 
 ```ts
-import { geocode } from "@geocodelm/forward"
+import { reverseGeocode } from "@geocodelm/reverse"
 
-const place = await geocode("75008", { country: "FR" })
+const place = await reverseGeocode(48.8566, 2.3522)
 console.log(place?.name, place?.timezone) // Paris Europe/Paris
 ```
+
+Try the same lookup [in your browser](https://cyrusnuevodia.github.io/geocodelm/#try). Wait for **Ready offline**, disconnect, then enter `48.8566, 2.3522`. The page uses a smaller 2 MB map. The npm package ships the 5 MB map.
+
+## Packages
+
+Install only what you need. The forward geocoder works on its own for major places and automatically uses the optional data package in Bun and Node.
 
 | Package | Approx. tarball | Use it for |
 | --- | ---: | --- |
@@ -32,15 +40,10 @@ Street addresses resolve to a locality, district or postcode. If you need roofto
 
 ## GPS points, photos, and telemetry
 
-```sh
-bun add @geocodelm/reverse
-```
+Use `reverseGeocodeBatch` to label a track or a folder of photos in one call.
 
 ```ts
-import { reverseGeocode, reverseGeocodeBatch } from "@geocodelm/reverse"
-
-const tokyo = await reverseGeocode(35.6895, 139.6917)
-console.log(tokyo?.name, tokyo?.timezone) // Tokyo Asia/Tokyo
+import { reverseGeocodeBatch } from "@geocodelm/reverse"
 
 const places = await reverseGeocodeBatch({
   lats: new Float64Array([48.8584, 35.6895]),
@@ -61,13 +64,24 @@ const nearby = await reverseGeocode(48.8584, 2.2945, { landmarks: "load" })
 console.log(nearby?.landmarks?.[0]?.name) // Eiffel Tower
 ```
 
-## Batch CRM and ETL
+## Addresses and postcodes
+
+The forward geocoder uses a country hint to distinguish postcodes shared by multiple countries. Keep leading zeros by passing the postcode as a string.
 
 ```sh
 bun add @geocodelm/forward @geocodelm/data
 ```
 
-`@geocodelm/forward` detects `@geocodelm/data` automatically in Bun and Node. Without `@geocodelm/data`, the bundled 2 MB world model and global index still resolve major cities, regions, and countries; install `@geocodelm/data` (or point `baseUrl` / `r2` at hosted packs) for postcodes, smaller towns, and landmarks.
+```ts
+import { geocode } from "@geocodelm/forward"
+
+const place = await geocode("75008", { country: "FR" })
+console.log(place?.name, place?.timezone) // Paris Europe/Paris
+```
+
+## Batch CRM and ETL
+
+Use the same packages to process free text and structured rows together. The bundled 2 MB world model and global index can resolve major cities, regions and countries even without local country files.
 
 ```ts
 import { geocode, candidates, geocodeBatch, type StructuredQuery } from "@geocodelm/forward"
@@ -89,7 +103,7 @@ await geocodeBatch([
 
 `geocode` and `candidates` accept either a free-text string or a `StructuredQuery` (`street`, `city`, `locality`, `region`, `postcode`, `country`). Structured rows accept full country names, ISO-2 or ISO-3 codes, and US ZIP+4 codes such as `94105-1234`. Contradictory region or postcode combinations return `null` (or `[]` from `candidates`). `matchCode` reports `exact`, `fuzzy`, `inferred`, or `not_applicable` per component plus the name edit count.
 
-`geocodeBatch` deduplicates repeated rows and preserves input order. Pass a `country` hint for bare postcodes and keep leading zeros as strings. The default `minConfidence` cutoff is `0.2` (or `0.05` when `country` is provided). The `country` option accepts a two-letter code and includes Puerto Rico for `US`; use `countries: ["US"]` for a strict filter.
+`geocodeBatch` deduplicates repeated rows and preserves input order. The default `minConfidence` cutoff is `0.2` (or `0.05` when `country` is provided). The `country` option accepts a two-letter code and includes Puerto Rico for `US`; use `countries: ["US"]` for a strict filter.
 
 ### Streaming CLI
 
@@ -135,7 +149,7 @@ function usePlaces(query: string, lat: number, lng: number, radiusKm = 50) {
 }
 ```
 
-Render `items` in Radix, Base UI, cmdk, or plain React using `item.id` as the key and `item.formatted` as the label. Warm global index queries run at **0.16–0.20 ms p95**.
+Render `items` in Radix, Base UI, cmdk, or plain React using `item.id` as the key and `item.formatted` as the label. The [held mobile picker evaluation](#benchmarks) measured 0.183 ms p95 for warm QWERTY typo queries.
 
 `suggest` handles short prefixes, QWERTY typos, transpositions (`"Tokoy"` -> Tokyo), dropped spaces and diacritics, and bounded two-edit or phonetic typos (`"San Fransico"`, `"Philidelphia"`). Each hit returns half-open UTF-16 `highlights` spans into `name` (or `[]` when the spelling does not match directly). Use `near` to bias ranking, `radiusKm` to enforce a great-circle cutoff, or `bbox` for a bounding box.
 
@@ -308,14 +322,14 @@ just restore-inputs
 just build
 ```
 
-`just restore-inputs` downloads missing model files and fixtures and leaves existing files alone. `just build` assembles the SDK from those inputs. It writes each publishable package to `packages/<name>/dist/` and the combined SDK to the root `dist/` for evaluations, the demo and CDN exports.
+`just restore-inputs` downloads missing model files, site media and fixtures and leaves existing files alone. `just build` assembles the SDK from those inputs. It writes each publishable package to `packages/<name>/dist/` and the combined SDK to the root `dist/` for evaluations, the demo and CDN exports.
 
 ### Repository layout
 
 ```text
 packages/     Public Bun workspaces and the private core they share
 models/       Country matching, routing, landmarks, autocomplete and world maps
-apps/         Browser demo and two standalone Cloudflare Workers
+apps/         Launch site, film renderer, playground and two standalone Cloudflare Workers
 evals/        Accuracy suites, country tests and runtime measurements
 scripts/      Build, packaging, input restoration, smoke tests and CDN export
 datasets/     Local inputs and intermediate files ignored by Git
@@ -330,7 +344,7 @@ just site
 node apps/web/serve.ts
 ```
 
-Open [localhost:8790](http://localhost:8790/). The [apps guide](apps/README.md) covers the browser checks and standalone Worker templates.
+Open the [launch site](http://localhost:8790/) or the [playground](http://localhost:8790/playground.html). The [apps guide](apps/README.md) covers browser checks, the film renderer and standalone Worker templates.
 
 ### Verify changes
 

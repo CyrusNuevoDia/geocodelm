@@ -1,6 +1,23 @@
-# Demo and standalone Workers
+# Launch site and standalone Workers
 
-Run [the demo](web/) locally with `just site` followed by `node apps/web/serve.ts`. The site builds into `datasets/page/site/`. Run `node apps/web/look.mjs datasets/page/shots` to check its browser and offline behavior.
+On a fresh checkout, run `bash scripts/restore-inputs.sh pages` to download the SDK and [web-assets.tar.gz](https://github.com/CyrusNuevoDia/geocodelm/releases/download/build-inputs/web-assets.tar.gz). The archive contains the landscape, film and social preview. `just restore-inputs` also restores these files. Git ignores all three.
+
+Run [the site](web/) locally with `just site` followed by `node apps/web/serve.ts`. The site builds into `datasets/page/site/`. Run `node apps/web/look.mjs datasets/page/shots` to check its browser and offline behavior.
+
+The [landing page](web/index.html) loads the 2 MB reverse map, then blocks SDK downloads for GPS lookups. The [playground](web/playground.html) also supports forward search, autocomplete and batch jobs. Both pages and [the explainer](web/how-it-works.html) use [Pip](web/mascot.svg). The landing page loads [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts.
+
+## Launch film
+
+[The 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) shows JavaScript developers what happens after the map loads. The [renderer](web/render-film.mjs) frames the actual landing page form, disconnects Chromium after Tokyo resolves, then verifies Paris and San Francisco and asserts that the page made zero requests while offline. The headings, pointer and browser status are film overlays.
+
+After `just site`, use the same Playwright and Chromium installation as the browser checks. Rendering the MP4 also needs FFmpeg with libx264.
+
+```sh
+node apps/web/render-film.mjs --preview
+node apps/web/render-film.mjs
+```
+
+Review the stills and `film.mp4` in `datasets/launch/` before replacing `apps/web/launch.mp4`. The default render copies the soundtrack from the restored film. Pass a 24-second WAV as the first argument to use a different score. The page build copies the approved film and [social preview](https://cyrusnuevodia.github.io/geocodelm/share.png) without rerendering.
 
 ## Standalone geocoding Workers
 
