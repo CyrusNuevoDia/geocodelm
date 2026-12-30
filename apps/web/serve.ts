@@ -4,6 +4,7 @@ import { createServer } from "node:http"
 import { extname, resolve } from "node:path"
 
 const types: Record<string, string> = {
+  ".webp": "image/webp", ".mp4": "video/mp4",
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".bin": "application/octet-stream",
   ".json": "application/json", ".txt": "text/plain; charset=utf-8",
@@ -12,7 +13,7 @@ export function serve(port: number) {
   return createServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname
     const page = path === "/" ? "/index.html" : path
-    const root = ["/index.html", "/how-it-works.html", "/world.png", "/mascot.svg"].includes(page)
+    const root = !page.startsWith("/files/") && page !== "/geocodelm.js"
       ? import.meta.dirname : resolve(import.meta.dirname, "../../datasets/page/site")
     const body = /^\/(?:files\/)?[\w.-]+$/.test(page) && types[extname(page)] ? await readFile(root + page).catch(() => null) : null
     res.setHeader("Cache-Control", "no-cache")

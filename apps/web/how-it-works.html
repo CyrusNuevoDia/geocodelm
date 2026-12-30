@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Follow a search, fix a typo and drag a pin across borders to see how a world geocoder fits in a few megabytes.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff5529' d='M3 16h26c0 9-9 10-13 16C12 26 3 25 3 16Z'/%3E%3Cpath fill='%23204fe0' stroke='%2390b3ff' d='M16 4C-2 4-3 26 16 26S34 4 16 4Z'/%3E%3Cpath fill='%23fffaf0' d='M16 11C4 7 2 23 16 23S28 7 16 11Z'/%3E%3Cpath stroke='%23102055' stroke-linecap='round' stroke-width='3' d='M12 15v2m8-2v2'/%3E%3Cpath fill='%23ff5529' d='m8 5 8-4 9-1-8 5Z'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
 <script>
 try {
   const saved = localStorage.getItem('geocodelm-theme')
@@ -52,7 +52,6 @@ nav{justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--l
 nav a{text-decoration:none}
 .brand{gap:9px;font-size:24px;font-weight:700}
 .globe{width:31px;height:31px;fill:none;stroke:currentColor;stroke-width:1.8}
-.brand .globe{transform:rotate(-25deg);color:var(--blue)}
 .links{gap:clamp(14px,2.4vw,32px);font-size:14px;font-weight:550}
 .links a:hover{color:var(--blue)}
 #theme{display:grid;place-items:center;padding:7px;border-radius:50%;background:transparent}
@@ -60,14 +59,9 @@ svg{flex:none;display:block}
 .intro{text-align:center;padding:clamp(36px,5vw,72px) 0 0}
 .intro-title{display:flex;justify-content:center;align-items:center;gap:clamp(10px,1.15vw,18px)}
 #mascot{position:relative;isolation:isolate;flex:none;width:clamp(76px,7.2vw,100px);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
-#mascot .atlas{width:100%;height:100%;overflow:visible;--rim:light-dark(#123699,#91baff);--shade:light-dark(#173f9b,#76a6ff)}
-#mascot .tilt,#mascot .smile,#mascot .squint{transform-origin:60px 66px}
-#mascot .tilt,#mascot .smile,#mascot .gaze{transition:transform .15s cubic-bezier(.2,0,0,1)}
+#mascot img{display:block;width:100%;transition:transform .15s ease}
 #mascot:hover .tilt{transform:rotate(4deg)}
-#mascot[data-mood=happy] .gaze{opacity:0}
-#mascot[data-mood=happy] .squint{opacity:1}
-#mascot[data-mood=happy] .smile{transform:scaleX(1.35)}
-#mascot[data-mood=happy] .hop{transform-origin:60px 106px;animation:hop .68s ease-in-out forwards}
+#mascot[data-mood=happy] .hop{transform-origin:center bottom;animation:hop .68s ease-in-out forwards}
 #mascot[data-mood=happy]::after{
   content:"";position:absolute;inset:84% 17% 0;border:2px solid var(--pin);box-shadow:0 0 0 3px var(--blue);
   border-radius:50%;opacity:0;animation:ping .62s .1s ease-out forwards
@@ -234,101 +228,16 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 </head>
 <body id="top">
 <nav>
-  <a class="brand" href="index.html"><svg aria-hidden="true" class="globe" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><ellipse cx="18" cy="18" rx="8" ry="16"/><path d="M2 18h32M5 9q13 5 26 0M5 27q13-5 26 0"/></svg>@geocodelm</a>
-  <div class="links"><a href="index.html">Workbench</a><a href="how-it-works.html" aria-current="page">How it works</a>
+  <a class="brand" href="index.html"><img class="globe" src="pin.svg" alt="">geocodelm</a>
+  <div class="links"><a href="playground.html">Playground</a><a href="how-it-works.html" aria-current="page">How it works</a>
     <button id="theme" aria-label="Toggle dark mode"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
   </div>
 </nav>
 <main>
 <header class="intro">
   <div class="intro-title">
-    <button id="mascot" type="button" aria-label="Make the globe explorer hop" data-mood="idle">
-      <!-- Keep the artwork inline for file previews and offline interaction. See mascot.svg. -->
-      <svg xmlns="http://www.w3.org/2000/svg" class="atlas" viewBox="0 0 120 120" width="240" height="240" role="img" aria-label="Geocodelm’s little globe explorer">
-        <style>
-          .atlas{--ocean:var(--accent,#204fe0);--coral:var(--pin,#ff5529);--rim:#123699;--shade:#173f9b}
-          @media(prefers-color-scheme:dark){.atlas{--rim:#91baff;--shade:#76a6ff}}
-          .atlas .float{animation:atlas-float 3.2s ease-in-out infinite}
-          .atlas .shadow{transform-origin:60px 112px;animation:atlas-shadow 3.2s ease-in-out infinite}
-          .atlas .needle{transform-origin:60px 16px;transform:rotate(-19deg);animation:atlas-tick 4.6s ease-in-out infinite}
-          .atlas .wing{transform-origin:23px 68px;animation:atlas-wave 3.2s ease-in-out infinite}
-          .atlas .wing.right{transform-origin:97px 62px;animation-delay:-1.3s}
-          .atlas .eye{transform-origin:0 65px;animation:atlas-blink 9s ease-in-out infinite}
-          .atlas .eye.right{animation-delay:-.035s}
-          @keyframes atlas-float{50%{transform:translateY(-4px)}}
-          @keyframes atlas-shadow{50%{transform:scale(.78);opacity:.56}}
-          @keyframes atlas-tick{0%,40%,100%{transform:rotate(-19deg)}45%{transform:rotate(-31deg)}50%,82%{transform:rotate(-26deg)}88%{transform:rotate(-16deg)}}
-          @keyframes atlas-wave{50%{transform:rotate(12deg)}}
-          @keyframes atlas-blink{0%,38%,40%,88%,90%,92%,94%,100%{transform:scaleY(1)}39%,89%,93%{transform:scaleY(.07)}}
-          @media(prefers-reduced-motion:reduce){.atlas *{animation:none!important;transition:none!important}}
-        </style>
-        <defs>
-          <radialGradient id="atlas-sea" cx=".32" cy=".12" r=".88">
-            <stop stop-color="#669fff"/><stop offset=".55" stop-color="var(--ocean)"/><stop offset="1" stop-color="#102d9f"/>
-          </radialGradient>
-          <linearGradient id="atlas-tip" x2=".8" y2="1">
-            <stop stop-color="#ff9970"/><stop offset=".6" stop-color="var(--coral)"/><stop offset="1" stop-color="#e63621"/>
-          </linearGradient>
-          <linearGradient id="atlas-porcelain" x2=".16" y2="1">
-            <stop stop-color="#fff"/><stop offset=".72" stop-color="#fffaf1"/><stop offset="1" stop-color="#ffdfbf"/>
-          </linearGradient>
-          <linearGradient id="atlas-ink" x2="0" y2="1">
-            <stop stop-color="#081332"/><stop offset=".62" stop-color="#102055"/><stop offset="1" stop-color="#365bb2"/>
-          </linearGradient>
-          <radialGradient id="atlas-ground">
-            <stop stop-color="var(--shade)" stop-opacity=".36"/><stop offset="1" stop-color="var(--shade)" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <ellipse class="shadow" cx="60" cy="112" rx="28" ry="5.5" fill="url(#atlas-ground)"/>
-        <g class="float">
-          <g class="hop">
-            <g class="tilt" stroke-linecap="round" stroke-linejoin="round">
-              <!-- Asymmetric little flight feathers, with the right wing raised in greeting. -->
-              <g fill="url(#atlas-porcelain)" stroke="var(--rim)" stroke-width="2.4">
-                <path class="wing" d="M26 66C21 62 9 68 5 76 3 80 6 83 11 81 11 86 16 86 20 82 22 85 28 80 30 74Z"/>
-                <path class="wing right" d="M93 61C95 53 101 45 105 46 108 46 109 49 108 52 115 48 118 54 113 60 118 61 114 68 102 71L96 71Z"/>
-              </g>
-              <!-- A coral pin under the globe, with the equator wrapping around its crown. -->
-              <path d="M21 68C22 83 32 90 44 95 52 98 55 106 60 106S68 98 76 95C88 90 98 83 99 68Z" fill="url(#atlas-tip)" stroke="#e44223" stroke-width="2"/>
-              <path d="M60 26C36 26 19 41 19 62 19 83 36 93 60 93S101 83 101 62C101 41 84 26 60 26Z" fill="url(#atlas-sea)" stroke="var(--rim)" stroke-width="2.2"/>
-              <g fill="none" stroke="#cceaff" stroke-width="1.45" opacity=".53">
-                <path d="M30 38Q57 51 90 38M21 55Q59 71 99 55M22 74Q59 87 98 74"/>
-                <path d="M60 27C42 27 30 45 30 62S43 91 60 92C77 91 90 79 90 62S78 27 60 27ZM60 27C48 36 48 79 60 92 72 79 72 36 60 27Z"/>
-              </g>
-              <path d="M23 54C27 37 43 29 60 29 73 29 84 34 90 41 69 27 37 31 23 54Z" fill="#bde6ff" opacity=".65"/>
-              <path d="M32 41Q36 37 42 35" fill="none" stroke="white" stroke-width="3.3"/>
-              <path d="M44 92Q60 97 76 92C68 95 63 102 60 102S53 95 44 92Z" fill="#ff9868" opacity=".65"/>
-              <path d="M29 66C29 52 39 45 49 46 55 46 56 48 60 48S65 46 71 46C81 45 91 52 91 66 91 80 78 87 60 87S29 80 29 66Z" fill="url(#atlas-porcelain)" stroke="#143ca9" stroke-width="2"/>
-              <g fill="#ff8b82">
-                <ellipse cx="39" cy="73" rx="5.3" ry="3.1"/><ellipse cx="81" cy="73" rx="5.3" ry="3.1"/>
-              </g>
-              <g class="gaze">
-                <!-- Direct paths keep the blinks on the compositor in Chromium. -->
-                <g class="eye">
-                  <path d="M40 65C40 59.6 42.4 56.5 46 56.5S52 59.6 52 65 49.6 73 46 73 40 70.4 40 65Z" fill="url(#atlas-ink)"/>
-                  <circle cx="44.4" cy="60.8" r="2.35" fill="white"/><circle cx="48.4" cy="68.7" r="1.15" fill="#b5e8ff"/>
-                </g>
-                <g class="eye right">
-                  <path d="M68 65C68 59.6 70.4 56.5 74 56.5S80 59.6 80 65 77.6 73 74 73 68 70.4 68 65Z" fill="url(#atlas-ink)"/>
-                  <circle cx="72.4" cy="60.8" r="2.35" fill="white"/><circle cx="76.4" cy="68.7" r="1.15" fill="#b5e8ff"/>
-                </g>
-              </g>
-              <path class="squint" d="M40 66Q46 55 52 66M68 66Q74 55 80 66" fill="none" stroke="#12204a" stroke-width="3.8" opacity="0"/>
-              <path class="smile" d="M55.5 71Q60 77 64.5 71" fill="none" stroke="#12204a" stroke-width="2.8"/>
-              <!-- A two-tone compass rose balances on a short spindle. -->
-              <path d="M60 17V27" fill="none" stroke="var(--rim)" stroke-width="4"/>
-              <path d="M53 28Q54 23 60 23T67 28Q60 30 53 28Z" fill="#ffb645" stroke="#183d9d" stroke-width="1.5"/>
-              <g class="needle">
-                <path d="M39 16 60 10 81 16 60 22Z" fill="#f8fbff" stroke="var(--rim)" stroke-width="2.2"/>
-                <path d="M40 16H60V21Z" fill="#8cb8ff"/>
-                <path d="M60 10 81 16 60 22Z" fill="var(--coral)" stroke="#e5401c" stroke-width="1.6"/>
-                <path d="M60 11 78 16H60Z" fill="#ff9a64"/>
-                <circle cx="60" cy="16" r="4" fill="#ffc252" stroke="#183d9d" stroke-width="2"/>
-              </g>
-            </g>
-          </g>
-        </g>
-      </svg>
+    <button id="mascot" type="button" aria-label="Make Pip the fox hop" data-mood="idle">
+      <img class="hop tilt" src="mascot.svg" alt="">
     </button>
     <h1>The world in <em>5 MB.</em></h1>
   </div>
@@ -516,7 +425,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 </section>
 <div class="landing">
   <p>The world fits in a few megabytes because all the front doors in Paris can share one name and one outline. A lookup can take less than a millisecond because the letters you type or the square your photo lands in let you skip almost the whole map.</p>
-  <a class="primary" href="index.html">Try the workbench <span aria-hidden="true">→</span></a>
+  <a class="primary" href="playground.html">Try the playground <span aria-hidden="true">→</span></a>
 </div>
 </main>
 <script>

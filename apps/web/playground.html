@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>@geocodelm · Offline geocoding and autocomplete</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Find places, drop a pin, or geocode a spreadsheet locally. Inspect every download, persist packs in Cache API, and verify offline.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
+<script>
+if (location.protocol !== 'file:') {
+  document.head.insertAdjacentHTML('beforeend', '<link rel="modulepreload" href="geocodelm.js">')
+}
+</script>
+<style>
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#f7f8fa,#0c1018);--panel:light-dark(#fff,#141a25);
+  --ink:light-dark(#101727,#f1f5ff);--soft:light-dark(#525f75,#a8b5cc);
+  --line:light-dark(#dce1ea,#2c374b);--tint:light-dark(#edf2ff,#1c2a48);
+  --blue:light-dark(#204fe0,#90b3ff);--green:light-dark(#117354,#60dcaf);
+  --sea:light-dark(#ecf3ff,#101e38);--accent:#2554e8;--pin:#ff5529;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --lift:0 1px 3px #0714330b,0 6px 16px #07143306,0 20px 45px -24px #07143330;
+  --pad:clamp(18px,2.3vw,32px);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;scroll-padding-top:24px
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body,h1,h2,h3,p,ul,pre{margin:0}
+body{color:var(--ink);background:var(--paper);overflow-wrap:anywhere}
+main,nav,footer{width:min(1168px,92%);margin:auto}
+a{color:inherit;text-underline-offset:4px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,.pick{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 13px;font-size:14px;font-weight:550}
+button,.pick{transition:scale .12s cubic-bezier(.2,0,0,1)}
+button:active:not(:disabled){scale:.96}
+button:hover:not(:disabled),.pick:hover,select:hover{border-color:var(--blue);color:var(--blue)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+small,.note{color:var(--soft);font-size:14px}
+code,pre{font-family:var(--mono)}
+h1,h2,h3,.brand,#card strong{letter-spacing:-.05em;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(54px,6.3vw,90px);letter-spacing:-.042em;font-weight:600;word-spacing:.05em}
+h1 em{font:italic 1.075em/.95 Georgia,"Times New Roman",serif;color:var(--blue);letter-spacing:-.055em}
+h2{font-size:clamp(34px,3.5vw,48px);font-weight:600;margin-bottom:25px}
+h3{font-size:21px;margin-bottom:8px}
+nav,.brand,.links,.row,.tabs,.readout,.controls,.headline,.chips,.util-actions,.modes,.mode,.privacy,.annotation{display:flex;align-items:center}
+nav{justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--line)}
+nav a{text-decoration:none}
+.brand{gap:9px;font-size:24px;font-weight:700}
+.globe{width:31px;height:31px;fill:none;stroke:currentColor;stroke-width:1.8}
+.links{gap:clamp(14px,2.4vw,32px);font-size:14px;font-weight:550}
+.links a:hover{color:var(--blue)}
+#theme{display:grid;place-items:center;padding:7px;border-radius:50%;background:transparent}
+svg{flex:none;display:block}
+.intro{padding:clamp(26px,2.4vw,38px) 0 26px;text-align:center}
+.intro-title{display:flex;justify-content:center;align-items:center;gap:clamp(10px,1.15vw,18px)}
+#mascot{position:relative;isolation:isolate;flex:none;width:clamp(76px,7.2vw,100px);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
+#mascot img{display:block;width:100%;transition:transform .15s ease}
+#mascot:hover .tilt{transform:rotate(4deg)}
+#mascot[data-mood=searching] img{animation:seek .85s ease-in-out infinite}
+#mascot[data-mood=happy] .hop{transform-origin:center bottom;animation:hop .68s ease-in-out forwards}
+#mascot[data-mood=happy]::after{
+  content:"";position:absolute;inset:84% 17% 0;border:2px solid var(--pin);box-shadow:0 0 0 3px var(--blue);
+  border-radius:50%;opacity:0;animation:ping .62s .1s ease-out forwards
+}
+#mascot[data-mood=offline]::before{
+  content:"";position:absolute;z-index:-1;inset:-5%;border-radius:50%;opacity:.35;
+  background:radial-gradient(closest-side,var(--green) 50%,transparent);animation:glow 3.2s ease-in-out infinite
+}
+#mascot[data-mood=confused] .tilt{transform:rotate(-7deg)}
+#mascot[data-mood=confused]::after{
+  content:"?";position:absolute;top:4%;right:0;width:25%;aspect-ratio:1;display:grid;place-items:center;
+  background:var(--blue);color:var(--paper);border-radius:50%;font:bold 16px/1 var(--mono);animation:seek 2s ease-in-out infinite
+}
+@keyframes seek{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@keyframes hop{
+  15%{transform:scale(1.08,.9)}
+  43%{transform:translateY(-15px) scale(.97,1.05) rotate(6deg)}
+  70%{transform:scale(1.06,.93)}
+  85%{transform:translateY(-3px)}
+}
+@keyframes ping{from{transform:scale(.25);opacity:.85}to{transform:scale(1.45);opacity:0}}
+@keyframes glow{50%{transform:scale(1.1);opacity:.52}}
+.intro p{max-width:655px;margin:16px auto 0;font-size:clamp(17px,1.4vw,20px);color:var(--soft);letter-spacing:-.016em;text-wrap:balance}
+.bench,.calc-card,.bundle,.code,.matrix{border:1px solid var(--line);background:var(--panel);border-radius:18px}
+.bench{box-shadow:var(--lift)}
+.modes{padding:0 var(--pad);gap:30px;border-bottom:1px solid var(--line)}
+.mode{position:relative;gap:9px;padding:19px 0;border:none;border-radius:0;background:none;color:var(--soft);font-weight:600;font-size:15px}
+.mode[aria-selected=true]{color:var(--blue)}
+.mode[aria-selected=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
+.privacy{gap:7px;margin-left:auto;color:var(--green);font:550 12px var(--mono);white-space:nowrap}
+.privacy::before,#cacheState::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%}
+.privacy::before{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 10%,transparent)}
+.workspace{display:grid;grid-template-columns:41% 1fr;grid-template-rows:auto 1fr}
+#picker,#gps{padding:var(--pad) var(--pad) 0}
+.search{position:relative;z-index:4}
+form{display:flex;align-items:center;background:var(--panel);border:1px solid light-dark(#b9c5d9,#55627c);border-radius:13px;padding:5px 5px 5px 15px;gap:12px;box-shadow:0 2px 4px #07143308}
+form:focus-within{box-shadow:0 0 0 3px var(--tint);border-color:var(--blue)}
+form svg{color:var(--soft)}
+#text{width:100%;height:42px;font-size:18px;border:0;outline:none;background:none;padding:0}
+.primary,form button{background:var(--accent);border:0;color:white;font-weight:600}
+.primary:hover:not(:disabled),form button:hover:not(:disabled){background:#163fc2;color:white}
+form button{min-height:42px;padding:0 20px;flex:none}
+.controls,.chips,.util-actions,.annotation,.row,.tabs{gap:8px;flex-wrap:wrap}
+.controls{margin-top:14px}
+.controls select,#near{padding:7px 9px;font-size:13px}
+#scope{width:119px}
+#near[aria-pressed=true],#gps [aria-pressed=true]{color:var(--blue);border-color:var(--blue);background:var(--tint)}
+.chips{gap:6px;margin-top:16px}
+.kicker,#card .row,.readout small,.metric span{font:550 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--soft)}
+.chips button{padding:5px 6px;border-radius:6px;font-size:12px;font-weight:500;border-color:transparent;background:var(--paper)}
+#list{position:absolute;top:calc(100% + 7px);width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:min(435px,55vh);box-shadow:var(--lift);overscroll-behavior:contain}
+[role=option]{display:flex;align-items:center;gap:9px;cursor:pointer;padding:10px 14px;border-bottom:1px solid var(--line)}
+[role=option]:last-child{border:0}
+[role=option]:is(:hover,[aria-selected=true]),mark,.tag,.timezone,.iso{background:var(--tint)}
+[role=option]>div{flex:1}
+[role=option] b,[role=option] small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[role=option] b{font-weight:450}
+[role=option] b mark{font-weight:700;border-radius:3px;padding:0 1px}
+mark,.tag,.timezone,.iso{color:var(--blue)}
+.tag,.iso,.timezone,.dist,.status-pill{display:inline-block;padding:3px 7px;border-radius:5px;white-space:nowrap;flex:none}
+.iso,.timezone,.dist,.status-pill,[role=option] .tag{font:12px var(--mono)}
+.dist,.status-pill.is-exact{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+.status-pill.is-fuzzy{color:light-dark(#9a5b00,#f5b963);background:color-mix(in srgb,currentColor 14%,transparent)}
+.status-pill.is-miss{color:var(--soft);background:var(--paper)}
+.zero-sent{color:var(--green)}
+#hint{padding:12px}
+#gps p{font-size:15px;color:var(--soft)}
+.geo-tools{display:grid;gap:8px;margin-top:13px}
+.geo-drop{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px dashed var(--soft);border-radius:10px;background:var(--paper);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}
+.geo-drop:hover,.geo-drop.over{border-color:var(--blue);background:var(--tint)}
+.geo-drop:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.geo-drop:has(input:disabled){opacity:.55;cursor:default}
+.geo-drop input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.geo-drop input:disabled{cursor:default}
+.geo-drop-copy{display:grid;gap:1px;min-width:0}
+.geo-drop-copy b{font-size:13px;font-weight:600}
+.geo-drop-copy small{font:11px/1.4 var(--mono);color:var(--green)}
+.geo-drop .pick{padding:5px 9px;font-size:12px;flex:none}
+#sampleGpx{width:100%;font-size:13px;padding:8px 12px}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#presets button{text-align:left;font-size:13px}
+#presets small{display:block;font:11px/1.5 var(--mono);margin-top:5px}
+#card{grid-column:1;margin:20px var(--pad) var(--pad);border-top:1px solid var(--line);padding-top:21px;overflow-wrap:anywhere}
+#card[aria-busy=true]::after{content:"Looking up…";display:block;margin-top:6px;font-size:14px}
+#card strong{display:block;font-size:32px;margin:12px 0 4px;font-weight:600}
+#card small{display:block;font-size:15px}
+#card .row{gap:12px;letter-spacing:.04em}
+#card .coords{font:13px/1.6 var(--mono);margin-top:15px;display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px}
+#card .sights{display:block;margin-top:14px;font-size:13px}
+#card ul{list-style:none;padding:0;font-size:13px}
+#card li{display:flex;gap:10px;justify-content:space-between;margin-top:4px}
+#card li span{flex:none;color:var(--soft)}
+.map{position:relative;isolation:isolate;grid-column:2;grid-row:1/3;background:var(--sea);min-height:378px;overflow:hidden;border-left:1px solid var(--line)}
+.map:not(.live){background:url(world.png) center/100% auto no-repeat var(--sea)}
+.map:not(.live) :is(canvas,#pin){pointer-events:none}
+.map:not(.live) .zoom,.static :is(.readout,.util-actions,details,#suggestTime){display:none}
+.static .annotation{margin:0}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#pin{user-select:none;position:absolute;width:31px;height:41px;transform:translate(-50%,-98%);cursor:grab;touch-action:none;filter:drop-shadow(0 3px 3px #102e3b33);z-index:1}
+#pin:active{cursor:grabbing}
+#pin svg{width:100%;height:100%;fill:var(--pin);stroke:white;stroke-width:2}
+#pin span{position:absolute;bottom:112%;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:165px;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13px;background:#111c34;color:white;padding:4px 11px;border-radius:6px}
+#pin span:empty{display:none}
+.zoom{position:absolute;bottom:17px;right:17px;display:grid;border-radius:10px;overflow:hidden;background:var(--panel);box-shadow:0 1px 5px #0c256026,0 0 0 1px #0c256014}
+.zoom button{padding:0;width:36px;height:36px;font-size:21px;font-weight:500;border:0;border-radius:0;background:none}
+.zoom button+button{border-top:1px solid var(--line)}
+.zoom svg{width:19px;height:19px;margin:auto}
+.compass{position:absolute;right:14px;top:18px;width:43px;color:var(--ink);pointer-events:none}
+#scale{position:absolute;bottom:16px;left:16px;text-align:center;font:550 11px var(--mono);background:var(--panel);border:solid currentColor;border-width:0 2px 2px;padding:2px;white-space:nowrap;pointer-events:none}
+.telemetry{padding:17px var(--pad);border-top:1px solid var(--line)}
+.readout{gap:16px 28px;flex-wrap:wrap}
+.readout>div{display:grid;gap:4px}
+.readout output,#packs,.annotation,details{font:12px/1.5 var(--mono)}
+#packs{display:flex;gap:6px;flex-wrap:wrap}
+#packs span{color:var(--blue)}
+#offline{background:var(--ink);color:var(--panel);border:none;padding:10px 16px;margin-left:auto}
+#offline:hover{color:var(--panel);opacity:.88}
+#badge,#cacheState{color:var(--green);font-size:13px}
+#cacheState::before{margin-right:6px}
+.annotation{gap:8px 16px;color:var(--soft);margin-top:14px}
+.util-actions{margin-left:auto}
+.pill-btn,details summary{font:inherit;color:var(--soft);padding:5px 0;cursor:pointer;background:none;border:none;text-decoration:underline;text-underline-offset:4px}
+#warmCountry{color:var(--blue)}
+#ledger{white-space:pre-wrap;padding:10px 0}
+.band{margin-top:clamp(64px,7vw,100px)}
+.kicker{display:block;color:var(--blue);margin-bottom:12px}
+.matrix{overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:18px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.provider{display:none}
+.matrix table{table-layout:fixed;font-size:15px}
+.matrix thead th{vertical-align:middle}
+.matrix :is(td,th){vertical-align:top}
+.matrix tr:last-child>*{border-bottom:0}
+.matrix thead th{border-bottom:1px solid var(--line)}
+.matrix th:first-child{width:21%}
+.matrix tr>:nth-child(2){background:var(--tint);width:32%}
+.matrix td{color:var(--soft)}
+.matrix td b,.matrix td code{display:block;margin-bottom:4px;color:var(--ink);font-weight:600}
+.matrix td code{color:var(--blue);font-size:14px}
+.bundles,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bundle{padding:24px;display:flex;flex-direction:column;gap:14px}
+.bundle h3{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;font:600 19px var(--mono);margin:0}
+.bundle h3 span{color:var(--blue);font:14px var(--mono);letter-spacing:0}
+.bundle p,.band>p,.metric p{color:var(--soft)}
+.install{margin-top:auto;display:flex;align-items:center;justify-content:space-between;text-align:left;font:13px/1.6 var(--mono);background:var(--paper);gap:8px;overflow-wrap:anywhere}
+.architecture{margin-top:20px;max-width:95ch}
+#batch{padding:var(--pad)}
+.headline{justify-content:space-between;gap:16px;align-items:stretch;flex-wrap:wrap}
+.headline>div{flex:1 1 380px}
+textarea{display:block;width:100%;resize:vertical;margin-top:10px;border-radius:10px;padding:12px;background:var(--paper);border:1px solid var(--line);font:14px/1.6 var(--mono)}
+#drop{padding:20px;border:1px dashed var(--soft);border-radius:12px;display:grid;gap:9px;align-content:center;text-align:center;justify-items:center;position:relative;flex:1 1 240px}
+#drop.over,#drop:focus-within{outline:3px solid var(--blue)}
+#file{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#fileName{overflow-wrap:anywhere;max-width:100%}
+#settings{margin-top:20px}
+#settings label{display:grid;gap:5px;font-size:14px;font-weight:550;max-width:100%}
+#settings .row{align-items:end;gap:12px}
+#settings select{width:155px;max-width:100%}
+#settings input{accent-color:var(--blue);height:35px;margin:0}
+progress{display:block;width:100%;height:6px;accent-color:var(--blue);margin:20px 0 8px}
+#report{margin-top:12px;font-size:14px}
+#results{margin-top:16px}
+#preview{max-height:320px;overflow:auto;margin-top:12px}
+#preview th{position:sticky;top:0;background:var(--paper);z-index:1}
+#preview table{table-layout:fixed}
+#preview :is(th,td){padding:11px 10px}
+#preview th:nth-child(1){width:19%}
+#preview th:nth-child(2){width:28%}
+#preview th:nth-child(3){width:16%}
+#preview th:nth-child(4){width:17%}
+#preview th:nth-child(5){width:20%}
+#preview td:nth-child(4){font:12px var(--mono);color:var(--soft)}
+#preview .timezone,#preview .status-pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+#download{margin-left:auto}
+.tabs{gap:6px;margin:20px 0 14px}
+.tabs button{background:transparent;border:1px solid transparent;padding:8px 7px;font-size:13px}
+.tabs [aria-selected=true]{background:var(--tint);color:var(--blue)}
+.code,.split{display:grid;grid-template-columns:1fr 1fr;gap:24px 4vw}
+.code{gap:0;overflow:hidden}
+.code article+article{border-left:1px solid var(--line)}
+.code .row{padding:12px 18px;justify-content:space-between;border-bottom:1px solid var(--line);min-height:58px;font-size:14px}
+.code button{padding:5px 10px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:410px;padding:20px;font:14px/1.7 var(--mono);tab-size:2}
+#snippet{color:var(--blue)}
+.metrics{grid-template-columns:repeat(4,1fr);gap:18px;border-block:1px solid var(--line);padding-block:26px;margin-bottom:18px}
+.metric b{display:block;font-size:34px;letter-spacing:-.05em;margin-bottom:4px}
+.metric p{font-size:14px}
+.calc-card{padding:var(--pad);align-self:start}
+.calc-head,.cost-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.calc-head output{font:600 21px var(--mono);letter-spacing:-.04em}
+#volume{width:100%;accent-color:var(--blue);height:28px;margin:18px 0 10px;cursor:pointer}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.ticks button{padding:6px 2px;font:12px var(--mono);border-radius:6px}
+.ticks button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#costSavings{margin-top:22px;color:var(--green);font-weight:550;font-size:15px}
+.cost-list{display:grid;gap:18px}
+.cost-row.ours{color:var(--blue)}
+.cost-top small{display:block;font-size:13px;margin-top:2px}
+.cost-top output{flex:none;font:550 16px var(--mono);white-space:nowrap}
+.cost-track{height:5px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
+.cost-fill{height:100%;background:var(--soft);border-radius:99px;transition:width .15s ease-out}
+.cost-row.ours .cost-fill{background:var(--blue);min-width:5px}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
+@media(max-width:1050px){
+  .workspace{grid-template-columns:46% 1fr}
+  .modes{gap:20px}
+  .readout{gap:12px 18px}
+  .annotation{gap:8px 14px}
+  .metrics{grid-template-columns:1fr 1fr}
+  .bundle h3{font-size:17px}
+  .code,.split{grid-template-columns:1fr}
+  .code article+article{border-left:none;border-top:1px solid var(--line)}
+}
+@media(max-width:850px){
+  .workspace,.bundles{grid-template-columns:1fr}
+  .map{grid-column:1;grid-row:2;min-height:310px;border:0;border-block:1px solid var(--line)}
+  #picker,#gps{padding-bottom:var(--pad)}
+  #card{border:0;margin-top:0}
+  #card strong{font-size:26px}
+  .mode{font-size:14px;gap:6px}
+  .links{gap:16px}
+  .matrix table,.matrix tbody,.matrix tr,.matrix td,.matrix th{display:block}
+  .matrix thead{display:none}
+  .matrix tr{padding:16px}
+  .matrix tr+tr{border-top:1px solid var(--line)}
+  .matrix tr>:is(td,th):nth-child(n){width:100%;border:0;padding:8px;border-radius:8px}
+  .matrix th{font-size:18px;letter-spacing:-.025em}
+  .matrix .provider{display:inline;font-weight:600;color:var(--ink)}
+}
+@media(max-width:660px){
+  :root{--pad:16px}
+  nav{padding:15px 0}
+  .brand{font-size:20px;gap:6px}.brand .globe{height:26px;width:26px}
+  .links{gap:13px;font-size:13px}.links a:nth-child(1),.links a:nth-child(3){display:none}
+  .intro{padding:16px 0 20px}
+  .intro-title{flex-direction:column;gap:6px}
+  h1{font-size:clamp(34px,10.35vw,58px)}
+  .intro p{font-size:16px;line-height:1.45;margin-top:12px}
+  .modes{gap:0;justify-content:space-between;padding-inline:14px}
+  .mode{font-size:13px;padding:14px 0;gap:5px}
+  .mode svg{width:16px}
+  .long{display:none}
+  #scale{left:50%;transform:translateX(-50%)}
+  .privacy{position:absolute;left:10px;bottom:10px;z-index:1;background:var(--panel);padding:5px 9px 5px 12px;border-radius:6px;font-size:11px}
+  .bench{position:relative}
+  .modes .privacy{display:none}
+  .map{min-height:216px}
+  .compass{left:9px;top:11px;width:34px}
+  .zoom{right:10px;bottom:10px}
+  .zoom button{width:32px;height:32px}
+  #pin{width:24px;height:32px}
+  #pin span{font-size:12px;padding:2px 7px}
+  form{gap:8px;padding-left:12px}form button{padding:0 16px}
+  #text,form button{min-height:36px;height:36px;font-size:16px}
+  #scope{width:107px}
+  .controls{gap:6px;margin-top:10px}.controls select,#near{font-size:12px;padding:6px}
+  .chips{gap:5px;margin-top:10px}.chips button{font-size:12px;padding:4px 8px}
+  #list{max-height:45vh}
+  [role=option]{gap:6px;padding:9px 10px}
+  [role=option] :is(.tag,.iso,.dist){font-size:11px;padding:2px 5px}
+  #card{padding-top:16px}
+  #card strong{font-size:24px;margin-top:7px}
+  #card .coords{margin-top:8px;font-size:12px}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:12px 6px}
+  .readout .files,#badge{grid-column:1/-1}
+  .annotation{gap:4px 10px}
+  #offline{padding:9px 10px;font-size:13px}
+  .util-actions{margin:0;gap:16px}
+  .bundle{padding:17px}.install{font-size:12px;padding:9px}
+  .calc-head{font-size:14px}.calc-head output{font-size:17px}
+  .ticks button{font-size:11px}
+  .metric b{font-size:28px}
+  .cost-top output{font-size:14px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .tabs button{font-size:12px;padding:7px 1px}.code pre{font-size:12px;padding:14px}
+  #settings select{width:130px}
+  #preview thead{display:none}
+  #preview tr{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;gap:4px 8px}
+  #preview td{padding:0;border:none}
+  #preview td:nth-child(1){grid-column:1;grid-row:1;font-weight:700}
+  #preview td:nth-child(3){grid-column:2;grid-row:1;justify-self:end}
+  #preview td:nth-child(2){grid-column:1/-1;grid-row:2;color:var(--soft);font-size:14px}
+  #preview td:nth-child(4){grid-column:1;grid-row:3;font:12px var(--mono);color:var(--soft)}
+  #preview td:nth-child(5){grid-column:2;grid-row:3;justify-self:end}
+  #download{margin:0}
+}
+@media(min-width:661px){.map .privacy{display:none}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  #mascot:active{scale:1}
+  #mascot:hover .tilt{transform:none}
+}
+</style>
+</head>
+<body id="top">
+<nav>
+  <a class="brand" href="index.html"><img class="globe" src="pin.svg" alt="">geocodelm</a>
+  <div class="links"><a href="#compare">Compare</a><a href="#packages">Packages</a><a href="#pricing">Pricing</a><a href="#playground">Code</a>
+    <a href="how-it-works.html" aria-label="How it works" title="How it works" style="display:flex;align-items:center;gap:6px;min-height:35px"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/></svg><span class="long">How it works</span></a>
+    <button id="theme" aria-label="Toggle dark mode"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+  </div>
+</nav>
+<main>
+<header class="intro">
+  <div class="intro-title">
+    <button id="mascot" type="button" aria-label="Make Pip the fox hop" data-mood="idle">
+      <img class="hop tilt" src="mascot.svg" alt="">
+    </button>
+    <h1>Geocoding, <em>offline.</em></h1>
+  </div>
+  <p>Autocomplete, forward and reverse geocoding with IANA timezones. Keystrokes stay on your device. Every local lookup costs $0.</p>
+</header>
+<section class="bench" aria-label="Live offline workbench">
+  <div class="modes" role="tablist" aria-label="Workbench">
+    <button class="mode" id="pickerTab" role="tab" aria-selected="true" aria-controls="picker"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>Location<span class="long"> picker</span></span></button>
+    <button class="mode" id="gpsTab" role="tab" aria-selected="false" aria-controls="gps" tabindex="-1"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span><span class="long">Offline </span>Reverse</span></button>
+    <button class="mode" id="batchTab" role="tab" aria-selected="false" aria-controls="batch" tabindex="-1"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg><span>Batch<span class="long"> CRM enrich</span></span></button>
+    <span class="privacy" role="status" title="Only static assets download. Queries stay on this device.">0 B sent</span>
+  </div>
+  <div class="workspace" id="workspace">
+    <div id="picker" role="tabpanel" aria-labelledby="pickerTab">
+    <div class="search">
+      <form id="ask">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
+        <input id="text" aria-label="Place to find" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" value="Tokyo" placeholder="City, postcode, script or sight" autocomplete="off" spellcheck="false">
+        <button>Find</button>
+      </form>
+      <div id="list" role="listbox" aria-label="Place suggestions" hidden></div>
+    </div>
+    <div class="controls">
+      <select id="scope" aria-label="Country scope"><option value="">All countries</option></select>
+      <select id="kind" aria-label="Kind filter"><option value="">All kinds</option><option value="town">Towns</option><option value="sight">Sights</option><option value="postcode">Postcodes</option></select>
+      <button id="near" aria-pressed="false" title="Rank places near the pin">Near pin</button>
+    </div>
+    <div class="chips" aria-label="Try examples">
+      <button type="button" data-mode="suggest" title="Typo-tolerant typeahead → San Francisco">San Frans</button>
+      <button title="City and state">Springfield, IL</button>
+      <button title="Tokyo in Japanese">東京</button>
+      <button title="Landmark">Eiffel Tower</button>
+      <button title="Try a non-place">Audi 80331</button>
+    </div>
+    </div>
+    <div id="gps" role="tabpanel" aria-labelledby="gpsTab" hidden>
+      <p>Click the map, drag the pin, or drop a photo or GPX track. 0.01 ms per lookup on a warm map.</p>
+      <div class="geo-tools">
+        <label id="geoDrop" class="geo-drop">
+          <span class="geo-drop-copy"><b>Drop JPEG or GPX</b><small>On device · 0 B uploaded</small></span>
+          <span class="pick">Choose file</span>
+          <input id="geoFile" type="file" accept=".jpg,.jpeg,.gpx,image/jpeg,application/gpx+xml" aria-label="Drop a JPEG photo or GPX track (stays on device, 0 B uploaded)">
+        </label>
+        <button type="button" id="sampleGpx">Load sample GPX route</button>
+      </div>
+      <div id="presets">
+        <button data-point="35.6586,139.7454">Tokyo EXIF photo<small>35.6586, 139.7454</small></button>
+        <button data-point="51.5007,-0.1246">London fleet ping<small>51.5007, −0.1246</small></button>
+        <button data-point="28.1235,-15.4363">Canary Islands coast<small>28.1235, −15.4363</small></button>
+        <button data-point="33.451,-111.962">Phoenix, AZ border<small>33.4510, −111.9620</small></button>
+      </div>
+    </div>
+<div class="map" id="map">
+  <canvas id="world" aria-label="World map. Click to reverse geocode or drag to pan."></canvas>
+  <div id="pin" hidden title="Drag to reverse geocode"><span></span><svg viewBox="0 0 32 42"><path d="M16 41C13 34 1 25 1 16a15 15 0 0 1 30 0C31 25 19 34 16 41Z"/><circle cx="16" cy="16" r="5" fill="white"/></svg></div>
+  <svg class="compass" viewBox="-36 -48 72 84" fill="none" stroke="currentColor" aria-hidden="true">
+    <text x="0" y="-35" font-size="12" font-weight="800" fill="currentColor" stroke="none" text-anchor="middle">N</text>
+    <circle r="22"/><circle r="25" stroke-dasharray="1 3"/>
+    <path fill="#fffdf6" d="M0-32 5-5 30 0 5 5 0 30 -5 5 -30 0 -5-5Z"/>
+    <path fill="currentColor" d="M0 0 30 0 5 5ZM0 0 0 30 -5 5ZM0 0 -30 0 -5-5Z"/>
+    <path d="M0 0 0-32 5-5Z" fill="var(--pin)"/><circle r="3" fill="currentColor"/>
+  </svg>
+  <div id="scale" hidden></div>
+  <span class="privacy">0 B sent</span>
+  <div class="zoom">
+    <button id="closer" aria-label="Zoom in">+</button><button id="wider" aria-label="Zoom out">−</button>
+    <button id="all" aria-label="Show the whole world"><svg class="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/></svg></button>
+  </div>
+</div>
+
+    <div id="card" role="status"></div>
+  </div>
+<section id="batch" role="tabpanel" aria-labelledby="batchTab" hidden>
+  <div class="headline">
+    <div>
+      <div class="row">
+        <select id="format" aria-label="Pasted row format"><option value="text">Free text</option><option value="fields">City, region, postcode, country</option><option value="csv">CSV with headers</option></select>
+        <button id="sample">Load 250-row benchmark</button>
+      </div>
+      <textarea id="paste" aria-label="Locations, one per line" rows="4" placeholder="One location per line" spellcheck="false">San Francisco, CA
+San Fransico, CA
+Tokyo, Japan
+London, UK
+94105, US
+N/A
+Remote</textarea>
+    </div>
+    <label id="drop"><b id="fileName">Drop CSV or JSONL</b><span class="pick">Choose file</span><input id="file" type="file" accept=".csv,.jsonl,.ndjson" aria-label="Choose CSV or JSONL"></label>
+  </div>
+  <div id="settings" hidden>
+    <div class="row">
+      <label>Location<select id="location"></select></label>
+      <label>Country (optional)<select id="country"></select></label>
+      <label><span>Min. confidence <output id="threshold">0.20</output></span><input id="minimum" type="range" min="0.05" max="0.90" step="0.01" value="0.20"></label>
+      <button class="primary" id="run">Run batch</button><button id="cancel" hidden>Cancel</button>
+    </div>
+    <progress id="progress" value="0" max="1" aria-label="Rows geocoded"></progress>
+  </div>
+  <p id="report" role="status"></p>
+  <output id="speed" class="kicker"></output>
+  <div id="results" hidden>
+    <div class="row"><select id="filter" aria-label="Preview filter"><option>All</option><option>Matched</option><option>Unmatched</option></select>
+      <small id="showing"></small><button id="download" disabled>Download enriched CSV</button></div>
+    <div id="preview" tabindex="0"><table><thead><tr><th>Input</th><th>Normalized place</th><th>Status</th><th>Coordinates</th><th>Timezone</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<div class="telemetry">
+  <div class="readout">
+    <div><small>Elapsed</small><output id="elapsed">—</output></div>
+    <div><small>Downloaded</small><output id="bytes">—</output></div>
+    <div class="files"><small>Loaded packs</small><div id="packs"></div></div>
+    <span id="cacheState"></span>
+    <span id="badge" hidden>Offline mode active</span>
+    <button id="offline" aria-pressed="false">Go offline</button>
+  </div>
+  <div class="annotation">
+    <span id="suggestTime">&lt;3 ms p95 autocomplete</span>
+    <span id="mapStatus">Loading the 2 MB map…</span>
+    <div class="util-actions">
+      <button type="button" id="warmCountry" class="pill-btn" hidden></button>
+      <button type="button" id="clearCache" class="pill-btn" title="Evict downloaded packs from memory and browser Cache API">Clear cache</button>
+    </div>
+    <details><summary>Download details</summary><div id="ledger"></div></details>
+  </div>
+</div>
+</section>
+<section class="band" id="compare">
+  <span class="kicker">01 / Compare</span>
+  <h2>When to reach for @geocodelm</h2>
+  <div class="matrix">
+    <table>
+      <thead><tr><th>Use case</th><th>@geocodelm · $0 locally</th><th>Google Maps Geocoding / Places</th><th>Mapbox Geocoding v6</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Telemetry, photos &amp; offline mobile apps</th>
+          <td><code>@geocodelm/reverse</code>5.01 MB for offline locality and timezone. 0.008 ms p95, 99.7% held accuracy.</td>
+          <td>Send coordinates for a street address. Time Zone is a separate API.</td>
+          <td>Send coordinates for address and street detail.</td></tr>
+        <tr><th scope="row">Location pickers &amp; “near me” filters</th>
+          <td><code>@geocodelm/autocomplete</code>659 KB, &lt;3 ms p95. Handles typos without sending keystrokes.</td>
+          <td>Places covers businesses. Place Details Pro starts at $17 per 1,000 paid calls. Session costs depend on the fields requested.</td>
+          <td>Autocomplete sends each prefix as a billable request.</td></tr>
+        <tr><th scope="row">Batch CRM, analytics &amp; ETL</th>
+          <td><code>@geocodelm/forward + @geocodelm/data</code>Keep results permanently. Process 1,000+ structured rows/sec with <code style="display:inline">matchCode</code> and timezone.</td>
+          <td>Standard geocoding terms generally limit coordinate caching to 30 days for batch use.</td>
+          <td>Permanent starts at $5 per 1,000. Temporary results can’t be stored.</td></tr>
+        <tr><th scope="row">Mixed map search</th>
+          <td><code>@geocodelm/forward</code>Smart Hybrid answered 185 of 200 searches locally (92.5%) in a country-hinted replay. It escalates street numbers, misses and low-confidence matches.</td>
+          <td>Escalate street numbers to Google Geocoding.</td>
+          <td>Escalate to v6 and keep the same GeoJSON response shape.</td></tr>
+        <tr><th scope="row">Courier verification &amp; restaurant search</th>
+          <td><b>Use a specialist.</b>A locality match can’t verify a delivery address or tell you which restaurants are open.</td>
+          <td>Use Google Address Validation or Smarty for delivery, and Places for restaurants.</td>
+          <td>Use v6 for address points and Mapbox Search Box for commercial POIs.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="band" id="packages">
+  <span class="kicker">02 / Packages</span>
+  <h2>Install what you need.</h2>
+  <div class="bundles">
+    <article class="bundle">
+      <h3>@geocodelm/autocomplete<span>669 KB</span></h3>
+      <p>35,000 places and landmarks. Standalone, multilingual suggestions with IANA timezones. MapLibre and Leaflet adapters. Zero network calls.</p>
+      <button class="install" aria-label="Copy install command for @geocodelm/autocomplete"><span>bun add @geocodelm/autocomplete</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+    </article>
+    <article class="bundle">
+      <h3>@geocodelm/reverse<span>5.05 MB</span></h3>
+      <p>Turn GPS coordinates into a locality and IANA timezone. Tag photos and telemetry offline with a standalone map. Zero network calls.</p>
+      <button class="install" aria-label="Copy install command for @geocodelm/reverse"><span>bun add @geocodelm/reverse</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+    </article>
+    <article class="bundle">
+      <h3>@geocodelm/forward<span>4.95 MB</span></h3>
+      <p>Cities, regions and countries work offline. Fetch country packs on demand for finer detail. Use <code>geocode(string | StructuredQuery)</code> for both input formats.</p>
+      <button class="install" aria-label="Copy install command for @geocodelm/forward"><span>bun add @geocodelm/forward</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+    </article>
+    <article class="bundle">
+      <h3>@geocodelm/data<span>46.7 MB · optional</span></h3>
+      <p>All 250 Brotli-only (.br) packs for air-gapped Node, Bun, Docker and CLI jobs. The forward package detects them automatically.</p>
+      <button class="install" aria-label="Copy install command for @geocodelm/data"><span>bun add @geocodelm/data</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
+    </article>
+  </div>
+  <p class="architecture">Each country pack is at most 976 KB with Brotli. Workers can read packs directly from <code>env.GEOCODELM_R2</code>. To run without R2 on Cloudflare Workers Paid, deploy a standalone Worker with its model and time zones bundled in. The forward Worker is 9.40 MB gzipped and the reverse Worker is 5.10 MB.</p>
+</section>
+<section class="band" id="pricing">
+  <span class="kicker">03 / 2026 pricing</span>
+  <h2>What would your lookups cost?</h2>
+  <div class="split">
+    <div class="calc-card">
+      <div class="calc-head"><b>Monthly lookups</b><output id="volumeLabel">100k / mo</output></div>
+      <input id="volume" type="range" min="0" max="5" step="1" value="1" aria-label="Monthly geocoding lookups">
+      <div class="ticks" id="volumeTicks" role="group" aria-label="Preset monthly lookup volumes"></div>
+      <div id="costSavings" role="status"></div>
+    </div>
+    <div class="cost-list" aria-label="Monthly cost comparison">
+      <div class="cost-row ours">
+        <div class="cost-top"><div><b>@geocodelm</b> <small>Local lookups</small></div><output id="costGeocodelm">$0 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barGeocodelm" style="width:1%"></div></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-top"><div><b>Google Geocoding API</b> <small>Essentials · 10k free, then $5 to $0.38 / 1k</small></div><output id="costGoogle">$450 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barGoogle" style="width:90%"></div></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-top"><div><b>Mapbox Geocoding v6</b> <small>Permanent v6 · $5/1k to 500k, $4/1k to 1M, then custom</small></div><output id="costMapbox">$500 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barMapbox" style="width:100%"></div></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-top"><div><b>OpenCage</b> <small>Published monthly plans (evenly distributed daily traffic)</small></div><output id="costOpencage">$50 / mo</output></div>
+        <div class="cost-track"><div class="cost-fill" id="barOpencage" style="width:10%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note architecture">Monthly USD estimates for geocoding, excluding hosting and hybrid requests. Compare <a href="https://developers.google.com/maps/billing-and-pricing/pricing">Google Essentials</a>, <a href="https://www.mapbox.com/pricing">Mapbox Permanent</a> and <a href="https://opencagedata.com/pricing">OpenCage</a> at evenly distributed daily volume. <a href="https://cloud.google.com/maps-platform/terms/maps-service-terms">Google’s caching terms</a> vary by use case.</p>
+</section>
+<section class="band" id="accuracy">
+  <span class="kicker">04 / Benchmarks</span>
+  <h2>Accuracy on held-out data</h2>
+  <div class="metrics">
+    <div class="metric"><span>Reverse · locality</span><b>99.7%</b><p>Population-weighted accuracy. This demo uses the lighter 2 MB map at 99.4%.</p></div>
+    <div class="metric"><span>IANA timezone</span><b>99.98%</b><p>Across 237,941 GeoNames cities in 13.1 KB Brotli (0.0005 ms p95, coordinates-only or with region).</p></div>
+    <div class="metric"><span>Forward · sealed</span><b>98.2%</b><p>Overture address localities with a country supplied.</p></div>
+    <div class="metric"><span>Ambiguous names</span><b>50 / 51</b><p>Namesake cases passed. Autocomplete returned 0% duplicate hits.</p></div>
+  </div>
+  <p class="note">Against Nominatim, @geocodelm resolved 413 vs 422 of 500 Bing queries, 1,302 vs 1,015 of 1,393 real searches, and 55 vs 66 of 99 landmarks and stations. Locality tests allow 25 km or the place’s own size, whichever is larger.</p>
+  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>61.8 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.9 MB of memory and runs without WebAssembly.</p>
+</section>
+<section class="band" id="playground">
+  <span class="kicker">05 / Playground</span>
+  <h2>Take the code with you.</h2>
+  <p>Search or drop a pin in the workbench to update the examples and inspect the last response.</p>
+  <div class="tabs" role="tablist" aria-label="Code examples"></div>
+  <div class="code">
+    <article><div class="row"><b id="example"></b><button id="copy">Copy code</button></div><pre id="snippet" role="tabpanel"></pre></article>
+    <article><div class="row"><b id="response">Response</b><button id="copyJSON">Copy JSON</button></div><pre id="json">null</pre></article>
+  </div>
+</section>
+</main>
+<footer><p class="note">Place names from GeoNames (CC BY 4.0). Sights and other names from Wikidata (CC0). Borders from Overture Maps Foundation, including © OpenStreetMap contributors (ODbL).</p></footer>
+<script>
+'use strict'
+const sdkImport = location.protocol === 'file:' ? null : import('./geocodelm.js').catch(() => import('../../datasets/page/site/geocodelm.js'))
+let sdk
+const $ = id => document.getElementById(id)
+function element(tag, text, style) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  if (style) node.className = style
+  return node
+}
+const capitalize = s => s[0].toUpperCase() + s.slice(1)
+const number = n => n.toLocaleString('en-US')
+const pretty = value => JSON.stringify(value, null, 2)
+for (const row of document.querySelectorAll('.matrix tbody tr')) {
+  row.cells[2].prepend(element('span','Google Maps · ','provider'))
+  row.cells[3].prepend(element('span','Mapbox Geocoding v6 · ','provider'))
+}
+
+const input = $('text'), list = $('list'), pin = $('pin'), canvas = $('world'), pen = canvas.getContext('2d')
+let near
+const options = () => ({
+  ...(near && {near}),
+  ...($('scope').value && {country: $('scope').value}),
+  ...($('kind').value && {kinds: [$('kind').value]}),
+})
+const offline = () => sdk.getNetworkStats().offline
+const bytes = n => number(n) + ' B'
+
+const mascot = $('mascot')
+let moodTimer
+function setMood(mood = sdk && offline() ? 'offline' : 'idle', duration) {
+  clearTimeout(moodTimer)
+  mascot.dataset.mood = mood
+  moodTimer = duration && setTimeout(setMood, duration)
+}
+function celebrate() {
+  // Replay a second poke even if the previous hop hasn't landed yet.
+  if (mascot.dataset.mood === 'happy') {
+    for (const motion of mascot.getAnimations({subtree:true})) {
+      if (motion.animationName === 'hop' || motion.animationName === 'ping') motion.currentTime = 0
+    }
+  }
+  setMood('happy', 1100)
+}
+mascot.onclick = celebrate
+
+const countries = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ')
+for (const iso of countries) $('scope').add(new Option(iso,iso))
+const warmButton = $('warmCountry')
+let warming = false
+const warmISO = () => $('scope').value || sdk.localCountry || 'US'
+function updateWarmButton(files) {
+  const iso = warmISO()
+  warmButton.hidden = false
+  if (warming) return
+  const ready = files.some(f => f.name === iso)
+  warmButton.textContent = ready ? iso + ' pack ready' : 'Warm ' + iso + ' pack'
+  warmButton.disabled = ready
+}
+function inventory() {
+  const files = sdk.getLoadedFiles()
+  const stats = sdk.getNetworkStats()
+  for (const badge of document.querySelectorAll('.privacy')) {
+    badge.title = '0 B of query data sent · ' + bytes(stats.bytes) + ' of static assets downloaded'
+  }
+  $('cacheState').textContent = sdk.hasPersistentCache ? 'Cache API' + (stats.cacheHits ? ' · ' + stats.cacheHits + ' hits' : '') : 'Memory only'
+  const packs = files.map(f => f.name).filter(n => /^[A-Z]{2}(-sights)?$|^suggest$/.test(n))
+  if (reverse && files.some(f => f.name.startsWith('reverse-'))) packs.unshift('reverse')
+  $('packs').replaceChildren(...packs.slice(0, 8).map(n => element('span', n)))
+  if (packs.length > 8) $('packs').append(element('span', '+' + (packs.length - 8)))
+  updateWarmButton(files)
+  $('ledger').textContent = [
+    'Elapsed covers one SDK call. Downloaded counts network bodies received during it.',
+    sdk.hasPersistentCache ? 'Cache API · ' + stats.cacheName : 'Cache API unavailable. Using memory.',
+    ...files.map(f => f.name + '  ' + bytes(f.bytes) + (f.source === 'cache' ? '  (cache)' : '')),
+    'Network total  ' + bytes(stats.bytes) + (stats.cacheHits ? '  ·  Cache API hits  ' + stats.cacheHits + ' (' + bytes(stats.cachedBytes) + ')' : ''),
+  ].join('\n')
+}
+window.addEventListener('packload', inventory)
+const lookupBytes = () => {
+  const {bytes, backgroundBytes} = sdk.getNetworkStats()
+  return bytes - backgroundBytes
+}
+function measure(start, before) {
+  const ms = performance.now() - start, delta = lookupBytes() - before
+  $('elapsed').textContent = (delta ? 'Cold' : 'Warm') + ' · ' + (ms === 0 ? '<0.1' : ms.toFixed(2)) + ' ms'
+  $('bytes').textContent = bytes(delta)
+}
+$('offline').onclick = () => {
+  sdk.setOffline(!offline())
+  setMood()
+  $('offline').setAttribute('aria-pressed', offline())
+  $('offline').textContent = offline() ? 'Go online' : 'Go offline'
+  $('badge').hidden = !offline()
+  if (!offline() && !reverse) loadMap()
+  if (lastPoint) updateCode()
+}
+warmButton.onclick = async () => {
+  if (warming) return
+  const iso = warmISO()
+  warming = true
+  warmButton.disabled = true
+  warmButton.textContent = 'Warming ' + iso + '…'
+  const before = lookupBytes(), start = performance.now()
+  try {
+    await sdk.preload({country:iso})
+    measure(start, before)
+    $('mapStatus').textContent = iso + ' pack loaded.'
+  } catch (error) {
+    $('mapStatus').textContent = error.message
+  } finally {
+    warming = false
+    inventory()
+  }
+}
+$('clearCache').onclick = async () => {
+  const button = $('clearCache')
+  button.disabled = true
+  try {
+    await sdk.clearCache()
+    $('elapsed').textContent = '—'
+    $('bytes').textContent = '0 B'
+    $('mapStatus').textContent = 'Cache cleared. Next search downloads fresh packs.'
+  } finally {
+    button.disabled = false
+    inventory()
+  }
+}
+
+let mapBounds
+const home = () => ({lat:15, lng:mapBounds?.width < 510 ? 53 : 9, zoom:1})
+let reverse, view = home(), at, route, frame, revision = 0
+const wrap = lng => lng - 360 * Math.round(lng / 360)
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
+function baseScale() { return Math.max(canvas.clientWidth / 360, canvas.clientHeight / 215) }
+const scale = () => baseScale() * view.zoom
+const cosine = lat => Math.cos(clamp(lat, -85, 85) * Math.PI / 180)
+const stretch = () => view.zoom > 1.5 ? 1 / cosine(view.lat) : 1
+const centerY = () => canvas.clientHeight * .51
+const toXY = (lat, lng) => [canvas.clientWidth / 2 + wrap(lng - view.lng) * scale(), centerY() - (lat - view.lat) * scale() * stretch()]
+const toPlace = (x, y) => [view.lat - (y - centerY()) / scale() / stretch(), wrap(view.lng + (x - canvas.clientWidth / 2) / scale())]
+function placePin() {
+  pin.hidden = !at || !mapBounds
+  if (pin.hidden) return
+  if (!reverse) {
+    // world.png spans 360° of longitude, from 84° N to 56° S.
+    pin.style.left = (180 + at[1]) / 360 * 100 + '%'
+    pin.style.top = mapBounds.height / 2 + (14 - at[0]) * mapBounds.width / 360 + 'px'
+    return
+  }
+  const [x, y] = toXY(...at)
+  pin.style.left = x + 'px'
+  pin.style.top = y + 'px'
+}
+function fit(place) {
+  const [west, south, east, north] = place.viewport
+  const dx = Math.max(east < west ? east - west + 360 : east - west, 1e-4)
+  const dy = Math.max((north - south) / cosine(place.lat), 1e-4)
+  const base = baseScale()
+  if (!base) return {lat: place.lat, lng: place.lng, zoom: 8}
+  const pixels = Math.min(canvas.clientWidth * .72 / dx, canvas.clientHeight * (canvas.clientWidth < 660 ? .47 : .74) / dy)
+  return {lat: place.lat, lng: place.lng, zoom: clamp(pixels / base, 1, 1e5)}
+}
+const night = matchMedia('(prefers-color-scheme: dark)')
+const dark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' ||
+  (getComputedStyle(document.documentElement).colorScheme === 'light dark' && night.matches)
+$('theme').setAttribute('aria-pressed',night.matches)
+$('theme').onclick = () => {
+  const next = !dark()
+  const snap = document.createElement('style')
+  snap.textContent = '*,*::before,*::after{transition:none!important}'
+  document.head.append(snap)
+  document.documentElement.style.colorScheme = next ? 'dark' : 'light'
+  $('theme').setAttribute('aria-pressed',next)
+  getComputedStyle(document.documentElement).color
+  requestAnimationFrame(() => snap.remove())
+  draw()
+}
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+function move(next, animate = true) {
+  cancelAnimationFrame(frame)
+  frame = 0
+  const from = view, start = performance.now()
+  if (from.lat === next.lat && from.lng === next.lng && from.zoom === next.zoom) {
+    placePin()
+    return
+  }
+  if (!reverse || !animate || reduced.matches) { view = next; draw(); return }
+  // Render small intermediate frames, then a sharp final view.
+  function step(now) {
+    const t = 1 - (1 - clamp((now - start) / 300, 0, 1)) ** 3
+    if (t === 1) { frame = 0; view = next; draw(); return }
+    view = {lat: from.lat + (next.lat - from.lat) * t, lng: from.lng + wrap(next.lng - from.lng) * t,
+      zoom: from.zoom * (next.zoom / from.zoom) ** t}
+    draw(true)
+    frame = requestAnimationFrame(step)
+  }
+  frame = requestAnimationFrame(step)
+}
+function grid(w, h) {
+  const color = dark() ? '#afc6ff' : '#385797'
+  pen.strokeStyle = color
+  pen.fillStyle = color
+  pen.font = '11px ui-monospace,monospace'
+  const spacing = [0.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5,10,15,30,45,60,90].find(n => n * scale() >= 86) ?? 90
+  const [lat, lng] = toPlace(0, 0)
+  const first = Math.ceil(lng / spacing) * spacing
+  pen.lineWidth = 1
+  pen.beginPath()
+  for (let x = (first - lng) * scale(); x < w; x += spacing * scale()) {
+    pen.moveTo(x, 0); pen.lineTo(x, h)
+    const l = wrap(lng + x / scale())
+    pen.globalAlpha = .7
+    if (x < w - 42 && (w >= 500 || x > 42 && x < w-100)) pen.fillText(+Math.abs(l).toFixed(3) + '°' + (Math.abs(l) < .0001 ? '' : l < 0 ? 'W' : 'E'), x + 5, 16)
+  }
+  for (let y = (lat % spacing + spacing) % spacing * scale() * stretch(); y < h; y += spacing * scale() * stretch()) {
+    pen.moveTo(0, y); pen.lineTo(w, y)
+  }
+  pen.globalAlpha = .11
+  pen.stroke()
+  pen.globalAlpha = 1
+  const bar = $('scale')
+  const px = scale() / (111.2 * cosine(view.lat))
+  const goal = px > 0 ? (w < 660 ? 60 : 110) / px : NaN
+  const power = Number.isFinite(goal) && goal > 0 ? 10 ** Math.floor(Math.log10(goal)) : NaN
+  const km = Number.isFinite(power) ? ([5, 2, 1].find(n => n * power <= goal) ?? 1) * power : NaN
+  bar.hidden = view.zoom === 1 || !Number.isFinite(km) || km <= 0
+  if (!bar.hidden) {
+    bar.style.width = km * px + 'px'
+    bar.textContent = km >= 1 ? +km.toFixed(3) + ' km' : Math.round(km * 1000) + ' m'
+  }
+}
+function labels(w, h, towns) {
+  const taken = []
+  const overlays = [...document.querySelectorAll('.map .zoom,.map .compass,.map .privacy')].map(node => ({
+    x:node.offsetLeft, y:node.offsetTop, width:node.offsetWidth, height:node.offsetHeight,
+  }))
+  if (at) taken.push([...toXY(...at), 96])
+  pen.textAlign = 'center'
+  pen.lineJoin = 'round'
+  pen.lineWidth = 3
+  pen.strokeStyle = dark() ? '#101e38' : '#ecf3ff'
+  pen.fillStyle = dark() ? '#f5f8ff' : '#102654'
+  pen.font = '550 11px system-ui'
+  const places = view.zoom < 3 ? [
+    [51.5,-.12,'London'],[40.71,-74,'New York'],[-23.55,-46.63,'São Paulo'],[30.04,31.24,'Cairo'],
+    [-1.29,36.82,'Nairobi'],[28.61,77.21,'Delhi'],[-33.87,151.21,'Sydney'],[35.68,139.7,'Tokyo'],[37.77,-122.41,'San Francisco'],
+  ] : Array.from(towns).map(id => reverse.town(id)).sort((a,b) => b.population - a.population).map(t => [t.lat,t.lng,t.name])
+  for (const [lat,lng,name] of places) {
+    const [x,y] = toXY(lat,lng), r = pen.measureText(name).width / 2 + 9
+    if (overlays.some(box => x+r > box.x && x-r < box.x+box.width && y+24 > box.y && y-8 < box.y+box.height)) continue
+    if (x < r || x > w - r || y < 34 || y > h - 25 || taken.some(([a,b,s]) => Math.abs(a-x) < r+s && Math.abs(b-y) < 48)) continue
+    pen.beginPath(); pen.arc(x,y,3,0,Math.PI*2); pen.stroke(); pen.fill()
+    pen.strokeText(name,x,y+17); pen.fillText(name,x,y+17)
+    taken.push([x,y,r])
+    if (taken.length > 24) break
+  }
+  pen.textAlign = 'start'
+}
+function drawRoute() {
+  if (!route || route.length < 2) return
+  const halfWorld = 180 * scale()
+  pen.save()
+  pen.lineCap = 'round'
+  pen.lineJoin = 'round'
+  pen.beginPath()
+  let prevX
+  for (let i = 0; i < route.length; i++) {
+    const [x, y] = toXY(route[i].lat, route[i].lng)
+    if (i && Math.abs(x - prevX) <= halfWorld) pen.lineTo(x, y)
+    else pen.moveTo(x, y)
+    prevX = x
+  }
+  pen.lineWidth = 5
+  pen.strokeStyle = dark() ? '#101e38' : '#ffffff'
+  pen.stroke()
+  pen.lineWidth = 2.6
+  pen.strokeStyle = '#ff5529'
+  pen.stroke()
+  const showAll = route.length <= 25
+  for (let i = 0; i < route.length; i++) {
+    const end = i === 0 || i === route.length - 1
+    if (!showAll && !end) continue
+    const [x, y] = toXY(route[i].lat, route[i].lng)
+    pen.beginPath()
+    pen.arc(x, y, end ? 4.8 : 3, 0, Math.PI * 2)
+    pen.fillStyle = end ? '#ff5529' : (dark() ? '#f1f5ff' : '#101727')
+    pen.fill()
+    pen.lineWidth = 1.8
+    pen.strokeStyle = dark() ? '#101e38' : '#ffffff'
+    pen.stroke()
+  }
+  pen.restore()
+}
+function fitRoute(points) {
+  let south = Infinity, north = -Infinity
+  const lngs = []
+  for (const p of points) {
+    lngs.push(((p.lng % 360) + 360) % 360)
+    if (p.lat < south) south = p.lat
+    if (p.lat > north) north = p.lat
+  }
+  lngs.sort((a, b) => a - b)
+  let maxGap = 360 - lngs[lngs.length - 1] + lngs[0], gapIdx = lngs.length - 1
+  for (let i = 0; i < lngs.length - 1; i++) {
+    const gap = lngs[i + 1] - lngs[i]
+    if (gap > maxGap) { maxGap = gap; gapIdx = i }
+  }
+  const spanLng = 360 - maxGap
+  const lat = (south + north) / 2
+  const lng = wrap(lngs[(gapIdx + 1) % lngs.length] + spanLng / 2)
+  const dx = Math.max(spanLng, .25)
+  const dy = Math.max((north - south) / cosine(lat), .25)
+  const base = baseScale()
+  if (!base) return {lat, lng, zoom: 8}
+  const pixels = Math.min(canvas.clientWidth * .68 / dx, canvas.clientHeight * (canvas.clientWidth < 660 ? .48 : .68) / dy)
+  return {lat, lng, zoom: clamp(pixels / base, 1, 1e5)}
+}
+// Draw into an offscreen image in short slices, so a keypress never waits for a whole atlas.
+async function draw(moving = false) {
+  placePin()
+  if (!reverse || !canvas.clientWidth) return
+  const turn = ++revision, cw = canvas.clientWidth, ch = canvas.clientHeight
+  const ratio = Math.min(devicePixelRatio, 2, Math.sqrt((moving ? 60000 : 950000) / cw / ch))
+  const w = Math.round(cw * ratio), h = Math.round(ch * ratio)
+  const image = pen.createImageData(w, h), out = image.data, towns = new Set()
+  const isDark = dark(), detail = view.zoom > 25
+  const land = isDark ? [92,143,255] : [53,102,223]
+  const dot = cw < 500 ? 3 : 4
+  const [top,left] = toPlace(0,0), sx = 1 / (ratio * scale()), sy = sx / stretch()
+  const rows = Math.max(1, Math.floor(16000 / w))
+  const lats = new Float64Array(w * (rows + 1)), lngs = new Float64Array(lats.length)
+  for (let x = 0; x < w; x++) lngs[x] = wrap(left + (x + .5) * sx)
+  for (let y = 1; y <= rows; y++) lngs.copyWithin(y * w, 0, w)
+  let start = performance.now()
+  for (let row = 0; row < h; row += rows) {
+    for (let y = 0; y <= rows; y++) lats.fill(clamp(top - (row + y + .5) * sy, -90, 90), y*w, (y+1)*w)
+    const {country:c, region:r, town:t} = reverse.label(lats,lngs)
+    if (!moving && view.zoom >= 3) for (let i = 0; i < t.length; i += 37) if (t[i] >= 0) towns.add(t[i])
+    for (let i = 0; i < w * Math.min(rows,h-row); i++) {
+      if (c[i] < 0 || lats[i] > 84 || lats[i] < -89.9) continue
+      const right = i % w < w-1 ? i+1 : i
+      const edge = a => a[i] !== a[right] || a[i] !== a[i+w]
+      const border = edge(c)
+      const base = land
+      const shade = ((Math.imul(t[i]+1,2654435761) >>> 24) / 255 - .5) * 28
+      const shift = border ? -42 : view.zoom > 4 && edge(r) ? -62 : detail && edge(t) ? -44 : detail && t[i]>=0 ? shade : 0
+      const j = (row * w + i) * 4
+      for (let k = 0; k < 3; k++) out[j+k] = base[k] + shift
+      // A halftone atlas at world scale, continuous boundaries at street zoom.
+      if (view.zoom < 3 && !moving) {
+        const dx = ((i % w + .5) / ratio) % dot - dot/2
+        const dy = ((row + Math.floor(i / w) + .5) / ratio) % dot - dot/2
+        out[j+3] = 32 + 223 * clamp((dot * .37 - Math.hypot(dx,dy)) * ratio + .5,0,1)
+      } else out[j+3] = detail ? 150 : 200
+    }
+    if (!moving && performance.now() - start > 9) {
+      await new Promise(resolve => setTimeout(resolve, 0))
+      if (turn !== revision || !canvas.clientWidth || !canvas.clientHeight) return
+      start = performance.now()
+    }
+  }
+  if (turn !== revision || !canvas.clientWidth || !canvas.clientHeight) return
+  canvas.width = w; canvas.height = h
+  pen.putImageData(image,0,0)
+  pen.scale(w/cw,h/ch)
+  if (!moving) { grid(cw,ch); drawRoute(); labels(cw,ch,towns) }
+  else drawRoute()
+  $('map').classList.add('live')
+  if (!moving) {
+    canvas.dataset.view = [view.lat,view.lng,view.zoom].join(',')
+    canvas.dataset.route = route ? String(route.length) : ''
+  }
+}
+const spot = (lat,lng) => Math.abs(lat).toFixed(4) + '°' + (lat < 0 ? 'S' : 'N') + ' · ' + Math.abs(lng).toFixed(4) + '°' + (lng < 0 ? 'W' : 'E')
+const distance = km => km < 1 ? Math.round(km * 1000) + ' m' : km >= 100 ? number(Math.round(km)) + ' km' : +km.toFixed(1) + ' km'
+const haversineKm = (a, b) => {
+  const toRad = d => d * Math.PI / 180
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng)
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(s))
+}
+let search, serial = 0, lastPoint, committed
+function result(hit, point, query = '', note = '') {
+  const card = $('card')
+  if (sdk) {
+    card.dataset.turn = ++serial
+    card.dataset.mode = point ? 'reverse' : 'forward'
+    $('response').textContent = 'Last lookup · ' + (point ? 'reverseGeocode' : hit?.matchedBy ? 'suggest' : 'geocode')
+  } else {
+    card.dataset.mode = 'preview'
+    $('response').textContent = 'Tokyo · Preview'
+  }
+  $('json').textContent = pretty(hit)
+  const row = element('div', '', 'row')
+  row.append(element('span', hit ? capitalize(hit.match || hit.kind) : point ? 'At sea' : 'No match', 'tag'))
+  if (note) row.append(element('span', note, 'zero-sent'))
+  if (hit?.matchCode?.locality && hit.matchCode.locality !== 'not_applicable') row.append(element('span',hit.matchCode.locality))
+  if (hit?.confidence != null) row.append(element('span', Math.round(hit.confidence*100) + '% confidence'))
+  if (hit?.distanceKm != null) row.append(element('span', distance(hit.distanceKm) + (point ? ' from centre' : ' from pin'), point ? '' : 'dist'))
+  card.replaceChildren(row, element('strong', hit?.name ?? (point ? 'Open water' : 'No place found')))
+  if (hit) card.append(element('small', hit.formatted))
+  else if (!point && query) card.append(element('small', 'Abstained cleanly. No match cleared the confidence threshold.'))
+  if (at) {
+    const coords = element('div',spot(...at),'coords')
+    if (hit?.timezone) coords.append(element('span',hit.timezone,'timezone'))
+    card.append(coords)
+  }
+  $('near').disabled = !at && !near
+  if (hit?.landmarks?.length) {
+    const ul = element('ul','')
+    card.append(element('b','Nearby sights','sights'))
+    for (const item of hit.landmarks) {
+      const li = element('li',item.name)
+      li.append(element('span',distance(item.distanceKm)))
+      ul.append(li)
+    }
+    card.append(ul)
+  }
+  pin.firstChild.textContent = hit?.name ?? ''
+  committed = {at, view: {...view}, label: pin.firstChild.textContent}
+  placePin()
+}
+function errorCard(error) {
+  setMood('confused', 2200)
+  at = route = committed = null
+  placePin()
+  $('card').replaceChildren(element('strong',offline() ? 'Pack unavailable' : 'Lookup failed'), element('small',error.message))
+  $('card').dataset.mode = 'error'
+  $('card').dataset.turn = ++serial
+  $('response').textContent = 'Error · JSON'
+  $('json').textContent = pretty({error:error.message})
+}
+async function lookup({point, choice, initial = false, note = '', landmarks} = {}) {
+  closeList(false)
+  search?.abort()
+  $('card').removeAttribute('aria-busy')
+  search = new AbortController()
+  const {signal} = search, query = input.value.trim()
+  if (!query && !point) {
+    setMood()
+    at = route = null
+    result(null)
+    $('elapsed').textContent = $('bytes').textContent = '—'
+    return
+  }
+  const hadRoute = !!route
+  route = null
+  lastPoint = point
+  if (point && $('gps').hidden) selectMode('gps')
+  if (!initial) setMood('searching')
+  tab = point ? '@geocodelm/reverse' : '@geocodelm/forward'
+  updateCode()
+  const opts = options()
+  const landmarkMode = landmarks ?? (offline() ? 'loaded' : 'load')
+  const busy = setTimeout(() => $('card').setAttribute('aria-busy','true'), 160)
+  const before = lookupBytes(), start = performance.now()
+  try {
+    let hit = point ? await sdk.reverseGeocode(...point, {signal, landmarks: landmarkMode}) : await sdk.geocode(query, {...opts,signal})
+    if (signal.aborted) return
+    measure(start,before)
+    // Name collisions must never move an explicit selection to a different town.
+    if (choice && !(hit?.country === choice.country && hit.kind === choice.kind && hit.name === choice.name &&
+        Math.abs(hit.lat - choice.lat) < .08 && Math.abs(hit.lng - choice.lng) < .08)) hit = choice
+    at = point ?? (hit && [hit.lat,hit.lng])
+    result(hit,point,query,note)
+    if (!initial) {
+      if (hit) celebrate()
+      else setMood('confused', 2200)
+    }
+    updateCode()
+    if (point) {
+      for (const button of document.querySelectorAll('[data-point]')) button.setAttribute('aria-pressed',button.dataset.point === point.join(','))
+    }
+    if (hit && !point && !initial) {
+      committed.view = fit(hit)
+      move(committed.view)
+    } else if (hadRoute) {
+      draw()
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      measure(start,before)
+      $('elapsed').textContent = 'Failed · ' + (performance.now()-start).toFixed(2) + ' ms'
+      errorCard(error)
+    }
+  } finally {
+    clearTimeout(busy)
+    if (!signal.aborted) $('card').removeAttribute('aria-busy')
+  }
+}
+
+let timer, suggesting, token = 0, composing = false, items = [], active = -1
+function closeList(restore = true) {
+  if (moodTimer && mascot.dataset.mood === 'searching') setMood()
+  $('suggestTime').textContent = '<3 ms p95 autocomplete'
+  clearTimeout(timer)
+  token++
+  suggesting?.abort()
+  if (restore && active >= 0) {
+    at = committed?.at
+    pin.firstChild.textContent = committed?.label || ''
+    move(committed?.view ?? home())
+  }
+  active = -1
+  items = []
+  list.hidden = true
+  input.setAttribute('aria-expanded','false')
+  input.removeAttribute('aria-activedescendant')
+}
+const foldChar = ch => {
+  const s = ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return s === 'ß' ? 'ss' : s === 'ł' ? 'l' : s === 'ø' ? 'o' : s === 'đ' ? 'd' : s === 'æ' ? 'ae' : s === 'œ' ? 'oe' : s
+}
+function normalizeSpans(raw, len) {
+  if (!Array.isArray(raw)) return []
+  const out = []
+  for (const item of raw) {
+    const start = Array.isArray(item) ? item[0] : item?.start
+    const end = Array.isArray(item) ? item[1] : item?.end
+    if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= len) out.push([start, end])
+  }
+  out.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const merged = []
+  for (const [s, e] of out) {
+    if (merged.length && s <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e)
+    else merged.push([s, e])
+  }
+  return merged
+}
+function highlightSpans(name, hit, q) {
+  const fromSDK = normalizeSpans(Array.isArray(hit.highlights) ? hit.highlights : hit.highlights?.name, name.length)
+  if (fromSDK.length) return fromSDK
+  const placeQ = q.split(/[,،，、]/)[0].trim()
+  if (!placeQ) return []
+  let folded = ''
+  const map = []
+  for (let i = 0; i < name.length; ) {
+    const width = name.codePointAt(i) > 0xFFFF ? 2 : 1
+    const f = foldChar(name.slice(i, i + width))
+    for (let k = 0; k < f.length; k++) { folded += f[k]; map.push([i, i + width]) }
+    i += width
+  }
+  let fq = ''
+  for (const ch of placeQ) fq += foldChar(ch)
+  fq = fq.replace(/\s+/g, ' ').trim()
+  if (!fq || !folded) return []
+  const toOrig = (a, b) => [map[a][0], map[b - 1][1]]
+  if (folded.startsWith(fq)) return [toOrig(0, fq.length)]
+  const tokens = fq.split(' ').filter(Boolean)
+  const spans = []
+  for (const tok of tokens) {
+    let idx = -1
+    for (let pos = 0; (pos = folded.indexOf(tok, pos)) !== -1; pos++) {
+      if (pos === 0 || !/[\p{L}\p{N}]/u.test(folded[pos - 1])) { idx = pos; break }
+    }
+    if (idx >= 0) spans.push(toOrig(idx, idx + tok.length))
+  }
+  let common = 0
+  while (common < fq.length && common < folded.length && fq[common] === folded[common]) common++
+  if (spans.length === tokens.length) return normalizeSpans(spans, name.length)
+  if (common >= 2 && common >= Math.floor(fq.length * .6)) return [toOrig(0, common)]
+  return normalizeSpans(spans, name.length)
+}
+function option(hit, i, q) {
+  const row = element('div',''), title = element('b',''), text = element('div','')
+  row.role = 'option'
+  row.id = 'choice-' + i
+  row.setAttribute('aria-selected','false')
+  const name = hit.postcode ?? hit.name
+  const spans = highlightSpans(name, hit, q)
+  if (spans.length) {
+    let pos = 0
+    for (const [s, e] of spans) {
+      if (s > pos) title.append(name.slice(pos, s))
+      title.append(element('mark', name.slice(s, e)))
+      pos = e
+    }
+    if (pos < name.length) title.append(name.slice(pos))
+  } else {
+    title.textContent = name
+  }
+  text.append(title,element('small',hit.formatted))
+  row.append(text)
+  const dist = near ? (hit.distanceKm ?? haversineKm(near, hit)) : null
+  if (dist != null) row.append(element('span', distance(dist), 'dist'))
+  row.append(element('span',capitalize(hit.kind),'tag'),element('span',hit.country,'iso'))
+  row.onmousedown = e => e.preventDefault()
+  row.onclick = () => choose(hit)
+  return row
+}
+function choose(hit) {
+  input.value = hit.postcode || hit.name
+  lookup({choice:hit})
+}
+function complete(delay = 15) {
+  closeList()
+  if (serial) {
+    search?.abort()
+    $('card').removeAttribute('aria-busy')
+  }
+  lastPoint = undefined
+  tab = '@geocodelm/autocomplete'
+  updateCode()
+  const q = input.value.trim()
+  if (!q || composing) return setMood()
+  setMood('searching', 1400)
+  const turn = token
+  suggesting = new AbortController()
+  const {signal} = suggesting
+  timer = setTimeout(async () => {
+    try {
+      const started = performance.now()
+      const hits = await sdk.suggest(q,{...options(),limit:6,signal})
+      if (turn === token) $('suggestTime').textContent = 'Suggestions · ' + (performance.now()-started).toFixed(2) + ' ms'
+      if (turn !== token || !hits.length) return
+      items = hits
+      list.replaceChildren(...hits.map((h,i) => option(h,i,q)))
+    } catch (error) {
+      if (turn !== token) return
+      const hint = element('div',error.message)
+      hint.id = 'hint'
+      list.replaceChildren(hint)
+    }
+    list.hidden = false
+    input.setAttribute('aria-expanded','true')
+  }, delay)
+}
+input.addEventListener('compositionstart', () => { composing = true; closeList() })
+input.addEventListener('compositionend', () => { composing = false; complete() })
+input.oninput = e => { if (!composing && !e.isComposing) complete() }
+input.onkeydown = e => {
+  if (composing || e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Escape') { e.preventDefault(); closeList(); return }
+  if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(items[active]); return }
+  if (!items.length || !['ArrowUp','ArrowDown'].includes(e.key)) return
+  e.preventDefault()
+  if (active < 0) {
+    if (committed) committed.view = {...view}
+    active = e.key === 'ArrowDown' ? 0 : items.length-1
+  }
+  else active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+  for (const [i,row] of Array.from(list.children).entries()) row.setAttribute('aria-selected',i === active)
+  input.setAttribute('aria-activedescendant',list.children[active].id)
+  list.children[active].scrollIntoView({block:'nearest'})
+  const hit = items[active]
+  at = [hit.lat,hit.lng]
+  pin.firstChild.textContent = hit.name
+  move(fit(hit))
+}
+document.addEventListener('pointerdown',e => { if (!e.target.closest('.search,.chips')) closeList() })
+document.addEventListener('focusin',e => { if (!e.target.closest('.search,.controls,.chips')) closeList() })
+$('ask').onsubmit = e => { e.preventDefault(); if (!composing) lookup() }
+for (const id of ['scope','kind']) $(id).onchange = () => { inventory(); input.focus(); complete() }
+for (const button of document.querySelectorAll('.chips button')) button.onclick = () => {
+  input.value = button.textContent
+  $('scope').value = $('kind').value = ''
+  setNear(false)
+  inventory()
+  if (button.dataset.mode === 'suggest') {
+    input.focus()
+    complete(0)
+  } else {
+    lookup()
+  }
+}
+
+function setNear(enabled) {
+  near = enabled && at ? {lat:at[0],lng:at[1]} : undefined
+  $('near').setAttribute('aria-pressed',!!near)
+  $('near').title = near ? 'Rank near ' + spot(near.lat,near.lng) : 'Rank places near the pin'
+}
+$('near').onclick = () => { setNear(!near); input.focus(); complete(0) }
+
+function selectMode(id) {
+  closeList()
+  setMood()
+  for (const button of document.querySelectorAll('.mode')) {
+    const target = button.getAttribute('aria-controls')
+    const selected = target === id
+    $(target).hidden = !selected
+    button.setAttribute('aria-selected',selected)
+    button.tabIndex = selected ? 0 : -1
+  }
+  $('workspace').hidden = id === 'batch'
+  $('suggestTime').hidden = id !== 'picker'
+  $('mapStatus').hidden = !!sdk && id === 'batch'
+  if (id === 'batch') { tab = 'Batch CSV'; updateCode() }
+}
+function switchTab(e) {
+  if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return
+  e.preventDefault()
+  const buttons = [...e.currentTarget.parentElement.querySelectorAll('[role=tab]')]
+  const i = buttons.indexOf(e.currentTarget)
+  const next = buttons[e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length-1 :
+    (i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]
+  next.focus()
+  next.click()
+}
+for (const button of document.querySelectorAll('.mode')) {
+  button.onkeydown = switchTab
+  button.onclick = () => {
+    const id = button.getAttribute('aria-controls')
+    if (!$(id).hidden) return
+    selectMode(id)
+    if (!sdk) return
+    if (id === 'gps') $('presets').firstElementChild.click()
+    if (id === 'picker') lookup()
+  }
+}
+for (const button of document.querySelectorAll('[data-point]')) button.onclick = () => {
+  const [lat,lng] = button.dataset.point.split(',').map(Number)
+  move({lat,lng,zoom:32})
+  lookup({point:[lat,lng]})
+}
+
+// Pure-JS EXIF GPS (II/MM byte order, N/S/E/W) and GPX track parsers. Zero bytes uploaded.
+function parseExifGPS(buffer) {
+  const view = new DataView(buffer)
+  if (view.byteLength < 12 || view.getUint16(0) !== 0xFFD8) return null
+  let off = 2
+  while (off + 4 <= view.byteLength) {
+    while (off < view.byteLength && view.getUint8(off) === 0xFF) off++
+    if (off >= view.byteLength) return null
+    const marker = view.getUint8(off++)
+    if (marker === 0xDA || marker === 0xD9) break
+    if ((marker >= 0xD0 && marker <= 0xD8) || marker === 0x01) continue
+    if (off + 2 > view.byteLength) return null
+    const len = view.getUint16(off)
+    if (len < 2 || off + len > view.byteLength) return null
+    if (marker === 0xE1 && len >= 16 && view.getUint32(off + 2) === 0x45786966 && view.getUint16(off + 6) === 0) {
+      const tiff = off + 8, end = off + len
+      const order = view.getUint16(tiff)
+      const le = order === 0x4949 ? true : order === 0x4D4D ? false : null
+      if (le === null || view.getUint16(tiff + 2, le) !== 42) return null
+      const ifd0 = tiff + view.getUint32(tiff + 4, le)
+      if (ifd0 < tiff || ifd0 + 2 > end) return null
+      const entries = view.getUint16(ifd0, le)
+      let gpsOff = 0
+      for (let i = 0; i < entries; i++) {
+        const e = ifd0 + 2 + i * 12
+        if (e + 12 > end) break
+        if (view.getUint16(e, le) === 0x8825) { gpsOff = tiff + view.getUint32(e + 8, le); break }
+      }
+      if (!gpsOff || gpsOff < tiff || gpsOff + 2 > end) return null
+      const gpsCount = view.getUint16(gpsOff, le)
+      let latRef = '', lngRef = '', lat, lng
+      const dms = pos => {
+        if (pos < tiff || pos + 24 > end) return NaN
+        const r = i => {
+          const den = view.getUint32(pos + i * 8 + 4, le)
+          return den ? view.getUint32(pos + i * 8, le) / den : NaN
+        }
+        return r(0) + r(1) / 60 + r(2) / 3600
+      }
+      for (let i = 0; i < gpsCount; i++) {
+        const e = gpsOff + 2 + i * 12
+        if (e + 12 > end) break
+        const tag = view.getUint16(e, le)
+        if (tag === 1) latRef = String.fromCharCode(view.getUint8(e + 8))
+        else if (tag === 2) lat = dms(tiff + view.getUint32(e + 8, le))
+        else if (tag === 3) lngRef = String.fromCharCode(view.getUint8(e + 8))
+        else if (tag === 4) lng = dms(tiff + view.getUint32(e + 8, le))
+      }
+      if (!/^[NS]$/.test(latRef) || !/^[EW]$/.test(lngRef) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+      if (lat < 0 || lat > 90 || lng < 0 || lng > 180) return null
+      if (latRef === 'S') lat = -lat
+      if (lngRef === 'W') lng = -lng
+      return {lat: +lat.toFixed(6), lng: +lng.toFixed(6)}
+    }
+    off += len
+  }
+  return null
+}
+function parseGpxPoints(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml')
+  const pts = []
+  for (const tag of ['trkpt', 'rtept', 'wpt']) {
+    for (const node of doc.getElementsByTagName(tag)) {
+      const rawLat = node.getAttribute('lat')?.trim(), rawLng = node.getAttribute('lon')?.trim()
+      if (!rawLat || !rawLng) continue
+      const lat = Number(rawLat), lng = Number(rawLng)
+      if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) pts.push({lat, lng})
+    }
+    if (pts.length) break
+  }
+  return pts
+}
+const SAMPLE_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="@geocodelm"><trk><name>London → Paris → Geneva</name><trkseg>
+<trkpt lat="51.5074" lon="-0.1278"/><trkpt lat="51.1279" lon="1.3134"/><trkpt lat="50.9513" lon="1.8587"/>
+<trkpt lat="49.8941" lon="2.2958"/><trkpt lat="48.8566" lon="2.3522"/><trkpt lat="47.7982" lon="3.5738"/>
+<trkpt lat="47.3220" lon="5.0415"/><trkpt lat="46.2056" lon="5.2256"/><trkpt lat="46.2044" lon="6.1432"/>
+</trkseg></trk></gpx>`
+async function runGpxTrack(gpxText, label) {
+  if (!sdk) return
+  const points = parseGpxPoints(gpxText)
+  if (!points.length) {
+    errorCard(new Error('No <trkpt>, <rtept>, or <wpt> coordinates found in ' + label + ' (0 B uploaded).'))
+    return
+  }
+  if (points.length === 1) {
+    const p = [points[0].lat, points[0].lng]
+    move({lat: p[0], lng: p[1], zoom: 32})
+    return lookup({point: p, note: 'GPX · 0 B uploaded', landmarks: 'none'})
+  }
+  closeList(false)
+  search?.abort()
+  $('card').removeAttribute('aria-busy')
+  search = new AbortController()
+  const {signal} = search
+  if ($('gps').hidden) selectMode('gps')
+  setMood('searching')
+  tab = '@geocodelm/reverse'
+  const before = lookupBytes(), start = performance.now()
+  try {
+    const hits = await sdk.reverseGeocodeBatch(points, {signal})
+    if (signal.aborted) return
+    const ms = performance.now() - start
+    measure(start, before)
+    if (!reverse) reverse = await sdk.reverse().catch(() => reverse)
+    if (signal.aborted) return
+    const countries = [], timezones = [], stops = []
+    for (const hit of hits) {
+      if (!hit) continue
+      if (hit.country && !countries.includes(hit.country)) countries.push(hit.country)
+      if (hit.timezone && !timezones.includes(hit.timezone)) timezones.push(hit.timezone)
+      const prev = stops[stops.length - 1]
+      if (hit.name && (!prev || prev.name !== hit.name || prev.country !== hit.country)) {
+        stops.push({name: hit.name, country: hit.country, timezone: hit.timezone})
+      }
+    }
+    const stride = Math.max(1, Math.ceil(points.length / 400))
+    const drawn = stride > 1 ? points.filter((_, i) => i % stride === 0 || i === points.length - 1) : points
+    const last = points[points.length - 1]
+    route = drawn
+    at = [last.lat, last.lng]
+    lastPoint = at
+    for (const button of document.querySelectorAll('[data-point]')) button.setAttribute('aria-pressed', 'false')
+    const card = $('card')
+    card.dataset.turn = ++serial
+    card.dataset.mode = 'reverse'
+    $('response').textContent = 'Last lookup · reverseGeocodeBatch'
+    $('json').textContent = pretty({source: label, points: points.length, countries, timezones, stops, elapsedMs: +ms.toFixed(2), bytesUploaded: 0})
+    const row = element('div', '', 'row')
+    row.append(element('span', 'GPX route', 'tag'), element('span', '0 B uploaded', 'zero-sent'), element('span', ms.toFixed(2) + ' ms'))
+    const title = label === 'London → Paris → Geneva' ? label
+      : stops.length >= 2 ? stops[0].name + ' → ' + stops[stops.length - 1].name : label
+    const summary = [
+      number(points.length) + ' points',
+      countries.length + ' ' + (countries.length === 1 ? 'country' : 'countries') + (countries.length ? ' (' + countries.join(', ') + ')' : ''),
+      timezones.length + ' ' + (timezones.length === 1 ? 'timezone' : 'timezones'),
+    ].join(' · ')
+    card.replaceChildren(row, element('strong', title), element('small', summary))
+    if (timezones.length) {
+      const tzRow = element('div', '', 'coords')
+      for (const tz of timezones) tzRow.append(element('span', tz, 'timezone'))
+      card.append(tzRow)
+    }
+    if (stops.length) {
+      const ul = element('ul', '')
+      const pick = stops.length <= 6 ? stops : [stops[0], stops[Math.floor(stops.length / 2)], stops[stops.length - 1]]
+      card.append(element('b', 'Route stops', 'sights'))
+      for (const stop of pick) {
+        const li = element('li', stop.name + (stop.country ? ', ' + stop.country : ''))
+        li.append(element('span', stop.timezone ?? '—'))
+        ul.append(li)
+      }
+      card.append(ul)
+    }
+    pin.firstChild.textContent = stops[stops.length - 1]?.name ?? ''
+    committed = {at, view: fitRoute(points), label: pin.firstChild.textContent}
+    celebrate()
+    move(committed.view)
+    updateCode()
+  } catch (error) {
+    if (!signal.aborted) errorCard(error)
+  }
+}
+async function handleGeoFile(file) {
+  if (!file || !sdk) return
+  try {
+    if (/\.gpx$/i.test(file.name) || file.type === 'application/gpx+xml') {
+      return await runGpxTrack(await file.text(), file.name)
+    }
+    const buf = await file.arrayBuffer()
+    const coords = parseExifGPS(buf)
+    if (coords) {
+      const p = [coords.lat, coords.lng]
+      move({lat: p[0], lng: p[1], zoom: 32})
+      return await lookup({point: p, note: 'EXIF · 0 B uploaded', landmarks: 'none'})
+    }
+    // Fallback: inspect text in case a GPX track had a generic extension or MIME type.
+    const head = new TextDecoder().decode(buf.slice(0, 512))
+    if (/<gpx\b|<trkpt\b/i.test(head)) return await runGpxTrack(new TextDecoder().decode(buf), file.name)
+    at = route = committed = null
+    placePin()
+    const card = $('card')
+    card.dataset.turn = ++serial
+    card.dataset.mode = 'reverse'
+    const row = element('div', '', 'row')
+    row.append(element('span', 'EXIF', 'tag'), element('span', '0 B uploaded', 'zero-sent'))
+    card.replaceChildren(row, element('strong', 'No GPS EXIF found'), element('small', file.name + ' has no GPS coordinates in its EXIF metadata.'))
+    setMood('confused', 2200)
+    $('json').textContent = pretty({source: file.name, exifGps: null, bytesUploaded: 0})
+    draw()
+  } catch (error) {
+    errorCard(error)
+  }
+}
+$('geoFile').onchange = e => { handleGeoFile(e.target.files[0]); e.target.value = '' }
+$('geoDrop').ondragover = e => { e.preventDefault(); if (sdk) $('geoDrop').classList.add('over') }
+$('geoDrop').ondragleave = () => $('geoDrop').classList.remove('over')
+$('geoDrop').ondrop = e => { e.preventDefault(); $('geoDrop').classList.remove('over'); handleGeoFile(e.dataTransfer.files[0]) }
+$('sampleGpx').onclick = () => runGpxTrack(SAMPLE_GPX, 'London → Paris → Geneva')
+
+function zoom(factor) {
+  const zoom = clamp(view.zoom * factor,1,1e5)
+  const [lat,lng] = view.zoom === 1 && at ? at : [view.lat,view.lng]
+  move(zoom === 1 ? home() : {lat,lng,zoom})
+}
+$('closer').onclick = () => zoom(2)
+$('wider').onclick = () => zoom(.5)
+$('all').onclick = () => move(home())
+let drag
+for (const target of [canvas,pin]) {
+  target.onpointerdown = e => {
+    if (!reverse || drag || e.button !== 0) return
+    cancelAnimationFrame(frame)
+    frame = 0
+    target.setPointerCapture(e.pointerId)
+    drag = {id:e.pointerId,x:e.clientX,y:e.clientY,view,at,dy:scale()*stretch(),moved:false}
+  }
+  target.onpointermove = e => {
+    if (e.pointerId !== drag?.id) return
+    const dx = e.clientX-drag.x, dy = e.clientY-drag.y
+    if (!drag.moved && Math.hypot(dx,dy)<5) return
+    drag.moved = true
+    if (target === pin) {
+      at = [clamp(drag.at[0]-dy/drag.dy,-90,90),wrap(drag.at[1]+dx/scale())]
+      placePin()
+    } else {
+      view = {lat:clamp(drag.view.lat+dy/drag.dy,-85,85),lng:wrap(drag.view.lng-dx/scale()),zoom:view.zoom}
+      draw(true)
+    }
+  }
+  target.onpointerup = e => {
+    if (e.pointerId !== drag?.id) return
+    const moved = drag.moved
+    drag = null
+    if (target === canvas && moved) return draw()
+    if (canvas.dataset.view !== [view.lat,view.lng,view.zoom].join(',')) draw()
+    const point = target === pin ? at : toPlace(e.offsetX,e.offsetY)
+    if (Math.abs(point[0]) <= 90) lookup({point})
+  }
+  target.onpointercancel = () => {
+    if (!drag) return
+    ;({at,view} = drag)
+    drag = null
+    draw()
+  }
+}
+new ResizeObserver(([entry]) => {
+  mapBounds = entry.contentRect
+  if (frame) { placePin(); return }
+  if (view.zoom === 1) view = home()
+  draw()
+}).observe(canvas)
+night.onchange = () => { $('theme').setAttribute('aria-pressed',dark()); draw() }
+async function loadMap() {
+  try {
+    reverse = await sdk.reverse()
+    await sdk.preload({reverse:true})
+    inventory()
+    await draw()
+    const cached = sdk.getLoadedFiles().some(f => f.name.startsWith('reverse-') && f.source === 'cache')
+    $('mapStatus').textContent = cached ? '2 MB map · 0 B downloaded' : '2 MB map · Click to reverse'
+  } catch (error) {
+    $('mapStatus').textContent = 'Map unavailable. ' + error.message
+  }
+}
+
+// Interactive monthly cost & savings calculator (logarithmic stepped scale).
+const VOLUMES = [
+  { label: '10k',  n: 10_000,     google: 0,      mapbox: 50,    opencage: 50 },
+  { label: '100k', n: 100_000,    google: 450,    mapbox: 500,   opencage: 50 },
+  { label: '500k', n: 500_000,    google: 2_050,  mapbox: 2_500, opencage: 125 },
+  { label: '1M',   n: 1_000_000,  google: 3_550,  mapbox: 4_500, opencage: 500 },
+  { label: '5M',   n: 5_000_000,  google: 9_550,  mapbox: null,  opencage: null },
+  { label: '10M',  n: 10_000_000, google: 11_450, mapbox: null,  opencage: null },
+]
+const usd = n => '$' + number(n)
+function updatePricing() {
+  const index = clamp(Number($('volume').value) || 0, 0, VOLUMES.length - 1)
+  const tier = VOLUMES[index]
+  const peak = Math.max(tier.google || 0, tier.mapbox || 0, tier.opencage || 0, 1)
+  $('volumeLabel').textContent = tier.label + ' / mo'
+  $('costGeocodelm').textContent = '$0 / mo'
+  $('costGoogle').textContent = tier.google ? usd(tier.google) + ' / mo' : '$0 / mo (free tier)'
+  $('costMapbox').textContent = tier.mapbox == null ? 'Custom quote' : usd(tier.mapbox) + ' / mo'
+  $('costOpencage').textContent = tier.opencage == null ? 'Custom' : usd(tier.opencage) + ' / mo'
+  $('barGoogle').style.width = Math.max(2, Math.round(100 * tier.google / peak)) + '%'
+  $('barMapbox').style.width = tier.mapbox == null ? '0%' : Math.max(2, Math.round(100 * tier.mapbox / peak)) + '%'
+  $('barOpencage').style.width = tier.opencage == null ? '0%' : Math.max(2, Math.round(100 * tier.opencage / peak)) + '%'
+  $('costSavings').textContent = tier.mapbox == null
+    ? 'Save ' + usd(tier.google * 12) + ' / yr vs Google · Mapbox & OpenCage require custom quotes'
+    : tier.google
+      ? 'Save ' + usd(tier.google * 12) + ' / yr vs Google · ' + usd(tier.mapbox * 12) + ' / yr vs Mapbox stored'
+      : 'Save ' + usd(tier.mapbox * 12) + ' / yr vs Mapbox stored · $0 on Google’s 10k free tier'
+  for (const [i, btn] of Array.from($('volumeTicks').children).entries()) {
+    btn.setAttribute('aria-pressed', i === index)
+  }
+}
+for (const [i, tier] of VOLUMES.entries()) {
+  const btn = element('button', tier.label)
+  btn.type = 'button'
+  btn.onclick = () => { $('volume').value = String(i); updatePricing() }
+  $('volumeTicks').append(btn)
+}
+$('volume').oninput = updatePricing
+updatePricing()
+
+// Generate executable examples from the current controls, keeping pasted text out of HTML.
+const tabs = ['@geocodelm/autocomplete','@geocodelm/reverse','@geocodelm/forward','Google / Mapbox Hybrid','Cloudflare Worker (R2)','Batch CSV','MapLibre','Leaflet']
+let tab = tabs[0]
+function updateCode() {
+  const rawQuery = input.value.trim() || 'Tokyo'
+  const q = JSON.stringify(rawQuery), opts = options(), hasOpts = Object.keys(opts).length > 0
+  const args = q + (hasOpts ? ', ' + JSON.stringify(opts) : '')
+  const point = lastPoint?.map(n => +n.toFixed(4)).join(', ')
+  const lines = (...rows) => rows.join('\n')
+  const adapterOpts = hasOpts ? ', ' + JSON.stringify(opts) : ''
+  const googleCall = point
+    ? 'google.geocode({ location: { lat: ' + +lastPoint[0].toFixed(4) + ', lng: ' + +lastPoint[1].toFixed(4) + ' } })'
+    : 'google.geocode(' + JSON.stringify({ address: rawQuery, ...(opts.country ? { componentRestrictions: { country: opts.country } } : {}) }) + ')'
+  const mapboxCall = point
+    ? 'mapbox.reverse(' + +lastPoint[1].toFixed(4) + ', ' + +lastPoint[0].toFixed(4) + ')'
+    : 'mapbox.forward(' + q + (opts.country ? ', ' + JSON.stringify({ country: opts.country }) : '') + ')'
+  const snippets = {
+    '@geocodelm/autocomplete': lines(
+      'import { suggest } from "@geocodelm/autocomplete"',
+      '',
+      'const places = await suggest(' + q + ', ' + JSON.stringify({...opts,limit:6}) + ')',
+      'console.log(places[0]?.timezone)',
+    ),
+    '@geocodelm/reverse': lines(
+      'import { reverseGeocode } from "@geocodelm/reverse"',
+      '',
+      'const place = await reverseGeocode(' + (point ?? '35.6586, 139.7454') + ')',
+      'console.log(place?.formatted, place?.timezone)',
+    ),
+    '@geocodelm/forward': lines(
+      'import { geocode } from "@geocodelm/forward"',
+      '',
+      'const place = await geocode(' + args + ')',
+      'const row = await geocode({',
+      '  city: "San Francisco",',
+      '  region: "CA",',
+      '  postcode: "94105",',
+      '  country: "US",',
+      '})',
+      'console.log(row?.matchCode, row?.timezone)',
+    ),
+    'Google / Mapbox Hybrid': lines(
+      'import { createGoogleCompat, createMapboxCompat } from "@geocodelm/forward/compat"',
+      '',
+      '// Run on the server. Escalated queries go to the provider.',
+      'const google = createGoogleCompat({ cache: "persistent" }, {',
+      '  hybrid: { mode: "auto", apiKey: process.env.GOOGLE_MAPS_API_KEY, cacheEscalations: false },',
+      '})',
+      'const gRes = await ' + googleCall,
+      '',
+      '// Mapbox Geocoding v6',
+      'const mapbox = createMapboxCompat({ cache: "persistent" }, {',
+      '  hybrid: { mode: "auto", apiKey: process.env.MAPBOX_ACCESS_TOKEN, cacheEscalations: false },',
+      '})',
+      'const mbRes = await ' + mapboxCall,
+    ),
+    MapLibre: lines(
+      'import MaplibreGeocoder from "@maplibre/maplibre-gl-geocoder"',
+      'import { createMapLibreGeocoder } from "@geocodelm/autocomplete/maplibre"',
+      '',
+      'const geocoder = new MaplibreGeocoder(',
+      '  createMapLibreGeocoder({ cache: "persistent" }' + adapterOpts + '),',
+      '  { maplibregl, marker: true, showResultsWhileTyping: true }',
+      ')',
+      'map.addControl(geocoder)',
+    ),
+    Leaflet: lines(
+      'import L from "leaflet"',
+      'import "leaflet-control-geocoder"',
+      'import { createLeafletGeocoder } from "@geocodelm/autocomplete/leaflet"',
+      '',
+      'L.Control.geocoder({',
+      '  geocoder: createLeafletGeocoder(L, { cache: "persistent" }' + adapterOpts + '),',
+      '}).addTo(map)',
+    ),
+    'Cloudflare Worker (R2)': lines(
+      'import { createGeocoder } from "@geocodelm/forward"',
+      '',
+      'export default {',
+      '  async fetch(request, env) {',
+      '    const geo = createGeocoder({ r2: env.GEOCODELM_R2, transport: "http" })',
+      '    const q = new URL(request.url).searchParams.get("q")',
+      '    return Response.json(await geo.geocode(q ?? ' + q + '))',
+      '  },',
+      '}',
+    ),
+    'Batch CSV': lines(
+      '// bun add @geocodelm/forward @geocodelm/data',
+      'import { geocodeBatch } from "@geocodelm/forward"',
+      '',
+      '// Parsed CSV rows, in input order',
+      'const rows = [',
+      '  { city: "San Francisco", region: "CA", postcode: "94105", country: "US" },',
+      '  { city: "Lyon", country: "FR" },',
+      ']',
+      'const hits = await geocodeBatch(rows, { minConfidence: ' + $('minimum').value + ' })',
+      'const enriched = rows.map((row, i) => ({ ...row, ...hits[i] }))',
+    ),
+  }
+  $('example').textContent = tab
+  $('snippet').textContent = snippets[tab]
+  for (const button of document.querySelectorAll('.tabs [role=tab]')) {
+    button.setAttribute('aria-selected',button.textContent === tab)
+    button.tabIndex = button.textContent === tab ? 0 : -1
+  }
+}
+for (const [i,name] of tabs.entries()) {
+  const button = element('button',name)
+  button.role = 'tab'
+  button.setAttribute('aria-controls','snippet')
+  button.onclick = () => { tab = name; updateCode() }
+  button.onkeydown = switchTab
+  document.querySelector('.tabs').append(button)
+}
+for (const [id,source] of [['copy','snippet'],['copyJSON','json']]) {
+  const button = $(id), label = button.textContent
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($(source).textContent)
+      button.textContent = 'Copied'
+    } catch {
+      window.getSelection().selectAllChildren($(source))
+      button.textContent = 'Selected for copying'
+    }
+    setTimeout(() => { button.textContent = label },1500)
+  }
+}
+
+for (const button of document.querySelectorAll('.install')) {
+  const label = button.firstElementChild, command = label.textContent
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(command)
+      label.textContent = 'Copied'
+      setTimeout(() => { label.textContent = command },1500)
+    } catch {
+      window.getSelection().selectAllChildren(label)
+    }
+  }
+}
+
+function parseCSV(text) {
+  const rows = []
+  let row = [], field = '', quoted = false, start = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quoted && ch === '"' && text[i+1] === '"') { field += '"'; i++; continue }
+    if (ch === '"') { quoted = !quoted; continue }
+    if (quoted || ![',','\r','\n'].includes(ch)) { field += ch; continue }
+    row.push(field); field = ''
+    if (ch === ',') continue
+    if (i > start) rows.push(row)
+    row = []
+    if (ch === '\r' && text[i+1] === '\n') i++
+    start = i + 1
+  }
+  if (quoted) throw new Error('Unclosed quote in CSV.')
+  if (start < text.length) rows.push([...row,field])
+  const keys = rows.shift()?.map(s => s.trim()) ?? []
+  if (keys.some(k => !k) || new Set(keys).size !== keys.length) throw new Error('Use unique, nonempty column names.')
+  return rows.map((r,i) => {
+    if (r.length !== keys.length) throw new Error('Wrong number of fields in CSV row ' + (i+2))
+    return Object.fromEntries(keys.map((k,j) => [k,r[j]]))
+  })
+}
+function parseJSONL(text) {
+  return text.split(/\r?\n/).filter(line => line.trim()).map((line,i) => {
+    const row = JSON.parse(line)
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Expected an object in row ' + (i+1))
+    return row
+  })
+}
+let rows = [], columns, matches, elapsed, job, fileTurn = 0
+const fields = ['city','region','postcode','country']
+function pastedRows() {
+  fileTurn++
+  const value = $('paste').value.trim()
+  try {
+    const format = $('format').value
+    const data = format === 'text'
+      ? value.split(/\r?\n/).filter(s => s.trim()).map(location => ({location}))
+      : format === 'csv' ? parseCSV(value) : parseCSV(fields.join(',') + '\n' +
+        value.replace(/^city\s*,\s*region\s*,\s*postcode\s*,\s*country[ \t]*\r?\n/i, ''))
+    loadRows(data,'Drop CSV or JSONL')
+  } catch (error) {
+    resetResults()
+    $('settings').hidden = true
+    $('report').textContent = value ? error.message : 'Paste at least one location.'
+  }
+}
+$('paste').oninput = pastedRows
+$('format').onchange = () => {
+  $('paste').placeholder = $('format').value === 'fields' ? 'San Francisco, CA, 94105, US' : 'One location per line'
+  pastedRows()
+}
+function resetResults() {
+  matches = null
+  $('speed').textContent = ''
+  $('download').disabled = true
+  $('results').hidden = true
+  $('progress').value = 0
+  $('filter').value = 'All'
+  $('report').textContent = number(rows.length) + ' rows ready'
+}
+function loadRows(data,name) {
+  if (!data.length) throw new Error('The file contains no data rows.')
+  columns = [...new Set(data.flatMap(Object.keys))]
+  if (!columns.length) throw new Error('No columns found.')
+  rows = data
+  $('fileName').textContent = name
+  $('settings').hidden = false
+  $('location').replaceChildren(...columns.map(k => new Option(k,k)))
+  $('country').replaceChildren(new Option('None',''),...columns.map(k => new Option(k,k)))
+  $('location').value = columns.find(k => /^(location|address|city|query|place)$/i.test(k)) ?? columns[0]
+  $('country').value = columns.find(k => /^(country|country_code|iso2)$/i.test(k)) ?? ''
+  resetResults()
+}
+async function upload(file) {
+  if (!file || job) return
+  const turn = ++fileTurn
+  try {
+    const text = (await file.text()).replace(/^\uFEFF/,'')
+    if (turn !== fileTurn) return
+    $('paste').value = ''
+    loadRows(/\.(jsonl|ndjson)$/i.test(file.name) ? parseJSONL(text) : parseCSV(text),file.name)
+  } catch (error) {
+    if (turn !== fileTurn) return
+    resetResults()
+    $('settings').hidden = true
+    $('fileName').textContent = 'Choose another file'
+    $('report').textContent = error.message
+  }
+}
+$('file').onchange = e => { upload(e.target.files[0]); e.target.value = '' }
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over') }
+$('drop').ondragleave = () => $('drop').classList.remove('over')
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); upload(e.dataTransfer.files[0]) }
+$('sample').onclick = () => {
+  fileTurn++
+  const places = {
+    US:'San Fransisco CA|NYC|Boston, MA|Seattle|Los Angeles|Chicago IL|Austin, TX|Portland OR|Denver|Miami|Philadelphia|Washington DC|San Diego|Phoenix, AZ|Las Vegas|Houston|Baltimore|New Orleans|Atlanta|Detroit|Oakland|Sacramento|Boise|Pittsburgh|Saint Paul|Cleveland|Boston Harbor|San Jose CA|Columbus OH|Cincinnati|Minneapolis|Dallas|Tucson|Boulder CO|Durham NC|Madison WI|Milwaukee|Charlotte|Raleigh|Spokane|Salt Lake City|Orlando|Tampa|Albany NY|Buffalo NY|Anchorage|Honolulu|Nashville',
+    FR:'Paris|Lyon|Marseille|75008|Bordeaux|Nice|Toulouse|Nantes|Lille|Strasbourg|Eiffel Tower|Montpellier|Rennes|Rouen|Toulon|Le Havre|Grenoble|Dijon|Angers|Saint-Étienne|Brest|Reims|Metz|Clermont-Ferrand|Tours|Perpignan|Orleans|Annecy|Saint-Denis|Cannes|Caen|Avignon|Pau|Aix-en-Provence|Biarritz|Versailles|La Rochelle|Besançon|Limoges|Nîmes|Chambéry|Nancy|Calais|Dunkerque|Poitiers|Lorient|Lens|Ajaccio',
+    DE:'Muenchen|Berlin|Hamburg|Köln|Frankfurt am Main|Stuttgart|Leipzig|Dresden|Bremen|Düsseldorf|Bonn|Hannover|Nürnberg|Dortmund|Essen|Duisburg|Freiburg im Breisgau|Kiel|Karlsruhe|Mannheim|Wiesbaden|Augsburg|Braunschweig|Aachen|Bielefeld|Wuppertal|Chemnitz|Erfurt|Regensburg|Lübeck|Kassel|Rostock|Heidelberg|Bochum|Magdeburg|Darmstadt|Mainz|Potsdam|Würzburg|Koblenz|Ulm|Trier|Oldenburg|Wolfsburg|Passau|Saarbrücken|Konstanz|Göttingen',
+    JP:'東京|Osaka|Kyoto|Yokohama|渋谷区|Sapporo|Fukuoka|Nagoya|Kobe|Hiroshima|Nara|Sendai|奈良市|Kawasaki|Saitama|Kitakyushu|Chiba|Sakai|Kumamoto|Okayama|Shizuoka|Niigata|Hamamatsu|Himeji|Kanazawa|Nagasaki|Kagoshima|Nagano|Takamatsu|高知市|岡山市|松山市|Oita|岐阜市|大津市|那覇市|Hakodate|Akita|Aomori|Morioka|Yamagata|福島市|水戸市|Toyama|Fukui|Kofu|Matsumoto|旭川市',
+    GB:'London|Manchester|Liverpool|Edinburgh|Leeds|Bristol|Cardiff|Brighton|Glasgow|Oxford|Cambridge|Birmingham|Sheffield|Nottingham|Belfast|Bournemouth|Southampton|Leicester|Plymouth|Reading|Derby|York|Portsmouth|Swansea|Coventry|Hull|Norwich|Newcastle upon Tyne|Aberdeen|Dundee|Perth|Stirling|Inverness|Bradford|Durham|Exeter|Bath|Cheltenham|Lincoln|Belfast City Airport|Leicester Square|Salisbury|Chester|Blackpool|Southend-on-Sea|Wolverhampton|Bolton|Luton',
+  }
+  const data = Object.entries(places).flatMap(([country,names]) =>
+    names.split('|').map((name,i) => {
+      const location = i%7 === 2 ? name.toUpperCase() : i%7 === 4 ? name.toLowerCase() : i%7 === 6 ? '  '+name+'  ' : name
+      return {location,country}
+    }))
+  for (let i = 0; i < 10; i++) data.splice(12+i*24,0,{location:['','???','---','xxxxx','n/a'][i%5],country:'US'})
+  $('format').value = 'csv'
+  $('paste').value = ['id,location,country', ...data.map(({location,country},i) =>
+    [i+1, csvValue(location), country].join(','))].join('\n')
+  pastedRows()
+}
+for (const id of ['location','country']) $(id).onchange = resetResults
+const cell = (row,key) => Object.hasOwn(row,key) ? row[key] ?? '' : ''
+const locationOf = row => String(cell(row,$('location').value))
+function accepted(i) {
+  const match = matches[i]
+  return match && match.cutoff >= Number($('minimum').value) ? match.hit : null
+}
+function matchBadge(hit) {
+  if (!hit) return ['unmatched', 'status-pill is-miss', 'Abstained below threshold']
+  const mc = hit.matchCode
+  const isFuzzy = mc && (mc.edits > 0 || [mc.locality, mc.region, mc.postcode, mc.country].includes('fuzzy'))
+  const label = isFuzzy ? 'fuzzy' : 'exact'
+  const cls = isFuzzy ? 'status-pill is-fuzzy' : 'status-pill is-exact'
+  const detail = [
+    Math.round(hit.confidence * 100) + '% confidence',
+    mc ? 'locality: ' + mc.locality + (mc.edits ? ' · ' + mc.edits + ' edit' + (mc.edits > 1 ? 's' : '') : '') : '',
+  ].filter(Boolean).join(' · ')
+  return [label, cls, detail]
+}
+function preview() {
+  if (!matches) return
+  const body = document.querySelector('#preview tbody')
+  body.replaceChildren()
+  let count = 0, visible = 0
+  for (const [i,row] of rows.entries()) {
+    const hit = accepted(i)
+    if (hit) count++
+    if ($('filter').value === (hit ? 'Unmatched' : 'Matched')) continue
+    if (++visible > 100) continue
+    const tr = element('tr','')
+    const [badgeText, badgeCls, badgeTitle] = matchBadge(hit)
+    const statusCell = element('td','')
+    const pill = element('span', badgeText, badgeCls)
+    pill.title = badgeTitle
+    statusCell.append(pill)
+    const tzCell = element('td','')
+    if (hit?.timezone) tzCell.append(element('span', hit.timezone, 'timezone'))
+    else tzCell.textContent = '—'
+    tr.append(
+      element('td', locationOf(row)),
+      element('td', hit?.formatted ?? 'Unmatched'),
+      statusCell,
+      element('td', hit ? hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4) : '—'),
+      tzCell,
+    )
+    body.append(tr)
+  }
+  $('report').textContent = [number(rows.length)+' rows',number(count)+' matched',number(rows.length-count)+' unmatched',elapsed+' ms','0 rows sent to any server'].join(' · ')
+  $('speed').textContent = number(Math.round(rows.length * 1000 / Math.max(.1,elapsed))) + ' rows/sec'
+  $('showing').textContent = 'Showing ' + Math.min(100,visible) + ' of ' + number(visible)
+  $('results').hidden = $('download').disabled = false
+}
+$('filter').onchange = preview
+$('minimum').oninput = () => { $('threshold').value = Number($('minimum').value).toFixed(2); preview(); updateCode() }
+$('cancel').onclick = () => job?.abort()
+$('run').onclick = async () => {
+  if (job) return
+  setMood('searching')
+  fileTurn++
+  job = new AbortController()
+  const {signal} = job, results = [], start = performance.now(), before = lookupBytes()
+  resetResults()
+  $('progress').max = rows.length
+  const controls = ['run','location','country','sample','file','format','paste']
+  for (const id of controls) $(id).disabled = true
+  $('cancel').hidden = false
+  try {
+    for (let i = 0; i < rows.length; i += 20) {
+      const queries = rows.slice(i,i+20).map((row,j) => {
+        const country = $('country').value && String(cell(row,$('country').value)).trim()
+        if ($('location').value === 'city' && (columns.includes('region') || columns.includes('postcode'))) {
+          return {query:{city:locationOf(row).trim(), region:String(cell(row,'region')).trim(),
+            postcode:String(cell(row,'postcode')).trim(), country}}
+        }
+        if (country && !/^[a-z]{2}$/i.test(country)) throw new Error('Expected a two-letter country code in data row ' + (i+j+1))
+        return {text:locationOf(row),options:country ? {country} : {}}
+      })
+      const hits = await sdk.geocodeBatch(queries,{minConfidence:.05,signal})
+      // Only the tick equal to the rounded score is ambiguous. Ask the SDK before caching it.
+      const chunk = hits.map(hit => hit && {hit,cutoff:hit.confidence})
+      const indices = chunk.flatMap((match,j) => match && match.cutoff > .05 && match.cutoff <= .90 ? [j] : [])
+      const checks = indices.map(j => ({
+        ...queries[j], options:{...queries[j].options,minConfidence:chunk[j].cutoff},
+      }))
+      const verified = await sdk.geocodeBatch(checks,{signal})
+      indices.forEach((j,k) => {
+        if (!verified[k]) chunk[j].cutoff = (Math.round(chunk[j].cutoff*100)-1)/100
+      })
+      results.push(...chunk)
+      $('progress').value = results.length
+      $('report').textContent = results.length + ' of ' + rows.length + ' rows'
+      await new Promise(resolve => setTimeout(resolve,0))
+      signal.throwIfAborted()
+    }
+    elapsed = (performance.now()-start).toFixed(1)
+    matches = results
+    measure(start,before)
+    preview()
+    celebrate()
+  } catch (error) {
+    if (signal.aborted) setMood()
+    else setMood('confused', 2200)
+    $('report').textContent = signal.aborted ? 'Cancelled after ' + results.length + ' rows.' : error.message
+    job.abort()
+  } finally {
+    job = null
+    $('cancel').hidden = true
+    for (const id of controls) $(id).disabled = false
+  }
+}
+function csvValue(value) {
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  const safe = typeof value === 'string' && /^[\s]*[=+@-]/.test(text) ? "'" + text : text
+  return '"' + safe.replaceAll('"','""') + '"'
+}
+$('download').onclick = () => {
+  const keys = ['formatted','country','kind','lat','lng','confidence','matchCode','timezone']
+  const headers = keys.map(key => {
+    let name = 'geo_' + key
+    while (columns.includes(name)) name = '_' + name
+    return name
+  })
+  const lines = [[...columns,...headers].map(csvValue).join(',')]
+  for (const [i,row] of rows.entries()) {
+    const hit = accepted(i)
+    lines.push([...columns.map(k => cell(row,k)),...keys.map(k => hit?.[k] ?? '')].map(csvValue).join(','))
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+  link.download = 'geocodelm.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href),1000)
+}
+
+pastedRows()
+updateCode()
+const tokyo = {name:'Tokyo', formatted:'Tokyo, Japan', kind:'town', country:'JP', lat:35.68, lng:139.7, timezone:'Asia/Tokyo'}
+at = [tokyo.lat, tokyo.lng]
+result(tokyo)
+
+const liveControls = document.querySelectorAll('#picker :is(input,button,select), #presets button, #sampleGpx, #geoFile, #run, #offline, #clearCache')
+for (const control of liveControls) control.disabled = true
+function staticPreview() {
+  document.querySelector('.bench').classList.add('static')
+  $('mapStatus').textContent = 'Static preview — run node apps/web/serve.ts (or serve datasets/page/site/) for live offline geocoding.'
+}
+async function start() {
+  if (!sdkImport) return staticPreview()
+  try {
+    sdk = await sdkImport
+  } catch {
+    return staticPreview()
+  }
+  // Open the prefix index before competing with the world and country packs.
+  const prefixReady = sdk.preload({suggest:true})
+  for (const control of liveControls) control.disabled = false
+  performance.mark('search-ready')
+  inventory()
+  try {
+    await prefixReady
+    performance.mark('suggest-ready')
+  } catch (error) {
+    $('mapStatus').textContent = error.message
+  }
+  loadMap()
+  if (!search && input.value === 'Tokyo' && !composing) lookup({initial:true})
+}
+start()
+</script>
+</body>
+</html>

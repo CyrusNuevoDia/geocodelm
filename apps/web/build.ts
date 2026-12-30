@@ -1,7 +1,7 @@
 // node apps/web/build.ts dist models/reverse/2mb/dist datasets/page/site
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { gzipSync } from "node:zlib"
 
@@ -15,12 +15,10 @@ for (const key of ["router", "cities", "suggest", "index", "words", "rare"]) {
 
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
-copyFileSync(`${import.meta.dirname}/index.html`, `${out}/index.html`)
-copyFileSync(`${import.meta.dirname}/how-it-works.html`, `${out}/how-it-works.html`)
-for (const name of ["world.png", "mascot.svg"]) {
-  const source = `${import.meta.dirname}/${name}`
-  if (existsSync(source)) copyFileSync(source, `${out}/${name}`)
-}
+for (const name of [
+  "index.html", "playground.html", "how-it-works.html", "world.png", "mascot.svg", "pin.svg",
+  "alps.webp", "launch.mp4", "share.png",
+]) copyFileSync(`${import.meta.dirname}/${name}`, `${out}/${name}`)
 writeFileSync(`${out}/.nojekyll`, "")
 
 // Keep the SDK's opaque gzip bodies. No base64 overhead or server-side content encoding.

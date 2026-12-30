@@ -1,37 +1,15 @@
 // node apps/web/look.mjs datasets/page/shots
 import assert from "node:assert/strict"
 import { once } from "node:events"
-import { existsSync, globSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
-import { createRequire } from "node:module"
-import { homedir } from "node:os"
 import { extname, join } from "node:path"
+import { launch } from "./browser.mjs"
 import { serve } from "./serve.ts"
 
 const out = process.argv[2] ?? "datasets/page/shots"
 await mkdir(out, { recursive: true })
-const require = createRequire(import.meta.url)
-const latest = pattern => globSync(join(homedir(), pattern)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-async function launch() {
-  const failures = []
-  for (const path of ["playwright", "playwright-core", ...latest(".bun/install/cache/playwright-core@*")]) {
-    let chromium
-    try { chromium = require(path).chromium } catch { continue }
-    const executablePath = [chromium.executablePath(),
-      ...latest("Library/Caches/ms-playwright/chromium-*/chrome-*/Chromium.app/Contents/MacOS/Chromium"),
-      ...latest("Library/Caches/ms-playwright/chromium-*/chrome-*/*.app/Contents/MacOS/Google Chrome for Testing"),
-      ...latest("Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell"),
-    ].find(p => existsSync(p))
-    try {
-      const browser = await chromium.launch({ executablePath, headless: true })
-      console.log("Chromium", browser.version(), "via", require.resolve(path))
-      return browser
-    } catch (error) { failures.push(error) }
-  }
-  throw new AggregateError(failures, "No runnable local Playwright/Chromium pair")
-}
-
 const browser = await launch()
 const server = serve(0)
 try {
@@ -67,17 +45,17 @@ async function mood(page, expected) {
   await button.waitFor({timeout:3000})
   if (expected === "confused") assert.equal(await button.evaluate(node => getComputedStyle(node,"::after").content),'"?"')
   if (expected === "offline") assert(await button.evaluate(node => getComputedStyle(node,"::before").backgroundImage.includes("radial-gradient")))
-  if (expected === "searching") assert(await button.locator(".needle").evaluate(node => node.getAnimations().some(a => a.effect.getTiming().duration < 1000)))
+  if (expected === "searching") assert(await button.locator("img").evaluate(node => node.getAnimations().some(a => a.effect.getTiming().duration < 1000)))
 }
 
 async function verifyMascot(page, name) {
   const button = page.locator("#mascot")
   await mood(page,"idle")
-  const svg = button.locator("svg")
-  assert(await svg.isVisible())
-  const box = await svg.boundingBox()
+  const fox = button.locator("img")
+  assert(await fox.isVisible())
+  const box = await fox.boundingBox()
   assert(box && box.width >= 72 && box.height >= 72 && box.y > 0 && box.x >= 0 && box.x + box.width <= page.viewportSize().width)
-  assert(await svg.evaluate(node => node.getBBox().width > 0 && node.getBBox().height > 0))
+  assert(await fox.evaluate(node => node.naturalWidth > 0 && node.naturalHeight > 0))
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),0)
   if (name) {
     const bench = await page.locator(".bench").boundingBox()
@@ -90,7 +68,6 @@ async function verifyMascot(page, name) {
   }
   await button.click()
   await mood(page,"happy")
-  assert.equal(await button.locator(".squint").evaluate(node => getComputedStyle(node).opacity),"1")
   const animations = await button.evaluate(node => node.getAnimations({subtree:true}).map(a => a.animationName))
   assert(animations.includes("hop") && animations.includes("ping"))
 }
@@ -101,7 +78,7 @@ async function verifyPreview() {
   page.on("pageerror", e => errors.push(e.stack))
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
   try {
-    await page.goto(new URL("./index.html", import.meta.url).href)
+    await page.goto(new URL("./playground.html", import.meta.url).href)
     const hint = page.locator("#mapStatus")
     assert.equal(await hint.innerText(), "Static preview — run node apps/web/serve.ts (or serve datasets/page/site/) for live offline geocoding.")
     assert(await hint.isVisible())
@@ -154,12 +131,63 @@ async function verifyPreview() {
   }
 }
 
+async function verifyLaunch(origin, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } })
+  const requests = [], errors = []
+  page.on("pageerror", e => errors.push(e.stack))
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
+  page.on("response", r => { if (!r.ok()) errors.push(r.status() + " " + r.url()) })
+  page.on("request", r => requests.push(r.url()))
+  try {
+    await page.goto(origin)
+    await page.getByText("Asia/Tokyo").waitFor({ timeout: 8000 })
+    assert.equal(await page.locator(".status").innerText(), "Ready offline")
+    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), "https://cyrusnuevodia.github.io/geocodelm/share.png")
+    assert.equal((await page.request.get(origin + "/share.png")).headers()["content-type"], "image/png")
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    assert(await page.evaluate(async () => {
+      const faces = await document.fonts.load('800 24px "Bricolage Grotesque"')
+      return faces.length > 0 && document.querySelector(".pip img").naturalWidth > 0
+    }))
+    assert(!requests.some(url => url.endsWith(".mp4")), "Film should load only on demand")
+    await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
+    await page.locator(".watch").click()
+    await page.waitForFunction(() => document.querySelector("video").currentTime > 0, null, { timeout: 6000 })
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(() => document.querySelector("video").paused)
+    await page.locator(".primary").click()
+    await page.context().setOffline(true)
+    const before = requests.length
+    await page.locator("#point").fill("48.8566, 2.3522")
+    await page.locator("#point").press("Enter")
+    await page.getByText("Europe/Paris").waitFor({ timeout: 2000 })
+    await page.locator('[data-point^="-33."]').click()
+    await page.getByText("Australia/Sydney").waitFor({ timeout: 2000 })
+    await page.locator("#point").fill("91, 0")
+    await page.locator("#point").press("Enter")
+    assert.match(await page.locator("#result").innerText(), /Check your coordinates/)
+    assert.deepEqual(requests.slice(before), [], "Offline lookup attempted a request")
+    for (const [label, pkg] of [["Forward","forward"],["Autocomplete","autocomplete"],["Postcodes","forward @geocodelm/data"],["Reverse","reverse"]]) {
+      await page.getByRole("button", { name: label, exact: true }).click()
+      assert.equal(await page.locator("#command").innerText(), "bun add @geocodelm/" + pkg)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    }
+    assert(requests.every(url => url.startsWith(origin + "/") ||
+      url.startsWith("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque") ||
+      url.startsWith("https://fonts.gstatic.com/s/bricolagegrotesque/")))
+    assert.deepEqual(errors, [])
+    console.log(width, "launch and disconnected GPS PASS")
+  } finally {
+    await page.close()
+  }
+}
+
 async function verifyBuiltSite() {
   // serve.ts reads the HTML and map from apps/web/, which would mask missing build outputs.
   const site = join(import.meta.dirname, "../../datasets/page/site")
-  assert(existsSync(join(site, "index.html")))
+  assert(existsSync(join(site, "playground.html")))
   assert(existsSync(join(site, ".nojekyll")))
-  const types = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
+  const types = { ".webp":"image/webp", ".mp4":"video/mp4", ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
   const host = createServer(async (req, res) => {
     const path = req.url === "/" ? "/index.html" : req.url
     const body = /^\/(?:files\/)?[\w.-]+$/.test(path) && await readFile(join(site, path)).catch(() => null)
@@ -175,7 +203,9 @@ async function verifyBuiltSite() {
   try {
     host.listen(0, "127.0.0.1")
     await once(host, "listening")
-    await page.goto("http://127.0.0.1:" + host.address().port)
+    const origin = "http://127.0.0.1:" + host.address().port
+    for (const width of [320, 375, 768, 1440]) await verifyLaunch(origin, width)
+    await page.goto(origin + "/playground.html")
     await page.locator('#card[data-mode="forward"] .timezone').waitFor({ timeout: 10000 })
     assert.equal(await page.locator("#card .timezone").textContent(), "Asia/Tokyo")
     await page.locator(".map.live").waitFor({ timeout: 10000 })
@@ -191,7 +221,7 @@ async function verifyBuiltSite() {
     assert(await art.evaluate(node => node.getBBox().width > 0 &&
       node.getAnimations({subtree:true}).some(a => a.effect.getTiming().iterations === Infinity)))
     assert.deepEqual(errors, [])
-    await verifyHow(new URL(page.url()), 1440, "light", "built site")
+    await verifyHow(new URL(".", page.url()), 1440, "light", "built site")
     console.log("datasets/page/site/ standalone",ready,"PASS")
   } finally {
     await page.close()
@@ -301,7 +331,7 @@ async function verify(origin, config) {
     await route.continue()
   })
   try {
-    await page.goto(origin, {waitUntil:"domcontentloaded"})
+    await page.goto(origin + "/playground.html", {waitUntil:"domcontentloaded"})
     await changed(null, "forward")
     assert.match(await text("card"), /Tokyo/)
     assert(requests.some(url => url.endsWith("/reverse-map.bin")))
@@ -950,7 +980,7 @@ async function verify(origin, config) {
         })
       })
       try {
-        await restricted.goto(origin, { waitUntil: "domcontentloaded" })
+        await restricted.goto(origin + "/playground.html", { waitUntil: "domcontentloaded" })
         await restricted.waitForFunction(() => document.querySelector("#card")?.dataset?.mode === "forward", null, { timeout: 10000 })
         const restrictedState = await restricted.evaluate(async () => {
           const api = await import("./geocodelm.js")
@@ -981,7 +1011,7 @@ async function verifyHow(base, width, colorScheme, source) {
   const name = source ?? width + "-" + colorScheme
   const page = await browser.newPage({ viewport: { width, height: width === 375 ? 780 : 900 }, colorScheme })
   const how = new URL("how-it-works.html", base).href
-  const workbench = new URL("index.html", base).href
+  const workbench = new URL("playground.html", base).href
   const errors = [], requests = []
   page.on("pageerror", e => errors.push(e.stack))
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
@@ -1074,7 +1104,7 @@ async function verifyHow(base, width, colorScheme, source) {
       assert.equal(await text("#tier"), "ANSWERED AT TIER " + tier)
       assert.equal(await page.locator(".tiers .unused").count(), 3-tier)
     }
-    assert.deepEqual(requests, [how], "Explainer should only load its HTML")
+    assert(requests.every(url => [how, new URL("pin.svg", base).href, new URL("mascot.svg", base).href].includes(url)), requests.join(", "))
     await page.emulateMedia({reducedMotion:"reduce"})
     await page.click("#theme")
     await page.reload()
@@ -1082,7 +1112,7 @@ async function verifyHow(base, width, colorScheme, source) {
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), next)
     await page.click("#mascot")
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
-    for (const selector of ["nav .links a[href='index.html']", ".primary"]) {
+    for (const selector of ["nav .links a[href='playground.html']", ".primary"]) {
       await page.click(selector)
       await page.waitForURL(workbench)
       if (base.protocol === "file:") await page.locator("#card .timezone").waitFor()
