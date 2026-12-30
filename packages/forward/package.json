@@ -1,6 +1,6 @@
 {
   "name": "@geocodelm/forward",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Forward geocoding, structured batch enrichment and global place search",
   "type": "module",
   "license": "MIT",

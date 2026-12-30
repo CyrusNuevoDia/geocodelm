@@ -16,7 +16,7 @@
     },
     "packages/autocomplete": {
       "name": "@geocodelm/autocomplete",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "peerDependencies": {
         "@maplibre/maplibre-gl-geocoder": "*",
         "leaflet": "*",
@@ -32,13 +32,13 @@
     },
     "packages/data": {
       "name": "@geocodelm/data",
-      "version": "0.0.1",
+      "version": "0.0.2",
     },
     "packages/forward": {
       "name": "@geocodelm/forward",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "bin": {
-        "geocodelm": "./dist/cli.js",
+        "geocodelm": "dist/cli.js",
       },
       "peerDependencies": {
         "@geocodelm/data": "*",
@@ -55,7 +55,7 @@
     },
     "packages/reverse": {
       "name": "@geocodelm/reverse",
-      "version": "0.0.1",
+      "version": "0.0.2",
     },
   },
   "packages": {

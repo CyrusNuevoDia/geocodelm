@@ -1,6 +1,6 @@
 {
   "name": "@geocodelm/reverse",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Offline reverse geocoding with IANA time zones",
   "type": "module",
   "license": "MIT",
