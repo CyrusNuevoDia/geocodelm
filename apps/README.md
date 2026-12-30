@@ -1,6 +1,6 @@
 # Launch site and standalone Workers
 
-On a fresh checkout, run `bash scripts/restore-inputs.sh pages` to download the SDK and [web-assets.tar.gz](https://github.com/CyrusNuevoDia/geocodelm/releases/download/build-inputs/web-assets.tar.gz). The archive contains the landscape, film and social preview. `just restore-inputs` also restores these files. Git ignores all three.
+On a fresh checkout, run `bash scripts/restore-inputs.sh pages` to download the SDK and [web-assets-v2.tar.gz](https://github.com/CyrusNuevoDia/geocodelm/releases/download/build-inputs/web-assets-v2.tar.gz). The archive contains the landscape, film and social preview. `just restore-inputs` also restores these files. Git ignores all three. The restore script keeps existing files, so move an older `apps/web/launch.mp4` aside before refreshing the film.
 
 Run [the site](web/) locally with `just site` followed by `node apps/web/serve.ts`. The site builds into `datasets/page/site/`. Run `node apps/web/look.mjs datasets/page/shots` to check its browser and offline behavior.
 
@@ -8,7 +8,7 @@ The [landing page](web/index.html) loads the 2 MB reverse map, then blocks SDK d
 
 ## Launch film
 
-[The 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) shows JavaScript developers what happens after the map loads. The [renderer](web/render-film.mjs) frames the actual landing page form, disconnects Chromium after Tokyo resolves, then verifies Paris and San Francisco and asserts that the page made zero requests while offline. The headings, pointer and browser status are film overlays.
+[The 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) shows how to avoid per-lookup geocoding fees by running the SDK locally or on a Cloudflare Worker. The [renderer](web/render-film.mjs) loads the reverse map and country data, disconnects Chromium, then runs the SDK to identify Paris from photo coordinates, fill three CRM time zones and find coordinates for Banff. It checks each result and fails on any offline request. The [artwork](web/film.html), contacts and Google Maps request counter illustrate the examples. The renderer never calls Google Maps.
 
 After `just site`, use the same Playwright and Chromium installation as the browser checks. Rendering the MP4 also needs FFmpeg with libx264.
 

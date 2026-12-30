@@ -27,7 +27,7 @@ restore dist packs/join/dist
 if [[ "$target" == r2 ]]; then exit 0; fi
 restore models/reverse/2mb/dist reverse/2mb/dist
 if [[ "$target" == pages || "$target" == all ]]; then
-  download web-assets
+  download web-assets-v2
   restore apps/web
 fi
 if [[ "$target" == pages ]]; then exit 0; fi

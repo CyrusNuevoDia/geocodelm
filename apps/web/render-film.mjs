@@ -15,147 +15,155 @@ const FPS = 30
 try {
   await once(server, "listening")
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 })
-  const requests = [], errors = []
+  const errors = [], requests = []
   page.on("pageerror", error => errors.push(error))
-  // Hold the first map response for the opening shot. Let the app do its own loading and lookups.
-  const gate = Promise.withResolvers()
-  await page.route("**/reverse-map.bin", async route => {
-    await gate.promise
-    await route.continue()
-  })
-  await page.goto("http://127.0.0.1:" + server.address().port, { waitUntil: "domcontentloaded" })
+  await page.goto("http://127.0.0.1:" + server.address().port)
+  await page.getByText("Asia/Tokyo").waitFor()
   const art = await readFile("apps/web/mascot.svg", "utf8")
-  await page.evaluate(async art => {
-    await document.fonts.ready
-    const $ = selector => document.querySelector(selector)
-    // Use the launch page itself as the set, with the real form and SDK attached.
-    $(".pip").innerHTML = art
-    $(".hero").insertAdjacentHTML("beforeend", '<div id="tag">Offline geocoding for JavaScript</div><div id="call">bun add @geocodelm/reverse</div>')
-    document.body.insertAdjacentHTML("beforeend", `
-      <div id="stage">
-        <div id="headline"></div>
-        <div id="connection">
-          <svg viewBox="0 0 48 48" width="34" height="34" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round">
-            <path d="M4 17Q24 0 44 17M11 25Q24 13 37 25M18 32Q24 26 30 32M24 39v1"/>
-            <path id="slash" d="M5 4L43 44" stroke="#ff753e" stroke-width="6"/>
-          </svg>
-          <span></span>
-        </div>
-        <div id="demo"></div>
-        <svg id="cursor" width="50" height="55" viewBox="0 0 50 55"><path d="M4 3L43 31L25 33L15 50Z" fill="#ff6d31" stroke="#0c3032" stroke-width="4" stroke-linejoin="round"/></svg>
-      </div>
-      <div id="wipe"></div>`)
-    $("#demo").append($(".lookup"))
-    $("h1").innerHTML="<div>Geocoding,</div><div>even offline.</div>"
-    $(".pitch p").remove()
-    $(".actions").remove()
-    $(".links").remove()
-    $("main").remove()
-    $("footer").remove()
-    document.head.insertAdjacentHTML("beforeend", `<style>
-      body{overflow:hidden}
-      .hero{height:720px}
-      .brand{font-size:45px}
-      .wrap{width:87%}
-      nav{height:auto;position:absolute;left:6.5%;top:130px}
-      .pitch{top:222px}
-      .pip{width:470px;left:54%;bottom:36px}
-      .pip svg{display:block;width:100%}
-      .route{top:14%}
-      #tag,#call{position:absolute;left:6.5%;top:454px;font-size:30px;font-weight:580}
-      #call{top:434px;font:26px var(--mono);background:var(--ink);padding:18px 24px;border-radius:14px;color:var(--paper)}
-      #stage,#wipe{position:fixed;inset:0}
-      #stage{background:#cdeef5 url(world.png) center/cover no-repeat;background-blend-mode:soft-light}
-      #stage::after{content:"";position:absolute;inset:0;background:linear-gradient(#fffbef44,#fffbef11);z-index:-1}
-      #headline{position:absolute;left:0;width:100%;text-align:center;top:54px;font-size:64px;line-height:1;font-weight:800}
-      #connection{position:absolute;bottom:33px;left:50%;transform:translateX(-50%);background:var(--ink);border-radius:40px;color:var(--paper);font-size:26px;padding:10px 24px;display:flex;align-items:center;gap:12px;font-weight:630}
-      #demo{width:614px;position:absolute;top:365px;left:50%;transform:translate(-50%,-50%) scale(1.39)}
-      .lookup{padding:24px 29px}
-      .base{font-size:21px}
-      .field{margin:14px 0}
-      #point{font-size:24px;padding:14px 16px}
-      .examples{font-size:18px;gap:21px}
-      #result{padding-top:15px;margin-top:17px}
-      #point:focus-visible{outline:none}
-      .field:focus-within{box-shadow:0 0 0 3px #38a491}
-      #result strong{font-size:30px;line-height:1.12}
-      #result{transform-origin:left center}
-      #result div{min-width:0}
-      #result img{flex:none}
-      #result small{font-size:21px}
-      #cursor{position:absolute;transform-origin:0 0}
-      #wipe{background:var(--orange)}
-      nav,.pip,.route,h1 div,#tag,#call,#stage{will-change:transform}
-    </style>`)
-    await Promise.all(["alps.webp","world.png","pin.svg"].map(src => {
-      const img = new Image()
-      img.src = src
-      return img.decode()
+  const film = await readFile("apps/web/film.html", "utf8")
+  await page.evaluate(async ({ art, film }) => {
+    const sdk = await import("./geocodelm.js")
+    sdk.setOffline(false)
+    await sdk.preload({ countries: ["CA", "GB", "JP"], router: true, reverse: true })
+    sdk.setOffline(true)
+    for (const selector of ["main", "footer", ".pitch", ".links"]) document.querySelector(selector).remove()
+    document.querySelector(".pip").innerHTML = art
+    document.querySelector(".hero").insertAdjacentHTML("beforeend",
+      '<div id="tag">Free offline geocoding.</div><div id="call">bun add @geocodelm/reverse</div>')
+    document.body.insertAdjacentHTML("beforeend", film)
+    await Promise.all(["alps.webp", "world.png", "pin.svg"].map(src => {
+      const image = new Image()
+      image.src = src
+      return image.decode()
     }))
-    document.getAnimations().forEach(a => a.pause())
-    window.draw = (t, count) => {
+    await document.fonts.ready
+  }, { art, film })
+
+  await page.context().setOffline(true)
+  await page.waitForFunction(() => !navigator.onLine)
+  page.on("request", request => requests.push(request.url()))
+  const results = await page.evaluate(async () => {
+    const sdk = await import("./geocodelm.js")
+    const gps = [48.8584, 2.2945]
+    const city = await sdk.reverseGeocode(...gps)
+    const [toronto, london, tokyo, town] = await sdk.geocodeBatch([
+      { text: "Toronto", options: { country: "CA" } },
+      { text: "London", options: { country: "GB" } },
+      { text: "Tokyo", options: { country: "JP" } },
+      { text: "Banff", options: { country: "CA" } },
+    ])
+    return { gps, city, contacts: [toronto, london, tokyo], town, blocked: sdk.getNetworkStats().blocked }
+  })
+  const { city, contacts, town, blocked } = results
+  assert.equal(city.name, "Paris")
+  assert.deepEqual(contacts.map(place => place.timezone), ["America/Toronto", "Europe/London", "Asia/Tokyo"])
+  assert.equal(town.name, "Banff")
+  assert.ok(Math.abs(town.lat - 51.18) < .01 && Math.abs(town.lng + 115.56) < .01)
+  assert.equal(blocked, 0)
+  console.log(city.formatted, contacts.map(hit => hit.timezone), town.formatted, town.lat, town.lng)
+
+  await page.evaluate(({ gps, city, contacts, town }) => {
+    const $ = selector => document.querySelector(selector)
+    const country = new Intl.DisplayNames(["en"], {type: "region"})
+    $("#gps").textContent = gps.join(", ")
+    $("#resultCity div").textContent = city.name
+    $("#resultCity small").textContent = country.of(city.country)
+    $("#townCard span").textContent = town.name + ", " + country.of(town.country)
+    $("#coordinates b").textContent = town.lat.toFixed(4)
+    $("#coordinates b:last-child").textContent = town.lng.toFixed(4)
+    for (const [i, place] of contacts.entries()) {
+      const name = ["Maya", "Alex", "Ren"][i]
+      const color = ["#ffac77", "#ffdb7d", "#91d8c3"][i]
+      $("#records").insertAdjacentHTML("beforeend", `
+        <div class="record">
+          <span class="contact"><i style="background:${color}">${name[0]}</i>${name}</span>
+          <span>${place.name}</span>
+          <span class="zone">
+            <svg viewBox="0 0 44 44" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round">
+              <circle cx="22" cy="22" r="19"/><path d="M22 10V22L31 27"/>
+            </svg>${place.timezone}
+          </span>
+        </div>`)
+    }
+    const animations = document.getAnimations()
+    for (const animation of animations) animation.pause()
+    window.draw = t => {
       const ramp = (start, duration) => Math.max(0, Math.min(1, (t - start) / duration))
-      const ease = x => x*x*(3-2*x)
-      const smooth = (start,duration) => ease(ramp(start,duration))
-      const pop = (start,duration) => {
+      const smooth = (start, duration) => {
+        const x = ramp(start, duration)
+        return x*x*(3-2*x)
+      }
+      const pop = (start, duration = .48) => {
         const x = ramp(start,duration)-1
         return 1 + 2.5*x*x*x + 1.5*x*x
       }
-      const lift = (selector, start, travel=50) => {
-        const n = $(selector)
-        n.style.opacity = ramp(start,.24)
-        n.style.transform = 'translateY(' + travel*(1-pop(start,.48)) + 'px)'
+      const lift = (selector, start, distance = 55) => {
+        const el = typeof selector === "string" ? $(selector) : selector
+        el.style.opacity = ramp(start, .2)
+        el.style.transform = `translateY(${distance*(1-pop(start))}px)`
       }
-      document.getAnimations().forEach(a => { a.currentTime = t*1000 })
-      const end = t >= 19.5
-      $("#stage").hidden = t < 3.25 || end
-      $("#wipe").style.clipPath = 'circle(' + 90 * Math.max(
-        smooth(2.89,.36)-smooth(3.25,.4), smooth(19.14,.36)-smooth(19.5,.4)
-      ) + '% at 50% 50%)'
-      if (t < 3.25 || end) {
-        const start = end ? 19.45 : 0
-        $(".pip").style.transform = 'translateY(' + (-35*Math.sin(Math.PI*ramp(start+.04,.55))) + 'px) rotate(' + 4*Math.sin((t-start)*3)*Math.exp(-(t-start)) + 'deg)'
-        $(".route path").style.clipPath = 'inset(' + 100*(1-smooth(start+.28,.88)) + '% 0 0)'
-        $(".route image").style.opacity = ramp(start+1,.2)
-        $("h1").hidden = end
-        $("nav").style.top = end ? '228px' : '130px'
-        $(".brand").style.fontSize = end ? '77px' : '45px'
-        $("#tag").textContent = end ? "Offline geocoding for JavaScript" : "From GPS to place names."
-        $("#tag").style.top = end ? '337px' : '454px'
-        $("#call").hidden = !end
-        lift("h1 div:first-child", -.18)
-        lift("h1 div:last-child", .12)
-        lift("#tag", start+.45)
-        lift("#call", start+.8)
+      const crm = 7.5, townStart = 11.5, runtime = 15.5, end = 20
+      $("#film").hidden = t >= end
+      $("#photos").hidden = t >= crm
+      $("#crm").hidden = t < crm || t >= townStart
+      $("#town").hidden = t < townStart || t >= runtime
+      $("#runtime").hidden = t < runtime
+      const edge = Math.max(...[crm, townStart, runtime, end].map(at => smooth(at-.25,.25) - smooth(at,.27)))
+      $("#wipe").style.clipPath = `circle(${80*edge}% at 50% 50%)`
+      if (t >= end) {
+        const elapsed = t - end
+        for (const animation of animations) animation.currentTime = elapsed*1000
+        $(".pip").style.transform = `translateY(${-33*Math.sin(Math.PI*ramp(end,.55))}px) rotate(${5*Math.sin(elapsed*4)*Math.exp(-elapsed)}deg)`
+        $(".route path").style.clipPath = `inset(${100*(1-smooth(end+.2,.86))}% 0 0)`
+        $(".route image").style.opacity = ramp(end+1,.2)
+        lift("#tag", end+.22)
+        lift("#call", end+.54)
         return
       }
-      const offline = !navigator.onLine
-      $("#slash").style.opacity = +offline
-      $("#connection span").textContent = offline ? 'Browser offline  ·  ' + count + ' network requests' : 'Browser online'
-      const scene = t < 6 ? [3.25,"Load the map once."] : t < 8 ? [6,"Disconnect."] :
-        t < 11.4 ? [8,"Enter a GPS point."] : t < 14.6 ? [11.4,"Get the place and time zone."] :
-        t < 16.6 ? [14.6,"Try another point."] : [16.6,"Still offline."]
-      $("#headline").textContent = scene[1]
-      lift("#headline",scene[0],22)
-      const bump = Math.sin(Math.PI*ramp(6.6,.48))
-      $("#connection").style.transform = 'translateX(-50%) scale(' + (1+.14*bump) + ')'
-      const focus = (smooth(10.95,.6)-smooth(14.32,.42)) + smooth(16.05,.65)
-      $("#demo").style.transform = 'translate(-50%,-50%) scale(' + (1.39+.075*focus) + ')'
-      $("#result strong").style.fontSize = t < 16 ? "30px" : "25px"
-      const reveal = Math.max(...[4.2,10.9,16].map(at => Math.sin(Math.PI*ramp(at,.42))))
-      $("#result img").style.transform = 'translateY(' + -14*reveal + 'px) rotate(' + 9*reveal + 'deg)'
-      const cursor = $("#cursor")
-      cursor.style.display = t < 9.85 || (t > 11.45 && t < 14.6) || t > 16.65 ? "none" : "block"
-      const target = $(t < 13 ? '.field button' : '[data-point^="37."]')
-      const box = target.getBoundingClientRect()
-      const hit = t < 13 ? 10.9 : 16
-      const glide = smooth(hit-1,.82)
-      cursor.style.left = (1120 + (box.left + box.width*.55 - 1120)*glide) + 'px'
-      cursor.style.top = (570 + (box.top + box.height*.52 - 570)*glide) + 'px'
-      cursor.style.transform = 'scale(' + (1-.25*Math.sin(Math.PI*ramp(hit-.1,.25))) + ')'
-      cursor.style.opacity = 1-smooth(hit+.18,.32)
+      lift("#offline", 3.26)
+      const trail = $(".trail")
+      trail.style.width = t < 3 ? "176px" : "197px"
+      trail.style.opacity = t < crm || t >= townStart ? 1 : 0
+      trail.style.clipPath = `inset(0 ${100*(1-smooth(t<3 ? .3 : t<townStart ? 3.5 : townStart+.55,.55))}% 0 0)`
+      if (t < crm) {
+        const swap = smooth(2.9, .43)
+        $("#question").style.opacity = 1-smooth(2.8,.3)
+        $("#question").style.transform = `translateY(${-55*swap}px)`
+        lift("#answer", 3.13)
+        $("#photo").style.transform = `rotate(${-5 + 2*Math.sin(t*.95)}deg) scale(${.94+.06*pop(-.05)+.04*swap})`
+        $("#birds").style.transform = `translate(${t*7}px,${-t*3}px)`
+        $("#bill").style.transform = `translateY(${25*(1-pop(0))-570*swap}px) rotate(${4-15*swap}deg)`
+        $("#bill").style.opacity = 1-smooth(2.84,.28)
+        $("#requests").textContent = Math.round(100000*smooth(0,1.85)).toLocaleString("en") + " requests"
+        $("#bill strong").style.transform = `scale(${1+1.3*(1-pop(1.97,.32))})`
+        $("#bill strong").style.opacity = ramp(1.97,.11)
+        lift("#resultCity", 3.87)
+        $("#resultCity img").style.transform = `translateY(${-12*Math.sin((t-4)*3)}px) scale(${pop(3.85)})`
+        lift("#resultCity small", 4.18, 22)
+        $("#free").style.opacity = ramp(4.78,.12)
+        $("#free").style.transform = `scale(${1+.55*(1-pop(4.78,.32))})`
+      } else if (t < townStart) {
+        lift("#crm h2", crm-.15)
+        lift("#records", crm)
+        document.querySelectorAll(".zone").forEach((el,i) => lift(el,crm+.62+i*.51,38))
+      } else if (t < runtime) {
+        lift("#town h2", townStart-.15)
+        lift("#townCard", townStart)
+        $("#townCard div").style.backgroundSize = (140+(t-townStart)*4) + "% auto"
+        lift("#coordinates", townStart+.82)
+        lift("#coordinates b", townStart+1.03, 22)
+        lift("#coordinates b:last-child", townStart+1.37, 22)
+      } else {
+        lift("#runtime h2", runtime-.14)
+        lift("#device", runtime+.16)
+        lift("#runtime em", runtime+.72)
+        lift("#cloud", runtime+1.06)
+        $("#marker").style.transform = `translateY(${-12*Math.sin(3*(t-runtime))}px)`
+        $("#code").style.strokeDasharray = 130
+        $("#code").style.strokeDashoffset = 130*(1-smooth(runtime+1.29,.52))
+      }
     }
-  }, art)
+  }, results)
   const encoder = preview ? null : spawn("ffmpeg", [
     "-y","-loglevel","error","-f","image2pipe","-vcodec","mjpeg","-framerate",String(FPS),"-i","-",
     "-i",process.argv[2] ?? "apps/web/launch.mp4","-map","0:v","-map","1:a","-c:v","libx264",
@@ -163,30 +171,10 @@ try {
   ], { stdio:["pipe","inherit","inherit"] })
   const done = encoder && once(encoder, "close")
   page.on("close", () => encoder?.stdin.end())
-  const point = page.locator("#point")
-  const query = "48.8566, 2.3522"
-  for (let frame=0; frame<24*FPS; frame++) {
-    if (frame === 126) {
-      gate.resolve()
-      await page.getByText("Asia/Tokyo").waitFor()
-    }
-    if (frame === 198) {
-      await page.context().setOffline(true)
-      await page.waitForFunction(() => !navigator.onLine)
-      page.on("request", request => requests.push(request.url()))
-    }
-    if (frame >= 246 && frame < 246 + query.length*4 && (frame-246)%4 === 0)
-      await point.fill(query.slice(0,1+(frame-246)/4))
-    if (frame === 327) {
-      await page.locator(".field button").click()
-      await page.getByText("Europe/Paris").waitFor()
-    }
-    if (frame === 480) {
-      await page.locator('[data-point^="37."]').click()
-      await page.getByText("America/Los_Angeles").waitFor()
-    }
-    if (preview && ![62,111,150,210,300,354,470,530,648].includes(frame)) continue
-    await page.evaluate(([t,count]) => window.draw(t,count), [frame/FPS, requests.length])
+  const stills = [0, 40, 79, 108, 146, 158, 250, 313, 365, 436, 493, 562, 656]
+  for (let frame = 0; frame < 24*FPS; frame++) {
+    if (preview && !stills.includes(frame)) continue
+    await page.evaluate(t => window.draw(t), frame/FPS)
     const jpg = await page.screenshot({ type: "jpeg", quality: 96 })
     if (preview) await writeFile(out+"/shot-"+frame+".jpg",jpg)
     else if (!encoder.stdin.write(jpg)) await once(encoder.stdin,"drain")
@@ -198,7 +186,7 @@ try {
     encoder.stdin.end()
     assert.equal((await done)[0],0)
   }
-  console.log("Verified Paris and San Francisco in offline Chromium with zero requests")
+  console.log("Verified all five lookups in offline Chromium with zero requests")
 } finally {
   await browser.close()
   server.close()

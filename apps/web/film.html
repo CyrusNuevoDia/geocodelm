@@ -1,0 +1,134 @@
+<!-- Render-only artwork. The page supplies Bricolage, the pin, the landscape and Pip. -->
+<style>
+  body {overflow:hidden;line-height:1.1;letter-spacing:0}
+  .hero {height:720px}
+  nav {position:absolute;top:187px;left:72px;height:auto}
+  .brand {font-size:81px;letter-spacing:-.03em}
+  .pip {width:475px;left:55%;bottom:32px}
+  .pip svg {display:block;width:100%}
+  .route {top:12%}
+  #tag,#call {position:absolute;left:79px;top:300px;font-size:40px;font-weight:650}
+  #call {top:411px;background:var(--ink);color:var(--paper);font:25px var(--mono);padding:20px 24px;border-radius:15px}
+  #film,#wipe,.scene {position:fixed;inset:0}
+  #film {background:#c3ecf4;isolation:isolate;font-weight:700}
+  #film::before {content:"";position:absolute;inset:0;background:url(world.png) center/cover;opacity:.08}
+  #film::after {content:"";position:absolute;inset:0;background-image:linear-gradient(#07717b0d 1px,transparent 1px),linear-gradient(90deg,#07717b0d 1px,transparent 1px);background-size:48px 48px;z-index:-1}
+  #wipe {background:var(--orange)}
+  #film h2 {position:absolute;top:64px;width:100%;text-align:center;font-size:82px;letter-spacing:-.02em}
+  .paper {background:var(--paper);border:4px solid;border-radius:28px;box-shadow:0 8px 0 var(--ink)}
+  #photo {position:absolute;top:192px;left:130px;width:446px;padding:14px 14px 22px;border-radius:14px;text-align:center}
+  #photo svg {display:block;width:100%;margin-bottom:20px;border-radius:5px}
+  #gps {font: bold 33px var(--mono)}
+  .trail {position:absolute;left:563px;top:312px;width:197px;overflow:visible}
+  #bill {position:absolute;width:418px;left:743px;top:207px;text-align:center;padding:35px 22px;font-size:44px;transform-origin:50% 15%}
+  #bill small {display:block;font-size:31px;font-weight:530;margin-top:6px}
+  #bill hr {border:0;border-top:3px dashed #83a19a;margin:23px 10px}
+  #bill b {display:block;font:700 32px var(--mono)}
+  #bill strong {display:inline-block;color:#ae3718;text-transform:uppercase;font-size:30px;letter-spacing:.04em;border:4px solid;border-radius:9px;padding:9px 15px;margin-top:22px;rotate:-5deg}
+  #free {position:absolute;left:-48px;top:-18px;padding:12px 24px;border-radius:18px;rotate:-10deg;font-size:50px;font-weight:800;background:#ffce56;border:4px solid;box-shadow:0 5px 0;letter-spacing:-.03em}
+  #resultCity {position:absolute;left:680px;top:195px;width:470px;text-align:center;font-size:118px;letter-spacing:-.045em;line-height:.96;font-weight:800}
+  #resultCity img {display:block;margin:0 auto 11px;width:110px;filter:drop-shadow(0 6px 0 #053a3b33)}
+  #resultCity small {display:block;font-size:43px;letter-spacing:0;font-weight:550;margin-top:10px}
+  #offline {position:absolute;bottom:37px;left:0;width:100%;display:flex;align-items:center;justify-content:center;gap:14px;font-size:35px}
+  #offline img {width:38px}
+  #offline b {font-weight:800;margin-right:6px}
+  #offline span {border-left:2px solid #42797a;padding-left:22px;font-weight:580}
+  #records {position:absolute;left:130px;top:193px;width:1020px;overflow:hidden}
+  .record {display:grid;grid-template-columns:31% 28% 41%;align-items:center;height:106px;padding:0 44px;font-size:39px;border-top:2px solid #cdd6c7}
+  .record:first-child {background:var(--ink);color:var(--paper);font-size:29px;height:66px;border:0}
+  .contact,.zone {display:flex;align-items:center;gap:18px}
+  .contact i {border:3px solid var(--ink);text-align:center;width:57px;line-height:51px;border-radius:50%;font-size:28px;font-style:normal}
+  .zone {color:#006a54}
+  .zone svg {width:42px;flex:none}
+  #townCard {position:absolute;top:198px;left:113px;width:466px;overflow:hidden;text-align:center;font-size:46px;padding:0 0 18px}
+  #townCard div {height:248px;background:url(alps.webp) right 60% / 140% auto;margin-bottom:17px}
+  #coordinates {position:absolute;top:254px;left:756px;width:441px;font-size:32px;font-weight:550}
+  #coordinates b {display:block;font-size:62px;letter-spacing:-.02em;font-weight:800;margin:3px 0 16px;font-variant-numeric:tabular-nums}
+  #runtime {background:var(--ink);color:var(--paper)}
+  #runtime h2 {top:80px}
+  #runtime figure {position:absolute;top:228px;width:580px;margin:0;text-align:center;font-size:42px;font-weight:650}
+  #runtime svg {height:248px;overflow:visible;margin-bottom:33px;display:block;width:100%}
+  #device {left:48px}
+  #cloud {right:48px}
+  #runtime em {position:absolute;top:353px;left:50%;translate:-50% -50%;font-size:38px;font-style:normal;color:#aaede3}
+</style>
+<div id="film">
+  <div class="scene" id="photos">
+    <h2 id="question">Paying per lookup?</h2>
+    <h2 id="answer">Photos → Cities</h2>
+    <div id="photo" class="paper">
+      <svg viewBox="0 0 410 272">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#73cdda"/><stop offset=".7" stop-color="#ffe3a2"/><stop offset="1" stop-color="#ff895b"/>
+          </linearGradient>
+          <pattern id="houses" width="52" height="45" patternUnits="userSpaceOnUse" y="168">
+            <path fill="#f6bc79" d="M0 13H52V45H0Z"/>
+            <path fill="#794948" d="M0 14L7 3H42L52 14ZM10 7V0H15V7Z"/>
+            <path stroke="#8b5647" stroke-width="5" stroke-dasharray="5 6" d="M5 23H48M5 34H48"/>
+          </pattern>
+          <g id="tree"><path stroke="#133d40" stroke-width="4" d="M0 0V-62"/><ellipse cy="-45" rx="14" ry="36" fill="#156057"/><path fill="#318974" d="M0-81Q-25-63-6-19Z"/></g>
+        </defs>
+        <path fill="url(#sky)" d="M0 0H410V272H0Z"/>
+        <circle cx="274" cy="103" r="58" fill="#ffad3c"/>
+        <path fill="#fff4ca" d="M233 84Q246 75 271 77Q287 60 302 69Q326 51 339 71L391 76ZM0 67L85 60Q102 46 116 59L175 66ZM60 119L119 114Q131 103 144 112L165 117Z"/>
+        <path fill="#a97563" d="M0 195V156H76V145H92V163H129V156H247V149H306V132Q317 113 328 132V149H368V140H410V201Z"/>
+        <path fill="url(#houses)" d="M0 168H410V210H0Z"/>
+        <g fill="#173c40">
+          <path fill-rule="evenodd" d="M196 40H204Q208 155 272 211H246C239 170 161 170 154 211H128Q192 155 196 40M200 91L179 164H221Z"/>
+          <path d="M196 40H204V31H196ZM188 75H212V81H188ZM172 137H228V144H172ZM156 164H244V172H156Z"/>
+          <path stroke="#173c40" stroke-width="3" d="M200 43V16M190 119L215 139M210 119L185 139M184 142L219 166M216 142L181 166"/>
+        </g>
+        <path fill="#38999f" d="M0 208H410V272H0Z"/>
+        <path stroke="#ffe0a2" stroke-width="4" d="M96 234H139M172 261H227M221 230H314M261 239H286M235 247H300M71 255H103"/>
+        <path fill="#254c4d" d="M0 202H410V241H390Q355 197 318 241H304Q251 193 208 241H193Q148 193 97 241H83Q43 199 10 241H0Z"/>
+        <path stroke="#ffe0a2" stroke-width="3" d="M0 206H410"/>
+        <use href="#tree" x="355" y="219"/><use href="#tree" x="385" y="213"/><use href="#tree" x="33" y="222"/><use href="#tree" x="64" y="216"/>
+        <path fill="#10383b" d="M0 121Q33 163 18 211L138 272H0ZM410 105Q369 151 404 221L314 272H410Z"/>
+        <path id="birds" fill="none" stroke="#10383b" stroke-width="3" d="M88 81q6-4 12 2q4-9 12-7m-48 17q6-4 12 2q4-9 12-7"/>
+      </svg>
+      <div id="gps"></div><div id="free">$0</div>
+    </div>
+    <div id="bill" class="paper">Google Maps API<small>Geocoding</small><hr><b id="requests"></b><strong>Pay as you go</strong></div>
+    <div id="resultCity"><img src="pin.svg"><div></div><small></small></div>
+  </div>
+  <div class="scene" id="crm">
+    <h2>Time zones for your CRM</h2>
+    <div class="paper" id="records">
+      <div class="record"><span>Contact</span><span>City</span><span>Time zone</span></div>
+    </div>
+  </div>
+  <div class="scene" id="town">
+    <h2>Towns → Coordinates</h2>
+    <div id="townCard" class="paper"><div></div><span></span></div>
+    <div id="coordinates">Latitude<b></b>Longitude<b></b></div>
+  </div>
+  <svg class="trail" viewBox="0 0 200 125" fill="none" stroke="#10383b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 88C58 60 137 147 126 82C116 24 65 107 175 41" stroke-dasharray="5 12"/>
+    <path d="M149 35L179 38L170 65"/>
+  </svg>
+  <div id="offline"><img src="pin.svg"><b>geocodelm</b><span>Free offline lookups</span></div>
+  <div class="scene" id="runtime">
+    <h2>No geocoding fees.</h2>
+    <figure id="device">
+      <svg viewBox="0 0 420 250">
+        <rect x="36" y="6" width="348" height="218" rx="18" fill="#388e80" stroke="#8dd7ba" stroke-width="5"/>
+        <rect x="53" y="23" width="314" height="182" fill="#b4e9ee" rx="6"/>
+        <image href="world.png" x="53" y="23" width="314" height="182" opacity=".52"/>
+        <image id="marker" href="pin.svg" x="181" y="43" width="58" height="66"/>
+        <path fill="#fff5da" d="M0 222H420Q418 245 397 245H23Q2 245 0 222Z"/>
+        <path fill="#8dd7ba" d="M176 222H244L238 232H182Z"/>
+      </svg>
+      Offline on your device
+    </figure>
+    <em>or</em>
+    <figure id="cloud">
+      <svg viewBox="0 0 420 250" stroke-linecap="round" stroke-linejoin="round">
+        <path fill="#ff7837" stroke="#ffbc61" stroke-width="6" d="M104 224A70 70 0 1 1 109 84A105 105 0 0 1 311 98A63 63 0 1 1 319 224Z"/>
+        <path id="code" stroke="#10383b" fill="none" stroke-width="15" d="M158 91L117 130L158 169M226 78L194 182M262 91L303 130L262 169"/>
+      </svg>
+      On a Cloudflare Worker
+    </figure>
+  </div>
+</div>
+<div id="wipe"></div>
