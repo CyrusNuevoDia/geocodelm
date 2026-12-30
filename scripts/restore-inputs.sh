@@ -17,7 +17,7 @@ download() {
 # Existing release archives use the paths from before the workspace split.
 restore() {
   local source="$tmp/$1"
-  if [[ ! -d "$source" ]]; then source="$tmp/$2"; fi
+  if [[ ! -d "$source" && $# -gt 1 ]]; then source="$tmp/$2"; fi
   mkdir -p "$1"
   rsync -r --ignore-existing "$source/" "$1/"
 }
@@ -26,6 +26,10 @@ download dist
 restore dist packs/join/dist
 if [[ "$target" == r2 ]]; then exit 0; fi
 restore models/reverse/2mb/dist reverse/2mb/dist
+if [[ "$target" == pages || "$target" == all ]]; then
+  download web-assets
+  restore apps/web
+fi
 if [[ "$target" == pages ]]; then exit 0; fi
 
 download fixtures
