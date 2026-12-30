@@ -1,0 +1,41 @@
+{
+  "name": "@geocodelm/autocomplete",
+  "version": "0.1.0",
+  "description": "Offline global place suggestions for location pickers",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./maplibre": {
+      "types": "./dist/maplibre.d.ts",
+      "default": "./dist/maplibre.js"
+    },
+    "./leaflet": {
+      "types": "./dist/leaflet.d.ts",
+      "default": "./dist/leaflet.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@maplibre/maplibre-gl-geocoder": "*",
+    "leaflet": "*"
+  },
+  "peerDependenciesMeta": {
+    "@maplibre/maplibre-gl-geocoder": {
+      "optional": true
+    },
+    "leaflet": {
+      "optional": true
+    }
+  },
+  "files": [
+    "dist"
+  ]
+}

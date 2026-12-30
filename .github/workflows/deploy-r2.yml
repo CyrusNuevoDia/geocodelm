@@ -123,14 +123,11 @@ jobs:
         with:
           cache: true
       - name: restore[inputs]
-        if: hashFiles('packs/join/dist/manifest.json') == ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-          tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist
+        run: bash scripts/restore-inputs.sh r2
       - name: export[cdn]
-        run: node packs/join/build/cdn-export.ts packs/join/dist /tmp/geocodelm-cdn
+        run: node scripts/cdn-export.ts dist /tmp/geocodelm-cdn
       - name: sync[r2]
         env:
           DRY_RUN: ${{ inputs.dry_run }}

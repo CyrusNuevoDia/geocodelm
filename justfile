@@ -7,64 +7,59 @@ default:
 # Run the full local verification gate (frozen eval hashes, strict typecheck, tests, package smoke, and offline Workers if cached).
 check: eval-integrity typecheck test smoke verify-workers
 
-# Build the SDK and all four publishable @geocodelm/* packages into packs/join/dist/.
+# Restore the model files and datasets needed for a fresh checkout.
+restore-inputs:
+    bash scripts/restore-inputs.sh
+
+# Build the combined SDK and each public workspace’s dist/ directory.
 build:
-    bun packs/join/build/build.ts
+    bun scripts/build.ts
 
 # Verify frozen product-eval fixtures have not been modified.
 eval-integrity:
-    shasum -c bench/product-evals.sha256
+    shasum -c evals/product-evals.sha256
 
 # Run strict TypeScript checking over SDK, adapters, CLI, build/fit scripts, and site builder.
 typecheck:
-    @if [[ ! -x node_modules/.bin/tsc ]]; then bun add --no-save --ignore-scripts typescript@5.9.3 @types/node@24; fi
-    node_modules/.bin/tsc --strict --noEmit --target ESNext --module ESNext --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck \
-        packs/join/*.ts \
-        packs/join/adapters/*.ts \
-        packs/join/cli/*.ts \
-        packs/join/build/cdn-export.ts \
-        packs/join/build/fit-abstention.ts \
-        packs/join/build/fit-weights.ts \
-        packs/sights/build/rare-index.ts \
-        page/build.ts
+    node_modules/.bin/tsc -p tsconfig.json
 
 # Run all SDK, adapter, CLI, sights, and R2 sync tests.
 test:
-    bun packs/join/timezone.test.ts
-    bun packs/join/suggest-engine.test.ts
-    bun packs/join/sdk.test.ts
-    bun packs/join/reverse.test.ts
-    bun packs/join/adapters/compat.test.ts
-    bun packs/join/adapters/adapters.test.ts
-    bun packs/join/cli/cli.test.ts
-    bun packs/sights/sights.test.ts
+    bun packages/core/test/timezone.test.ts
+    bun packages/autocomplete/test/suggest-engine.test.ts
+    bun packages/forward/test/sdk.test.ts
+    bun packages/reverse/test/reverse.test.ts
+    bun packages/forward/test/compat.test.ts
+    bun packages/forward/test/adapters.test.ts
+    bun packages/forward/test/cli.test.ts
+    bun models/landmarks/sights.test.ts
     node .github/scripts/r2-sync.test.mjs
 
 # Pack all four @geocodelm/* tarballs with bun pm pack and run consumer smoke tests across Node, Bun, TypeScript, and workerd.
 smoke:
-    node packs/join/build/pack-smoke.ts
+    node scripts/smoke.ts
 
-# Build the interactive demo and how-it-works site into data/page/site/.
+# Build the interactive demo and how-it-works site into datasets/page/site/.
 site:
-    bun page/build.ts packs/join/dist reverse/2mb/dist data/page/site
+    bun apps/web/build.ts dist models/reverse/2mb/dist datasets/page/site
 
 # Verify both standalone Cloudflare Workers in local offline ARM64 workerd (skips if darwin-arm64 workerd is absent).
 verify-workers:
     @if compgen -G "$HOME/.bun/install/cache/@cloudflare/workerd-darwin-arm64@*/bin/workerd" >/dev/null; then \
-        node workers/verify.mjs; \
+        node apps/verify-workers.mjs; \
     else \
         echo "Skipping verify-workers: cached darwin-arm64 workerd not found."; \
     fi
 
 # Measure SDK isolate memory across single and split Cloudflare Workers in local workerd.
 verify-memory:
-    node bench/runtime/workerd-isolate-mem.ts packs/join/dist --worker-only
+    node evals/runtime/workerd-isolate-mem.ts dist --worker-only
 
 # Run tuning-split product evals (safe to iterate on).
 eval-tuning:
-    node bench/precision-recall.ts packs/join/dist
-    node bench/crm-real.ts packs/join/dist
-    node bench/picker-real.ts packs/join/dist
-    node bench/reverse-edge.ts packs/join/dist
-    node bench/abstention.ts packs/join/dist
-    node bench/autocomplete.ts packs/join/dist
+    node evals/forward/precision-recall.ts dist
+    node evals/forward/crm-real.ts dist
+    node evals/autocomplete/picker-real.ts packages/autocomplete/dist
+    node evals/reverse/reverse-edge.ts dist
+    node evals/forward/abstention.ts dist
+    node evals/autocomplete/autocomplete.ts dist

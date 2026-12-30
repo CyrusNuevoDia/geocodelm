@@ -3,11 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun packs/join/build/build.ts",
-    "test": "bun packs/join/timezone.test.ts && bun packs/join/suggest-engine.test.ts && bun packs/join/sdk.test.ts && bun packs/join/reverse.test.ts && bun packs/join/adapters/compat.test.ts && bun packs/join/adapters/adapters.test.ts && bun packs/join/cli/cli.test.ts && bun packs/sights/sights.test.ts && node .github/scripts/r2-sync.test.mjs",
-    "smoke": "node packs/join/build/pack-smoke.ts",
-    "site": "bun page/build.ts packs/join/dist reverse/2mb/dist data/page/site",
-    "verify:workers": "node workers/verify.mjs",
-    "verify:memory": "node bench/runtime/workerd-isolate-mem.ts packs/join/dist --worker-only"
+    "build": "just build",
+    "test": "just test",
+    "smoke": "just smoke",
+    "site": "just site",
+    "verify:workers": "just verify-workers",
+    "verify:memory": "just verify-memory"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@geocodelm/autocomplete": "workspace:*",
+    "@geocodelm/data": "workspace:*",
+    "@geocodelm/forward": "workspace:*",
+    "@geocodelm/reverse": "workspace:*",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
   }
 }

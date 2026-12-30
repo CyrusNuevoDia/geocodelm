@@ -93,24 +93,16 @@ jobs:
         uses: jdx/mise-action@v3
         with:
           cache: true
-      # Both dist trees are gitignored. Prefer checked-in assets when present.
       - name: restore[inputs]
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/2mb/dist/index.js ]]; then
-            gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/2mb/dist
-          fi
+        run: bash scripts/restore-inputs.sh pages
       - name: build[pages]
-        run: |
-          node page/build.ts packs/join/dist reverse/2mb/dist data/page/site
-          cp page/index.html data/page/site/
-          touch data/page/site/.nojekyll
+        run: just site
       - name: upload[pages]
         uses: actions/upload-pages-artifact@v3
         with:
-          path: data/page/site
+          path: datasets/page/site
 
   pages:
     name: deploy[pages]

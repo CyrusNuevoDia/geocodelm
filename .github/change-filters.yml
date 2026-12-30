@@ -1,24 +1,31 @@
 shared: &shared
   - mise.toml
   - .github/change-filters.yml
-  - packs/join/dist/**
+  - scripts/restore-inputs.sh
+  - dist/**
 
 checks:
   - *shared
-  - packs/**/!(*.md)
-  - forward/ribbon-2mb/**
-  - reverse/src/**
-  - reverse/*/dist/**
-  - page/build.ts
+  - justfile
+  - package.json
+  - bun.lock
+  - tsconfig.json
+  - packages/**/!(*.md)
+  - models/**/!(*.md)
+  - evals/**/!(*.md)
+  - scripts/**
+  - apps/web/build.ts
   - .github/workflows/ci.yml
 
-# The browser bundle imports the SDK source alongside the released assets.
+# The browser bundle imports SDK source alongside the released assets.
 pages: &pages
   - *shared
-  - page/**
-  - packs/{join,engine,names,router/src,rules/asia,sights}/!(*.test).ts
-  - reverse/src/**
-  - reverse/*/dist/**
+  - justfile
+  - apps/web/**
+  - packages/*/src/**/*.ts
+  - models/{countries/engine,countries/names,countries/rules/asia,router/src,landmarks,autocomplete}/!(*.test).ts
+  - models/reverse/src/**
+  - models/reverse/*/dist/**
   - .github/workflows/deploy-pages.yml
 
 pages_checks:
@@ -27,7 +34,7 @@ pages_checks:
 
 r2: &r2
   - *shared
-  - packs/join/build/cdn-export.ts
+  - scripts/cdn-export.ts
   - .github/scripts/r2-sync.mjs
   - .github/workflows/deploy-r2.yml
 

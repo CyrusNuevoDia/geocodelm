@@ -111,7 +111,7 @@ test("sync a verified CDN export through a local R2 endpoint", async t => {
   }
   const DE = { raw: raw.length, br: br.length, gz: gz.length, sha256: hash(raw) }
   await writeFile(join(temp, "manifest.json"), JSON.stringify({ files: { DE }, wasm: ["map.wasm"] }))
-  await exec(process.execPath, ["packs/join/build/cdn-export.ts", temp, dir], { cwd: root })
+  await exec(process.execPath, ["scripts/cdn-export.ts", temp, dir], { cwd: root })
 
   const { run, env, objects, writes, setFailure } = await localR2(t, dir, "v1/assets")
 
@@ -221,9 +221,9 @@ test("sync a verified CDN export through a local R2 endpoint", async t => {
   })
 })
 
-const dist = join(root, "packs/join/dist")
+const dist = join(root, "dist")
 test("geocoder reads a real country pack from synced CDN objects", {
-  skip: existsSync(dist) ? false : "Build packs/join/dist to run the SDK integration test",
+  skip: existsSync(dist) ? false : "Build dist to run the SDK integration test",
 }, async t => {
   const temp = await mkdtemp(join(tmpdir(), "geocodelm-r2-sdk-"))
   t.after(() => rm(temp, { recursive: true, force: true }))
@@ -240,10 +240,10 @@ test("geocoder reads a real country pack from synced CDN objects", {
   await writeFile(join(source, "manifest.json"), JSON.stringify({
     ...manifest, files, wasm: [],
   }))
-  await exec(process.execPath, ["packs/join/build/cdn-export.ts", source, exported], { cwd: root })
+  await exec(process.execPath, ["scripts/cdn-export.ts", source, exported], { cwd: root })
   const { run, objects, reads, baseUrl } = await localR2(t, exported)
   await run()
-  const { createGeocoder } = await import("../../packs/join/dist/index.js")
+  const { createGeocoder } = await import("../../dist/index.js")
   const keys = []
   const r2 = { async get(key) {
     keys.push(key)
@@ -337,34 +337,37 @@ test("change filters separate runtime inputs from tests and workflow checks", as
   const matches = (filter, path) => filters[filter].flat(Infinity).some(pattern => matchesGlob(path, pattern))
   for (const [path, targets] of [
     ["mise.toml", ["pages", "r2"]],
-    ["packs/join/dist/manifest.json", ["pages", "r2"]],
-    ["page/index.html", ["pages"]],
-    ["packs/join/geocoder.ts", ["pages"]],
-    ["packs/join/build/cdn-export.ts", ["r2"]],
+    ["dist/manifest.json", ["pages", "r2"]],
+    ["apps/web/index.html", ["pages"]],
+    ["scripts/restore-inputs.sh", ["pages", "r2"]],
+    ["models/autocomplete/index.ts", ["pages"]],
+    ["models/countries/engine/index.ts", ["pages"]],
+    ["models/landmarks/sights.test.ts", []],
+    ["packages/forward/src/geocoder.ts", ["pages"]],
+    ["scripts/cdn-export.ts", ["r2"]],
     [".github/scripts/r2-sync.mjs", ["r2"]],
     [".github/workflows/deploy-r2.yml", ["r2"]],
     [".github/workflows/deploy-pages.yml", ["pages"]],
     [".github/scripts/r2-sync.test.mjs", []],
-    ["packs/join/sdk.test.ts", []],
+    ["packages/forward/test/sdk.test.ts", []],
     ["README.md", []],
   ]) {
     assert.deepEqual(["pages", "r2"].filter(target => matches(target, path)), targets, path)
     for (const target of targets) assert(matches(target + "_checks", path), path)
   }
   assert(matches("r2_checks", ".github/scripts/r2-sync.test.mjs"))
-  assert(matches("checks", "packs/join/sdk.test.ts"))
-  assert(matches("checks", "forward/ribbon-2mb/runtime.js"))
-  for (const path of ["reverse/src/index.ts", "reverse/2mb/dist/index.js", "reverse/5mb/dist/map.wasm"])
+  for (const path of ["packages/forward/test/sdk.test.ts", "packages/forward/package.json", "models/world/ribbon-2mb/runtime.js",
+    "evals/product-evals.sha256", "scripts/build.ts", "package.json", "bun.lock", "tsconfig.json"]) {
+    assert(matches("checks", path), path)
+  }
+  for (const path of ["models/reverse/src/index.ts", "models/reverse/2mb/dist/index.js", "models/reverse/5mb/dist/map.wasm"])
     assert.deepEqual(["checks", "pages", "pages_checks", "r2", "r2_checks"].filter(target => matches(target, path)),
       ["checks", "pages", "pages_checks"], path)
 })
 
 function checkPagesBuild(job) {
-  assert(step(job, "restore[inputs]").run.includes("gh release download build-inputs -p dist.tar.gz"))
-  const build = step(job, "build[pages]").run
-  assert(build.includes("node page/build.ts packs/join/dist reverse/2mb/dist data/page/site"))
-  assert(build.includes("cp page/index.html data/page/site/"))
-  assert(build.includes("data/page/site/.nojekyll"))
+  assert.equal(step(job, "restore[inputs]").run, "bash scripts/restore-inputs.sh pages")
+  assert.equal(step(job, "build[pages]").run, "just site")
 }
 
 test("Pages deploys the built artifact and smoke tests the resulting URL", async () => {
@@ -375,7 +378,7 @@ test("Pages deploys the built artifact and smoke tests the resulting URL", async
   checkPagesBuild(build)
   const upload = step(build, "upload[pages]")
   assert.equal(upload.uses, "actions/upload-pages-artifact@v3")
-  assert.equal(upload.with.path, "data/page/site")
+  assert.equal(upload.with.path, "datasets/page/site")
   assert.equal(pages.needs, "build")
   assert.deepEqual(pages.permissions, { pages: "write", "id-token": "write" })
   const url = "${{ steps.deploy.outputs.page_url }}"
@@ -400,8 +403,8 @@ test("R2 gates production sync on checks and confines credentials to the sync st
   const sync = step(r2, "sync[r2]")
   const build = step(r2, "export[cdn]")
   assert(r2.steps.indexOf(build) < r2.steps.indexOf(sync))
-  assert(step(r2, "restore[inputs]").run.includes("gh release download build-inputs -p dist.tar.gz"))
-  assert(build.run.includes("node packs/join/build/cdn-export.ts packs/join/dist /tmp/geocodelm-cdn"))
+  assert.equal(step(r2, "restore[inputs]").run, "bash scripts/restore-inputs.sh r2")
+  assert(build.run.includes("node scripts/cdn-export.ts dist /tmp/geocodelm-cdn"))
   assert(sync.run.includes("node .github/scripts/r2-sync.mjs /tmp/geocodelm-cdn"))
   for (const [key, value] of [["dry_run", true], ["force", false]]) {
     const input = workflow.on.workflow_dispatch.inputs[key]
@@ -429,15 +432,19 @@ test("PR checks build Pages and the SDK, typecheck strictly and run the fast sui
   }
   checkPagesBuild(pages)
   assert.equal(step(r2, "test[r2-sync]").run, "node .github/scripts/r2-sync.test.mjs")
-  assert(step(geocodelm, "restore[inputs]").run.includes("gh release download build-inputs -p fixtures.tar.gz"))
+  assert.equal(step(geocodelm, "install[dependencies]").run, "bun install --frozen-lockfile")
+  assert.equal(step(geocodelm, "restore[inputs]").run, "bash scripts/restore-inputs.sh ci")
   assert.equal(step(geocodelm, "build[sdk]").run, "just build")
   assert.equal(step(geocodelm, "check[eval-integrity]").run, "just eval-integrity")
   assert.equal(step(geocodelm, "typecheck").run, "just typecheck")
   assert.equal(step(geocodelm, "test[all]").run, "just test")
   const justfile = await readFile(new URL("../../justfile", import.meta.url), "utf8")
-  assert.match(justfile, /\btsc\b[^\n]*--strict/)
-  for (const path of ["timezone", "suggest-engine", "sdk", "reverse", "adapters/compat", "adapters/adapters", "cli/cli"]) {
-    assert(justfile.includes(`packs/join/${path}.test.ts`), path)
+  const config = JSON.parse(await readFile(join(root, "tsconfig.json"), "utf8"))
+  assert.equal(config.compilerOptions.strict, true)
+  assert.match(justfile, /\btsc\b[^\n]*tsconfig\.json/)
+  for (const path of ["core/test/timezone", "autocomplete/test/suggest-engine", "forward/test/sdk", "reverse/test/reverse",
+    "forward/test/compat", "forward/test/adapters", "forward/test/cli"]) {
+    assert(justfile.includes(`packages/${path}.test.ts`), path)
   }
-  assert(justfile.includes("packs/sights/sights.test.ts"))
+  assert(justfile.includes("models/landmarks/sights.test.ts"))
 })

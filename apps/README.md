@@ -1,0 +1,51 @@
+# Demo and standalone Workers
+
+Run [the demo](web/) locally with `just site` followed by `node apps/web/serve.ts`. The site builds into `datasets/page/site/`. Run `node apps/web/look.mjs datasets/page/shots` to check its browser and offline behavior.
+
+## Standalone geocoding Workers
+
+Both Workers bundle their model and offline IANA timezone resolver. Neither needs a storage binding, Node compatibility or a network lookup.
+
+On a fresh clone, run [`just restore-inputs`](../README.md#development) from the repository root to download the model binaries.
+
+To rebuild them locally, copy the [forward model](../models/world/cf-pro-9mb/) from `models/world/cf-pro-9mb/dist/model.bin` to `apps/worker-forward/dist/`. For [reverse geocoding](../models/reverse/NOTES.md#rebuild), copy `map.bin`, `names.bin` and `map.wasm` from `models/reverse/5mb/dist/` to `apps/worker-reverse/`.
+
+Deploy either Worker from the repository root with an authenticated Wrangler CLI.
+
+```sh
+(cd apps/worker-forward && wrangler deploy)
+(cd apps/worker-reverse && wrangler deploy)
+```
+
+### HTTP API
+
+Both Workers serve `GET /health`, accept `/` as an alias for the single lookup, and return JSON. Batches preserve input order in `{"results":[...]}`. CORS allows any origin and `Content-Type`. Preflight returns 204. Invalid input, unknown paths and unsupported methods return 400, 404 and 405 with an `error` string.
+
+| Worker | Single lookup | POST /batch JSON |
+| --- | --- | --- |
+| Forward | `GET /geocode?q=Paris%2C%20France&minConfidence=0.2` | `{"queries":["Paris","東京"],"minConfidence":0.2}` |
+| Reverse | `GET /reverse?lat=48.8584&lng=2.2945&lang=es` | `{"points":[{"lat":48.8584,"lng":2.2945}],"language":"es"}` or `{"lats":[48.8584],"lngs":[2.2945]}` |
+
+`POST /batch` accepts up to **1 MiB** for forward and **2 MiB** for reverse, including JSON syntax and whitespace. Larger bodies, including chunked uploads, return HTTP 413 with `{"error":"Request body too large"}` and CORS headers.
+
+Forward accepts a trimmed query of 1–512 characters or 1–1,000 strings of up to 512 characters per batch. A hit includes `lat`, `lng`, `country`, `confidence` and `timezone`. Missing hits, blank batch entries and hits below the threshold return `null`. Optional `minConfidence` ranges from 0 to 1 and defaults to 0.2. Set it to 0 to keep any candidate.
+
+Reverse accepts latitude within ±90° and longitude within ±180°. Send 1–10,000 points or equal-length numeric columns. Optional `lang` (GET) or `language` (either batch format) localizes the country in `formatted`. A land hit includes `name`, `formatted`, `region`, `country`, `timezone`, `lat`, `lng`, `match` and `distanceKm`. At sea the result is `null`.
+
+### Local verification
+
+Run `just verify-workers` on Apple Silicon with a cached Bun installation of `@cloudflare/workerd-darwin-arm64`. Each Worker gets its own offline workerd process and 128 MiB isolate. Cold time covers the first loopback lookup, including lazy model initialization. Warm timings cover 2,000 sequential lookups. Batch timing includes JSON and HTTP in both directions.
+
+On frozen held/sealed forward benchmarks (unfiltered `minConfidence=0`), `Astra-CFPro-9MB` scored **91.47%** on sealed Overture addresses, **87.71%** on held World addresses, **72.59%** on held Bing place searches, **86.89%** on held real places, and **6.84%** (`35/512`) false positives on held non-places (with **0/400** on real companies and **0/300** on SaaS/CRM junk).
+
+In the reference run below, the 5 MB reverse Worker took **5.10 MB** gzipped, peaked at **74.2 MB** of RAM including WASM, and processed **203k points/s** over HTTP `/batch`.
+
+| Model | gzip-9 combined / summed (B) | Cold (ms) | Warm p50 / p95 (ms) | Batch items/s | Peak (B) incl. WASM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Astra-CFPro-9MB | 9,403,000 / 9,404,632 | 61.27 | 0.712 / 1.337 | 5,893 | 35,470,595 |
+| Reverse 5mb | 5,102,033 / 5,100,087 | 460.33 | 0.317 / 0.472 | 202,725 | 74,230,980 |
+| Reverse 10mb (rejected) | 9,489,098 / 9,487,546 | 801.79 | reset | — | 134,830,478 at termination |
+
+Measured on ARM64 workerd 2026-12-17. Sizes cover deployment modules concatenated and gzipped individually. For passing runs, the peak is the largest sampled allocated V8 heap plus embedder use and backing storage, with the full exported WASM memory added even to startup samples. The 5mb reader used 53,280,768 WASM bytes. Both map inputs detached after the copy. Sampling can miss transient allocations.
+
+The 10mb reader used 73,465,856 WASM bytes. The inspector-based estimate reached 87,098,334 bytes, but workerd reported 134,830,478 bytes against its 134,217,728-byte ceiling and restarted the isolate after the first response. That prevented a full load measurement. Reproduce with `node apps/verify-workers.mjs --reverse-10mb` from a checkout containing the original 10mb artifacts. This diagnostic is expected to fail the reset assertion.

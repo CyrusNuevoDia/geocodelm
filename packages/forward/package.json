@@ -1,0 +1,61 @@
+{
+  "name": "@geocodelm/forward",
+  "version": "0.1.0",
+  "description": "Forward geocoding, structured batch enrichment and global place search",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "workerd": {
+        "types": "./dist/worker.d.ts",
+        "default": "./dist/worker.js"
+      },
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./world-worker": "./dist/world-worker.js",
+    "./maplibre": {
+      "types": "./dist/maplibre.d.ts",
+      "default": "./dist/maplibre.js"
+    },
+    "./leaflet": {
+      "types": "./dist/leaflet.d.ts",
+      "default": "./dist/leaflet.js"
+    },
+    "./compat": {
+      "types": "./dist/compat.d.ts",
+      "default": "./dist/compat.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "geocodelm": "./dist/cli.js"
+  },
+  "peerDependencies": {
+    "@geocodelm/data": "*",
+    "@geocodelm/reverse": "*",
+    "@maplibre/maplibre-gl-geocoder": "*",
+    "leaflet": "*"
+  },
+  "peerDependenciesMeta": {
+    "@geocodelm/data": {
+      "optional": true
+    },
+    "@geocodelm/reverse": {
+      "optional": true
+    },
+    "@maplibre/maplibre-gl-geocoder": {
+      "optional": true
+    },
+    "leaflet": {
+      "optional": true
+    }
+  },
+  "files": [
+    "dist"
+  ]
+}

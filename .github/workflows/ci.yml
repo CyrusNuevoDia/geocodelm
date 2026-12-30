@@ -43,20 +43,12 @@ jobs:
         uses: jdx/mise-action@v3
         with:
           cache: true
-      # Reuse the same GeoNames snapshot as the pinned city-router digest.
+      - name: install[dependencies]
+        run: bun install --frozen-lockfile
       - name: restore[inputs]
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ ! -f packs/join/dist/index.js || ! -f reverse/2mb/dist/index.js ]]; then
-            gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/2mb/dist
-          fi
-          gh release download build-inputs -p fixtures.tar.gz -D "$RUNNER_TEMP"
-          tar -xzf "$RUNNER_TEMP/fixtures.tar.gz" --skip-old-files \
-            data/geonames data/geonames-all data/world/lookups-tuning.jsonl \
-            packs/dist packs/sights/dist packs/router/dist \
-            forward/ribbon-2mb/dist reverse/5mb/dist
+        run: bash scripts/restore-inputs.sh ci
       # Keep the fixture maps and their calibration, but test this revision's reverse engine.
       - name: build[reverse]
         run: |
@@ -65,8 +57,8 @@ jobs:
             if [[ "$size" == 5mb ]]; then
               flags=(--define NAMES=true --define CITY_RIGHT=1 --define REGION_RIGHT=1)
             fi
-            bun build reverse/src/index.ts --target=browser --external node:fs --minify \
-              "${flags[@]}" --outfile="reverse/$size/dist/index.js"
+            bun build models/reverse/src/index.ts --target=browser --external node:fs --minify \
+              "${flags[@]}" --outfile="models/reverse/$size/dist/index.js"
           done
       - name: build[sdk]
         run: just build
@@ -92,20 +84,12 @@ jobs:
         uses: jdx/mise-action@v3
         with:
           cache: true
-      # Both dist trees are gitignored. Prefer checked-in assets when present.
       - name: restore[inputs]
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ ! -f packs/join/dist/manifest.json || ! -f reverse/2mb/dist/index.js ]]; then
-            gh release download build-inputs -p dist.tar.gz -D "$RUNNER_TEMP"
-            tar -xzf "$RUNNER_TEMP/dist.tar.gz" --skip-old-files packs/join/dist reverse/2mb/dist
-          fi
+        run: bash scripts/restore-inputs.sh pages
       - name: build[pages]
-        run: |
-          node page/build.ts packs/join/dist reverse/2mb/dist data/page/site
-          cp page/index.html data/page/site/
-          touch data/page/site/.nojekyll
+        run: just site
 
   r2:
     name: check[r2-sync]
