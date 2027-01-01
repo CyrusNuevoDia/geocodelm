@@ -987,7 +987,7 @@ We rescored the first results from the shared December 20 export. The original c
 
 ### Reading the same house index offline
 
-The [private snapshot](../../scripts/datasets.md) has 1,160,462,039 bytes of address data and a 9,977,559-byte town dictionary. All three experimental readers returned identical ordered coordinates and house numbers for 12,000 mixed text queries and 6,000 GPS points. Each used the matched experiment’s tie rule for a street named after its city at coincident coordinates.
+The [v1 snapshot](../../scripts/datasets.md) has 1,160,462,039 bytes of address data and a 9,977,559-byte town dictionary. All three experimental readers returned identical ordered coordinates and house numbers for 12,000 mixed text queries and 6,000 GPS points. Each used the matched experiment’s tie rule for a street named after its city at coincident coordinates.
 
 | Reader | Open | Peak RSS | Mixed text p95 | GPS p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -999,14 +999,39 @@ Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked
 
 ### Reading house data on demand
 
-The [experimental Node reader](../../scripts/datasets.md#read-houses-on-demand) can fetch compressed pages from private R2 storage. A live check used Wrangler’s remote binding and matched local results in London, New York and Paris. The table measures payload bytes in a local replay of the same range requests against a byte-verified copy of the archive. Each row started with a fresh reader and kept the page cache across queries in corpus order. Headers and startup are excluded from per-query totals.
+We timed the [experimental Node reader](../../scripts/datasets.md#read-houses-on-demand) on one M3 Max using direct HTTPS requests to [public R2](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/manifest.json). The parallel reader requests independent street, routing and coordinate pages together and merges ranges separated by up to 4 KiB. Both readers used the same v1 data. All 50 complete addresses and 50 GPS points returned the same ordered results as the local index, including empty results. Agreement measures whether changing the reader alters results. A shared result can still be wrong.
 
-| First result | Initial bytes | Median bytes | p95 bytes | Max bytes | Median / p95 GETs |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 6,000 GPS points, reverse only | 4,395,757 | 11,198 | 21,192 | 71,807 | 3 / 7 |
-| 4,363 complete addresses, both directions enabled | 22,474,847 | 25,464 | 43,975 | 121,461 | 8 / 14 |
+| Lookup | Reader | Median | p95 | Median GETs | Median payload bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Address → GPS | Original | 862 ms | 1,478 ms | 10 | 28,453 |
+| Address → GPS | Parallel | 191 ms | 320 ms | 6 | 26,552 |
+| Address → GPS | Local disk | 1.905 ms | 4.169 ms | 0 | 0 |
+| GPS → address | Original | 235 ms | 670 ms | 5 | 17,397 |
+| GPS → address | Parallel | 155 ms | 264 ms | 3 | 11,320 |
+| GPS → address | Local disk | 1.036 ms | 3.164 ms | 0 | 0 |
 
-Every first result in these two panels matched the offline reader, including empty responses. Neither panel stays within 32,000 bytes for every lookup. In a separate replay of all 12,000 mixed text queries, seven exceeded the 256-page guard. The other 11,993 matched. A repeated query can use zero additional bytes, but several sequential remote reads can make a first lookup much slower than the local HTTP timings below.
+**Startup is separate.** The parallel reader fetched one 21.99 MB directory for both directions in 1.18 s, or one 4.72 MB directory for GPS alone in 0.26 s. Reopening from the verified disk cache took 524 ms and 29 ms respectively. Each startup was measured once. Immediate repeats used zero GETs and took a median 0.377 ms for text and 0.096 ms for GPS.
+
+**How we measured.** We sorted the [public Capillary queries](README.md#blind-replays) by a fixed hash and used positions 51–100 in each direction, reserving the first 50 for tuning. Node 24.22.1 timed one lookup at a time with the reader open, retaining its page cache. We alternated which HTTP reader ran first and checked each response and its immediate repeat against disk. The table shows first attempts only, with nearest-rank percentiles. Network conditions and [r2.dev rate limits](https://developers.cloudflare.com/r2/platform/limits/#rate-limiting-on-managed-public-buckets-through-r2dev) affect these timings.
+
+**Larger local replay.** We replayed the parallel reader’s byte requests against a local copy of the archive. All 4,363 complete addresses and 6,000 GPS points matched the offline first result. The p95 was two sequential rounds in both directions. Payloads exclude headers and startup.
+
+| Input | Median / p95 GETs | Median / p95 bytes | At most 32,000 bytes |
+| --- | ---: | ---: | ---: |
+| Complete addresses | 6 / 10 | 26,028 / 47,448 | 75.0% |
+| GPS points | 2 / 3 | 10,713 / 20,199 | 98.8% |
+
+On a separate set of 12,000 mixed text queries, 11,999 matched the offline result. One broad prefix exceeded the reader’s 256-page limit. The original reader exceeded it seven times.
+
+To reproduce the HTTPS test from the repository root, start with an empty `datasets/v1/cache/` for cold startup. The two Python commands use the same pinned public corpus as the [blind replays](README.md#blind-replays).
+
+```sh
+bash scripts/restore-dataset.sh reader
+bash scripts/restore-dataset.sh houses
+uv run --no-project --with orjson --with zstandard python evals/streets/rivals.py prepare
+uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v1/panel.jsonl
+node evals/streets/on-demand/bench.mjs datasets/v1/panel.jsonl > datasets/v1/timings.jsonl
+```
 
 ### Native macOS over HTTP
 
