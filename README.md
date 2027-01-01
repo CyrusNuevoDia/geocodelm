@@ -1,4 +1,4 @@
-<a href="https://cyrusnuevodia.github.io/geocodelm/"><img align="right" width="150" src="apps/web/mascot.svg" alt="Pip the geocodelm fox reading a trail map"></a>
+<a href="https://cyrusnuevodia.github.io/geocodelm/"><img align="right" width="18%" src="apps/web/mascot.svg" alt="Pip the geocodelm fox reading a trail map"></a>
 
 # geocodelm
 
