@@ -1,43 +1,61 @@
-# Private datasets
+# Public map downloads
 
-From the repository root, use a Wrangler login with read access to the private `geocodelm-data` bucket. Download only the dataset you need. The [restore script](restore-dataset.sh) checks the complete archive against a pinned SHA-256 before extracting it. Once you restore the full dataset, offline lookups need no credentials.
+The [v1 manifest](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/manifest.json) lists the experimental reader, country files and house index. Every public key starts with `v1/`. A new layout gets its own root such as `v2/`, so the current reader can keep using the same offsets and checksums.
 
-## Country files for forward search
-
-```sh
-bash scripts/restore-dataset.sh countries
-export GEOCODELM_DATA="$PWD/datasets/countries/a06927d43ea03220aec476c7"
-bun run geocodelm geocode 75008 --country=FR --json
-```
-
-Set the variable before starting the CLI or importing the built forward package. The archive contains 250 Brotli country files and three separate landmark files under `br/` (46,680,466 bytes). A local `just build` supplies the same files in `dist/files`. The SDK’s `baseUrl` and Worker R2 binding expect a [complete asset export](../README.md#hosting-assets), so keep those separate from these archives.
+The client reads directly from Cloudflare R2 over HTTPS. No Worker or Cloudflare login is required. Cloudflare [rate-limits the development hostname](https://developers.cloudflare.com/r2/platform/limits/#rate-limiting-on-managed-public-buckets-through-r2dev). Use the offline download for sustained traffic.
 
 ## Read houses on demand
 
-You can skip the 1.17 GB download. Restore the experimental Node 24 reader once, then use Wrangler’s authenticated R2 binding. This setup doesn’t deploy a Worker or make the data public.
+From the repository root, install the pinned JavaScript reader once. The commands below use Node 24. They don’t require an SDK build.
 
 ```sh
 bash scripts/restore-dataset.sh reader
-reader=datasets/reader/0784d0dd49f7281718285748
-npm install --prefix "$reader" --no-save --no-package-lock wrangler@4.177.0
-node "$reader/lookup.mjs" 51.5034937 -0.1276938
-node "$reader/lookup.mjs" "10 Downing Street, London"
+node evals/streets/on-demand/lookup.mjs "10 Downing Street, London"
+node evals/streets/on-demand/lookup.mjs 51.5034937 -0.1276938
 ```
 
-Each CLI command opens a new reader. In a long-running Node process, call `await openRemote(bucket, { reverseOnly: true })` from `reader.mjs` for GPS, or `await openRemote(bucket)` for both directions. Reuse that instance across calls to `await db.reverseGeocode(lat, lng)` and `await db.geocode(address)`. Both return arrays. Use `db.stats()` for cumulative bytes and reads, then `db.close()` when finished.
+The first GPS lookup downloads a 4.72 MB directory. Text search uses a 21.99 MB directory that also supports GPS. Each directory is checked by SHA-256 and cached under `datasets/v1/cache/`. The reader fetches additional compressed pages with HTTP Range and keeps recently decoded pages in memory.
 
-The reader uses [R2 byte ranges](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#ranged-reads) to request compressed pages by offset, splitting reads at archive part boundaries. It caches decoded pages in memory. The [replay](../evals/streets/RESULTS.md#reading-house-data-on-demand) measures bytes and request counts. A lookup can fail if it needs more than 256 distinct pages. Keep this experiment separate from the city SDK and its Worker memory limits.
+For multiple queries, reuse one instance. Pass `{ reverseOnly: true }` to `open` for the smaller GPS directory. A query returns an array ordered by rank. Coordinates use latitude followed by longitude.
 
-## House index for offline experiments
+```js
+import { open } from "./evals/streets/on-demand/index.mjs"
+
+const db = await open()
+try {
+  const [address] = await db.geocode("350 5th Avenue, New York")
+  const [house] = await db.reverseGeocode(51.5034937, -0.1276938)
+  console.log(address, house, db.stats())
+} finally {
+  db.close()
+}
+```
+
+The search runs locally. R2 receives the requested byte ranges, which can reveal which areas you’re looking up. Use offline mode to keep reads on your device. Very broad prefixes can hit the reader’s page limit. See [the comparison](../evals/streets/RESULTS.md#reading-house-data-on-demand).
+
+## Download the house index for offline use
+
+Install the reader as above, then run the following. Allow 2.5 GB of temporary space while the script assembles, verifies and extracts the nine archive parts.
 
 ```sh
-# Use the reader from the previous section. Offline mode doesn’t require the Wrangler library.
 bash scripts/restore-dataset.sh houses
-node "$reader/lookup.mjs" --offline "10 Downing Street, London"
+node evals/streets/on-demand/lookup.mjs --offline "10 Downing Street, London"
 ```
 
-The [matched experiment](../evals/streets/RESULTS.md#house-numbers-and-streets-within-25-metres) uses the 17 files under `datasets/houses/e254660b92c41702542a5af4/photon-261220-e7-atlas/` and the adjacent `towns/towns.zst`. Allow 2.5 GB of free space during extraction. The 1,170,439,598 bytes of index data need the experimental Node reader. The npm SDK can’t open them.
+In JavaScript, use `await open({ offline: true })` and omit `db.stats()`. This opens the 1,170,439,598 bytes of index files under `datasets/v1/houses/` without making network calls. The npm packages still cover place-level geocoding.
 
-## Refreshing a snapshot
+## Country files for forward search
 
-Each prefix is `<dataset>/<first 24 hex digits of the archive SHA-256>/`. Keep the source attribution in `NOTICE`. Store `countries.tar` and the matching experimental `reader.tar` in one piece each and split `houses.tar` into 128 MiB parts numbered from `00`. Verify the remote bytes before writing `manifest.json` with the archive hash and each file and part’s byte count and SHA-256. Pin the verified digest and part range in the restore script. The reader embeds the house snapshot’s file offsets and prefix. Update both together. The CDN sync workflow doesn’t manage these snapshots.
+For the source build of the forward SDK and CLI, install the 250 country and three landmark files, then set the directory before importing forward.
+
+```sh
+bash scripts/restore-dataset.sh countries
+export GEOCODELM_DATA="$PWD/datasets/v1/countries"
+bun run geocodelm geocode 75008 --country=FR --json
+```
+
+The [country archive](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/countries/countries.tar) contains 46,680,466 bytes of Brotli data under `br/`. Individual files are also available, for example [FR.bin](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/countries/FR.bin). The [manifest](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/countries/manifest.json) lists their archive paths and checksums. The SDK’s `baseUrl` and Worker R2 binding expect a [complete asset export](../README.md#hosting-assets).
+
+## Data credits
+
+The [download notice](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/NOTICE.txt) covers the derivative address database, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Photon](https://download1.graphhopper.com/public/), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The town and country files adapt [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Wikidata and QRank contribute CC0 data. The reader code is MIT licensed.
