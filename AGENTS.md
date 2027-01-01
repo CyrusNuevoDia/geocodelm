@@ -15,7 +15,7 @@ Run commands from the repository root. Use Bun for dependencies and bundles, `ju
 | Change an integration | MapLibre and Leaflet live in [core](packages/core/src/adapters/). The [CLI](packages/forward/src/cli/) and [Google and Mapbox adapters](packages/forward/src/adapters/compat.ts) ship with forward. |
 | Change what a consumer installs | Edit the workspace’s `package.json` and source. [build.ts](scripts/build.ts) binds assets and runtime entry points. [package-extras.ts](scripts/package-extras.ts) assembles declarations, adapters, the CLI and package contents. |
 
-Keep [core](packages/core/) private and bundle shared code into consumers. Forward must work with its [Ribbon world model](models/world/ribbon-2mb/) alone. It discovers [data](packages/data/) for local country files and loads reverse on demand. Test both with and without these optional peers. The combined root `dist/` is private.
+Keep [core](packages/core/) private and bundle shared code into consumers. Forward must work with its [Ribbon world model](models/world/ribbon-2mb/) alone. Node and Bun read optional country files from `GEOCODELM_DATA` and load reverse on demand. Test with and without each. The combined root `dist/` is private.
 
 `geocode` and `candidates` both accept `string | StructuredQuery`. Keep that single API for structured input. Local queries stay local unless a caller configures an external fallback or hybrid provider. Preserve uppercase acronyms in identifiers (`API`, `URL`, `JSON`), the mixed-case `Id` suffix and third-party API spelling.
 
@@ -23,7 +23,7 @@ Keep [core](packages/core/) private and bundle shared code into consumers. Forwa
 
 Put behavior tests in the owning workspace’s `test/` directory and register new test files in the [justfile](justfile). Run a focused file directly with Bun while iterating. Before committing, run `just check` and inspect `git status --short --untracked-files=all`.
 
-- **Packages.** `just check` runs `eval-integrity`, `typecheck`, `test`, `smoke` and `verify-workers`. [Smoke tests](scripts/smoke.ts) unpack the four tarballs in an isolated project and exercise Node, Bun, browser bundles, TypeScript and both Worker configurations. They require `workerd` via `WORKERD`, Bun’s cache or `PATH`.
+- **Packages.** `just check` runs `eval-integrity`, `typecheck`, `test`, `smoke` and `verify-workers`. [Smoke tests](scripts/smoke.ts) unpack the three tarballs in an isolated project and exercise Node, Bun, browser bundles, TypeScript and both Worker configurations. They require `workerd` via `WORKERD`, Bun’s cache or `PATH`.
 - **Demo.** After changing [the web app](apps/web/) or its bundled code, run `just site` and `node apps/web/look.mjs datasets/page/shots`. Check mobile and desktop, offline reloads, and zero page or console errors. Update assertions alongside intentional UI or copy changes.
 - **Workers.** `just verify-workers` skips when Bun’s cache lacks the macOS ARM64 binary. Report a skip explicitly. For memory or asset-loading changes, run `just verify-memory` with `datasets/addresses/tuning.jsonl` available. The full split probe is `node evals/runtime/workerd-isolate-mem.ts dist --worker-only --world-service`.
 
@@ -34,7 +34,6 @@ Put behavior tests in the owning workspace’s `test/` directory and register ne
 | `@geocodelm/autocomplete` | 750,000 | `suggest.bin` must fit in 620,000 bytes at Brotli quality 11. |
 | `@geocodelm/forward` | 4,960,000 | Ship zero WASM modules. Keep Bun ESM splitting so the browser and Worker entries share code. |
 | `@geocodelm/reverse` | 5,500,000 | Use the 5 MB map. The web demo uses the 2 MB map. |
-| `@geocodelm/data` | 50,000,000 | Include 250 country files and separate landmark files for India, Russia and the US. |
 
 Keep the SDK below 100 MB peak in a single 128 MiB isolate with zero resets. Splitting via `env.WORLD` must remain optional. The [standalone Workers](apps/README.md) must also run without resets or R2. Keep gzip-9 size below 9.6 MB for forward and 9.8 MB for reverse. The 10 MB reverse map exceeded the isolate limit on the first request.
 
@@ -57,6 +56,6 @@ Keep datasets, binary models, WASM, package builds and site output out of Git. K
 
 ## Releases
 
-For a user-visible package change, run `bunx changeset` and commit the generated note. The four public workspaces share a build manifest and must ship at the same version. [Changesets](.changeset/config.json) keeps them together and excludes private core.
+For a user-visible package change, run `bunx changeset` and commit the generated note. The three public workspaces share a build manifest and must ship at the same version. [Changesets](.changeset/config.json) keeps them together and excludes private core.
 
-When preparing a release, run `bunx changeset version && bun install` so the lockfile matches the new versions. Run `just build && just check` and review `bunx changeset publish-plan`. Once the version changes are on `main`, an authorized maintainer can dispatch [Publish to npm](.github/workflows/publish.yml) from that branch. The workflow packs the Changesets plan, checks the four public workspaces and each pending tarball with `scripts/smoke.ts --from-pack-dir`, then publishes those same archives. Keep experimental street data outside the SDK. Each package must trust `publish.yml` on npm and allow direct publishing.
+When preparing a release, run `bunx changeset version && bun install` so the lockfile matches the new versions. Run `just build && just check` and review `bunx changeset publish-plan`. Once the version changes are on `main`, an authorized maintainer can dispatch [Publish to npm](.github/workflows/publish.yml) from that branch. The workflow packs the Changesets plan, checks the three public workspaces and each pending tarball with `scripts/smoke.ts --from-pack-dir`, then publishes those same archives. Keep the [private country and house snapshots](scripts/datasets.md) outside the npm tarballs. Each package must trust `publish.yml` on npm and allow direct publishing.

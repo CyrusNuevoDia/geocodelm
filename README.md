@@ -58,17 +58,20 @@ Each package installs separately. Sizes are compressed npm downloads for v0.0.2.
 | [`@geocodelm/forward`](packages/forward/) | 4.95 MB | Find coordinates for cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
 | [`@geocodelm/reverse`](packages/reverse/) | 5.05 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with places and time zones. |
 | [`@geocodelm/autocomplete`](packages/autocomplete/) | 664 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
-| [`@geocodelm/data`](packages/data/) | 46.7 MB | Add [postcodes](#addresses-and-postcodes), small towns and landmarks to forward search with 250 country files and extra landmark files for India, Russia and the US. |
+
+A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small towns and landmarks. It contains 250 country files and three additional landmark files for India, Russia and the US. We store it in private R2 storage alongside the experimental house index.
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
 ## Experimental street geocoding
 
-**Neither street prototype ships on npm.** The charts below use a [1.17 GB server index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export), including a 10 MB town dictionary. We also tested a [2.00 GB standalone map](evals/streets/RESULTS.md#one-file-for-offline-street-lookup) that reads up to 32 KB per lookup. Both sizes are files on disk. The 46.7 MB `@geocodelm/data` download is for place search.
+The [1.17 GB house index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) works offline and powers the server comparison below. It includes a 10 MB town dictionary. The experimental reader peaked at **320 MiB** in one Node process reading from disk. The preloaded four-worker server peaked at **4.79 GiB**. Neither the index nor its reader ships on npm.
 
 [![Speed and accuracy of the experimental geocodelm street index, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
 
 A match needs the right house number within 100 metres, even if the street name differs. The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
+
+When we also required the right street and tightened the radius to **25 metres**, geocodelm matched **4,253 of 4,363** typed addresses and **5,971 of 6,000** GPS points. These are known map addresses. [Compare all four engines](evals/streets/RESULTS.md#house-numbers-and-streets-within-25-metres).
 
 We preloaded geocodelm’s index and used four workers per server. On macOS we routed traffic to a separate port for each Capillary worker so all four handled requests.
 
@@ -100,7 +103,7 @@ For photo EXIF coordinates, pass the output of `exifr.gps(file)` to `reverseGeoc
 
 `reverseGeocodeBatch` accepts separate `Float64Array` columns, interleaved `Float32Array` or `Float64Array` buffers, or an array of `{ lat, lng }` objects. Results preserve input order. Offshore points return `null` unless they're close enough to shore for the coastal settlement fallback.
 
-For nearby landmarks, keep `@geocodelm/reverse` installed and add `@geocodelm/forward` and `@geocodelm/data`. The forward package combines the map with the landmark index.
+For nearby landmarks, keep `@geocodelm/reverse` installed and add `@geocodelm/forward` with the [country files](#addresses-and-postcodes). The forward package combines the map with the landmark index.
 
 ```ts
 import { reverseGeocode } from "@geocodelm/forward"
@@ -111,10 +114,12 @@ console.log(nearby?.landmarks?.[0]?.name) // Eiffel Tower
 
 ## Addresses and postcodes
 
+On this branch, Node, Bun and the CLI read optional country files from `GEOCODELM_DATA`. Set it before importing forward. From a [built checkout](#development), use the directory below. If you have [private R2 access](scripts/datasets.md), you can use the extracted country directory instead. The published v0.0.2 SDK predates this setting.
+
 The forward geocoder uses a country hint to distinguish postcodes shared by multiple countries. Keep leading zeros by passing the postcode as a string.
 
 ```sh
-bun add @geocodelm/forward @geocodelm/data
+export GEOCODELM_DATA="$PWD/dist/files"
 ```
 
 ```ts
@@ -126,7 +131,7 @@ console.log(place?.name, place?.timezone) // Paris Europe/Paris
 
 ## Batch CRM and ETL
 
-Use the same packages to process free text and structured rows together. The bundled 2 MB world model and global index can resolve major cities, regions and countries even without local country files.
+Use the same setup to process free text and structured rows together. The bundled 2 MB world model and global index can resolve major cities, regions and countries even without local country files.
 
 ```ts
 import { geocode, candidates, geocodeBatch, type StructuredQuery } from "@geocodelm/forward"
@@ -204,10 +209,10 @@ Both `@geocodelm/autocomplete` and `@geocodelm/forward` export `createMapLibreGe
 
 ## Google Geocoding and Mapbox Geocoding v6
 
-The examples below use forward search, local postcode data and reverse lookup.
+The examples below use forward search, [local postcode data](#addresses-and-postcodes) and reverse lookup.
 
 ```sh
-bun add @geocodelm/forward @geocodelm/data @geocodelm/reverse
+bun add @geocodelm/forward @geocodelm/reverse
 ```
 
 ```ts
@@ -395,7 +400,7 @@ Open the [launch site](http://localhost:8790/). The [apps guide](apps/README.md)
 
 ### Verify changes
 
-Run `just build` after editing code or assets, then `just check`. The checks use the existing build. They verify the evaluation scripts, run strict TypeScript and tests, and exercise all four tarballs in isolated consumers.
+Run `just build` after editing code or assets, then `just check`. The checks use the existing build. They verify the evaluation scripts, run strict TypeScript and tests, and exercise all three tarballs in isolated consumers.
 
 The Worker smoke tests need a `workerd` executable. Set `WORKERD` to its path or make it available in Bun’s cache or on `PATH`. The separate standalone Worker tests run when the macOS ARM64 binary is cached.
 

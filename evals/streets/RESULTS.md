@@ -974,6 +974,40 @@ A second reader (`lean-reader/README.md`) reuses decoded page buffers and stores
 
 Both hit the cgroup limit during the concurrency test (`arm-matched/supplement/memory-summary.json`). Neither returned an error. With four workers and 22 GiB, the new reader handled 5,708, 5,680 and 5,805 requests/s (`arm-matched/supplement/timings-summary.json`). All 36,000 scheduled requests finished, with p50 / p95 / p99 of 3.03 / 7.35 / 19.88 ms. These trials ran after the comparison above, so we keep this experimental reader separate from the main results.
 
+### House numbers and streets within 25 metres
+
+We rescored the first results from the shared December 20 export. The original charts require the normalized house number within 100 m. Here the street must also match after Unicode NFKC normalization, case folding and whitespace cleanup. Empty results and missing street names count as misses. We kept all 4,363 full addresses and 6,000 reverse requests in the denominators. This follow-up measures retrieval of known addresses. It doesn’t estimate coverage of new buildings or accuracy with noisy phone GPS.
+
+| Engine | Address within 25 m | GPS within 25 m | Address within 10 m | GPS within 10 m |
+| --- | ---: | ---: | ---: | ---: |
+| geocodelm | 4,253 (97.48%) | 5,971 (99.52%) | 4,205 | 5,971 |
+| Capillary | 4,228 (96.91%) | 5,960 (99.33%) | 4,163 | 5,960 |
+| Tachyon | 4,200 (96.26%) | 5,919 (98.65%) | 4,142 | 5,913 |
+| Photon | 4,181 (95.83%) | 5,922 (98.70%) | 4,110 | 5,922 |
+
+### Reading the same house index offline
+
+The [private snapshot](../../scripts/datasets.md) has 1,160,462,039 bytes of address data and a 9,977,559-byte town dictionary. All three experimental readers returned identical ordered coordinates and house numbers for 12,000 mixed text queries and 6,000 GPS points. Each used the matched experiment’s tie rule for a street named after its city at coincident coordinates.
+
+| Reader | Open | Peak RSS | Mixed text p95 | GPS p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Lean, reading pages from disk | 0.46 s | 320 MiB | 1.076 ms | 0.622 ms |
+| Original disk reader | 0.55 s | 591 MiB | 2.698 ms | 1.228 ms |
+| Preloaded | 45.58 s | 4.15 GiB | 0.152 ms | 0.122 ms |
+
+Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked. We timed synchronous calls after opening the index and left the OS file cache intact. Peak resident memory includes Node and the replay driver. It isn’t a minimum RAM requirement. The separate four-worker HTTP throughput test peaked at 4.79 GiB for the preloaded server.
+
+### Reading house data on demand
+
+The [experimental Node reader](../../scripts/datasets.md#read-houses-on-demand) can fetch compressed pages from private R2 storage. A live check used Wrangler’s remote binding and matched local results in London, New York and Paris. The table measures payload bytes in a local replay of the same range requests against a byte-verified copy of the archive. Each row started with a fresh reader and kept the page cache across queries in corpus order. Headers and startup are excluded from per-query totals.
+
+| First result | Initial bytes | Median bytes | p95 bytes | Max bytes | Median / p95 GETs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 6,000 GPS points, reverse only | 4,395,757 | 11,198 | 21,192 | 71,807 | 3 / 7 |
+| 4,363 complete addresses, both directions enabled | 22,474,847 | 25,464 | 43,975 | 121,461 | 8 / 14 |
+
+Every first result in these two panels matched the offline reader, including empty responses. Neither panel stays within 32,000 bytes for every lookup. In a separate replay of all 12,000 mixed text queries, seven exceeded the 256-page guard. The other 11,993 matched. A repeated query can use zero additional bytes, but several sequential remote reads can make a first lookup much slower than the local HTTP timings below.
+
 ### Native macOS over HTTP
 
 On the same M3 Max, each server had four workers. macOS could schedule the client, servers and background threads across the whole machine. Photon used Java 21 with an active processor count of eight and a 22 GiB maximum heap. Geocodelm and Tachyon ran first, rotating their order between phases. Photon ran next and Capillary ran separately on the same machine. Each timing below comes from one run, with a new process per phase and OS file caches retained. Keep comparisons within this table.
