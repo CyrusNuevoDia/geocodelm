@@ -16,9 +16,17 @@ for (const key of ["router", "cities", "suggest", "index", "words", "rare"]) {
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
 for (const name of [
-  "index.html", "playground.html", "how-it-works.html", "world.png", "mascot.svg", "pin.svg",
-  "alps.webp", "launch.mp4", "share.png", "site.css", "benchmarks.html", "benchmarks.js",
+  "playground.html", "how-it-works.html", "world.png", "mascot.svg", "pin.svg",
+  "alps.webp", "launch.mp4", "share.png", "site.css", "benchmarks.js",
 ]) copyFileSync(`${import.meta.dirname}/${name}`, `${out}/${name}`)
+for (const page of ["index.html", "benchmarks.html"]) {
+  let html = readFileSync(`${import.meta.dirname}/${page}`, "utf8")
+  for (const asset of ["site.css", "benchmarks.js"]) {
+    const hash = createHash("sha256").update(readFileSync(`${out}/${asset}`)).digest("hex").slice(0, 12)
+    html = html.replace(`"${asset}"`, `"${asset}?v=${hash}"`)
+  }
+  writeFileSync(`${out}/${page}`, html)
+}
 writeFileSync(`${out}/.nojekyll`, "")
 
 // Keep the SDK's opaque gzip bodies. No base64 overhead or server-side content encoding.

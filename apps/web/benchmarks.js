@@ -95,7 +95,7 @@
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
-    <p class="fine">We tested our experimental street index against three other geocoders on the same map. A match needs the correct house number within 100 metres. The npm packages cover towns and districts.</p>
+    <p class="fine">All three geocoders used the same map on a Mac with an M3 Max chip. We preloaded geocodelm’s experimental street index. The npm packages cover towns and districts.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -103,49 +103,43 @@
         <div class="axis">← Faster · Response time (ms)</div>
       </div>
       <table id="series" class="data">
-        <thead><tr><th scope="col">Geocoder</th><th scope="col">Accuracy</th><th scope="col"><i class="marker"></i>Linux</th><th scope="col"><i class="marker mac"></i>Mac</th></tr></thead>
+        <thead><tr><th scope="col">Geocoder</th><th scope="col">Accuracy</th><th scope="col">Time</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <p id="plot-note" class="fine" aria-live="polite"></p>
-    <p class="fine">The green upper-left quadrant highlights lower response times and higher accuracy. Each step to the right doubles the response time. Compare circles with circles and squares with squares because <a href="benchmarks.html#linux">server limits differed</a>. A dash means we didn’t run that combination.</p>
+    <p class="fine">A match needs the correct house number within 100 metres. Faster, more accurate results sit in the green upper left. Each step to the right doubles the response time.</p>
     `)
-    // Scheduled p95 in milliseconds, text at 200/s and GPS at 100/s.
-    const [geo, capillary, tachyon, photon] = tests.matched.rows
+    // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
+    const [geo, , tachyon, photon] = tests.matched.rows
     const series = [
-      [geo, "Preloaded", "#d94a12", [5.438802, 4.49161], [2.949, 3.507458]],
-      [geo, "On demand", "#007969", [8.615218, 12.858138], [7.105833, 5.723333]],
-      [capillary, "", "#8451a1", [59.929782, 7.103765], null],
-      [tachyon, "", "#1766ae", [19.356343, 7.969529], [9.911875, 6.050333]],
-      [photon, "", "#9a6800", null, [28.379333, 7.058916]],
+      [geo, "#d94a12", [2.949, 3.507458]],
+      [tachyon, "#1766ae", [9.911875, 6.050333]],
+      [photon, "#9a6800", [28.379333, 7.058916]],
     ]
     const notes = {
-      both: "The composite averages text and GPS accuracy equally. For each server, it also averages the two p95 response times. We used the same December 20 address export for all four engines.",
+      both: "Composite gives text and GPS equal weight. We average their accuracy scores and their p95 response times separately.",
       address: "Accuracy covers 4,363 full addresses. We measured p95 response time separately with a mix of 36,000 text searches at 200 per second.",
-      gps: "We tested 6,000 GPS points at 100 requests per second. The p95 time includes queueing. Geocodelm and Capillary tied on accuracy with 5,973 correct answers.",
+      gps: "We tested 6,000 GPS points at 100 requests per second. The p95 time includes queueing. Geocodelm returned the correct house number within 100 metres for 5,973 points.",
     }
     const controls = document.querySelectorAll("#overview button")
     function render(mode) {
       for (const button of controls) button.setAttribute("aria-pressed", String(button.value === mode))
       document.getElementById("plot-note").textContent = notes[mode]
       const combine = ([text, gps]) => mode === "both" ? (text + gps) / 2 : mode === "gps" ? gps : text
-      const ticks = mode === "gps" ? [2, 4, 8, 16] : [2, 4, 8, 16, 32, 64]
+      const ticks = mode === "gps" ? [2, 4, 8] : [2, 4, 8, 16, 32]
       const x = ms => 100 * Math.log2(ms / ticks[0]) / (ticks.length - 1)
       const floor = mode === "gps" ? 98.5 : mode === "both" ? 98 : 97
       const y = score => 100 * (score - floor) / (100 - floor)
       let plot = ticks.map(ms => `<div class="grid-x" style="left:${x(ms)}%"><span>${ms}</span></div>`).join("")
       for (let score = floor; score <= 100; score += 0.5)
         plot += `<div class="grid-y" style="bottom:${y(score)}%"><span>${score}%</span></div>`
-      document.querySelector("#series tbody").innerHTML = series.map(([row, variant, color, linux, mac]) => {
+      document.querySelector("#series tbody").innerHTML = series.map(([row, color, times]) => {
         const score = combine([row.address[0] / publicQueries.address, row.gps[0] / publicQueries.gps]) * 100
-        const cells = [linux, mac].map((sample, i) => {
-          if (!sample) return "<td>—</td>"
-          const ms = combine(sample)
-          const label = [row.name, variant, i ? "Mac" : "Linux", score.toFixed(2) + "%", ms.toFixed(2) + " ms"].filter(Boolean).join(" · ")
-          plot += `<i class="marker ${i ? "mac" : ""}" title="${label}" style="--series:${color};left:${x(ms)}%;bottom:${y(score)}%"></i>`
-          return `<td>${ms.toFixed(2)} ms</td>`
-        })
-        return `<tr style="--series:${color}"><th scope="row"><i class="marker"></i>${row.name}<small>${variant}</small></th><td>${score.toFixed(2)}%</td>${cells.join("")}</tr>`
+        const ms = combine(times)
+        const title = `${row.name} · ${score.toFixed(2)}% · ${ms.toFixed(2)} ms`
+        plot += `<i class="marker" title="${title}" style="--series:${color};left:${x(ms)}%;bottom:${y(score)}%">${row === geo ? `<b>${row.name}</b>` : ""}</i>`
+        return `<tr style="--series:${color}"><th scope="row"><i class="marker"></i>${row.name}</th><td>${score.toFixed(2)}%</td><td>${ms.toFixed(2)} ms</td></tr>`
       }).join("")
       document.querySelector(".plane").innerHTML = plot
     }

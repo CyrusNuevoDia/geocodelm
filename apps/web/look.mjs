@@ -135,17 +135,18 @@ async function verifyOverview(page, width) {
   const overview = page.locator("#overview")
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
   const first = overview.locator("tbody tr").first()
-  assert.match(await first.innerText(), /99\.29%\s+4\.97 ms\s+3\.23 ms/)
+  assert.match(await first.innerText(), /99\.29%\s+3\.23 ms/)
   for (const [name, score] of [["Text", "99.04%"], ["GPS", "99.55%"], ["Composite", "99.29%"]]) {
     await overview.getByRole("button", { name, exact: true }).click()
     assert.equal(await first.locator("td").first().innerText(), score)
     const ticks = await overview.locator(".grid-x").allTextContents()
-    assert.deepEqual(ticks.map(Number), name === "GPS" ? [2, 4, 8, 16] : [2, 4, 8, 16, 32, 64])
+    assert.deepEqual(ticks.map(Number), name === "GPS" ? [2, 4, 8] : [2, 4, 8, 16, 32])
     const markers = overview.locator(".plane .marker")
-    assert.equal(await markers.count(), 8)
-    const linux = await markers.first().boundingBox()
-    const mac = await markers.nth(1).boundingBox()
-    assert(mac.x < linux.x, "The faster preloaded Mac result should be further left")
+    assert.equal(await markers.count(), 3)
+    assert.deepEqual(await overview.locator("tbody th").allTextContents(), ["geocodelm", "Tachyon", "Photon"])
+    assert.equal(await markers.locator("b").innerText(), "geocodelm")
+    const positions = await markers.evaluateAll(points => points.map(point => point.getBoundingClientRect().x))
+    assert(positions[0] < positions[1] && positions[1] < positions[2])
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   }
 }
@@ -251,7 +252,7 @@ async function verifyBenchmarks(origin, width) {
     assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "34")
     for (const summary of await page.locator("#comparison summary").all()) await summary.click()
     assert.equal(await page.locator("#resources tbody tr").count(), 4)
-    assert.match(await page.locator("#linux tbody tr:first-child").innerText(), /19,003\s+5\.44 ms/)
+    assert.match(await page.locator("#macos tbody tr:first-child").innerText(), /33,896\s+2\.95 ms/)
     assert.match(await page.locator("#macos tbody tr:last-child").innerText(), /Photon\s+342\s+28\.38 ms/)
     assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /4,329\s+4,358/)
     await chart.getByRole("button", { name: "GPS → Address" }).click()
@@ -297,7 +298,7 @@ async function verifyBuiltSite() {
   assert(existsSync(join(site, ".nojekyll")))
   const types = { ".css":"text/css", ".webp":"image/webp", ".mp4":"video/mp4", ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
   const host = createServer(async (req, res) => {
-    const path = req.url === "/" ? "/index.html" : req.url
+    const path = req.url === "/" ? "/index.html" : req.url.split("?")[0]
     const body = /^\/(?:files\/)?[\w.-]+$/.test(path) && await readFile(join(site, path)).catch(() => null)
     if (!body) return res.writeHead(404).end()
     res.setHeader("Content-Type", types[extname(path)] ?? "application/octet-stream")
