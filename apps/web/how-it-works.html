@@ -242,7 +242,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
     </div>
   </figure>
   <p>To label photos, install <code>@geocodelm/reverse</code>. To put “Paris” on a map, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks use a separate 46.7 MB set of country files.</p>
-  <p>To find a house, we tested an experimental <a href="benchmarks.html#resources">1.17 GB index</a>. It works offline and peaked at 320 MiB of RAM in a single Node process. The index is private and doesn’t ship on npm.</p>
+  <p>To find a house, we tested an experimental <a href="benchmarks.html#resources">1.17 GB index</a>. It works offline and peaked at 320 MiB of RAM in a single Node process. The <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">experimental reader</a> can fetch individual pages over HTTPS. The index doesn’t ship on npm.</p>
 </section>
 
 <section id="forward">

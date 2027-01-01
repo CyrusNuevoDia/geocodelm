@@ -160,7 +160,7 @@ footer{border-top:1px solid var(--rule)}
       <div class="split">
         <div class="fine">
           <p>We counted files on disk for the same address export. Geocodelm’s 1.17 GB includes a 10 MB town dictionary. Photon’s total includes OpenSearch.</p>
-          <p>With the network blocked, one Node process read the same index from disk and peaked at <strong>320 MiB</strong> across 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>. The experimental house index is separate from the 46.7 MB country files.</p>
+          <p>With the network blocked, one Node process read the same index from disk and peaked at <strong>320 MiB</strong> across 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>. The <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">experimental reader</a> can fetch pages on demand or use the offline download. The 46.7 MB country files are separate.</p>
           <p>Each engine keeps different fields and supports different searches. These sizes exclude the original export, application code and working memory.</p>
         </div>
         <table class="data">

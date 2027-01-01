@@ -59,11 +59,13 @@ Each package installs separately. Sizes are compressed npm downloads for v0.0.2.
 | [`@geocodelm/reverse`](packages/reverse/) | 5.05 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with places and time zones. |
 | [`@geocodelm/autocomplete`](packages/autocomplete/) | 664 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
 
-A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small towns and landmarks. It contains 250 country files and three additional landmark files for India, Russia and the US. We store it in private R2 storage alongside the experimental house index.
+A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small towns and landmarks. It contains 250 country files and three additional landmark files for India, Russia and the US. The [public v1 download](scripts/datasets.md#country-files-for-forward-search) includes the complete set or individual country files.
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
 ## Experimental street geocoding
+
+The [experimental Node reader](scripts/datasets.md#read-houses-on-demand) loads data on demand over HTTPS. You can download the entire index for offline use.
 
 The [1.17 GB house index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) works offline and powers the server comparison below. It includes a 10 MB town dictionary. The experimental reader peaked at **320 MiB** in one Node process reading from disk. The preloaded four-worker server peaked at **4.79 GiB**. Neither the index nor its reader ships on npm.
 
@@ -114,7 +116,7 @@ console.log(nearby?.landmarks?.[0]?.name) // Eiffel Tower
 
 ## Addresses and postcodes
 
-On this branch, Node, Bun and the CLI read optional country files from `GEOCODELM_DATA`. Set it before importing forward. From a [built checkout](#development), use the directory below. If you have [private R2 access](scripts/datasets.md), you can use the extracted country directory instead. The published v0.0.2 SDK predates this setting.
+On this branch, Node, Bun and the CLI read optional country files from `GEOCODELM_DATA`. Set it before importing forward. From a [built checkout](#development), use the directory below. You can also [download the country files](scripts/datasets.md#country-files-for-forward-search) and use the extracted directory. The published v0.0.2 SDK predates this setting.
 
 The forward geocoder uses a country hint to distinguish postcodes shared by multiple countries. Keep leading zeros by passing the postcode as a string.
 
