@@ -150,6 +150,10 @@ async function verifyLaunch(origin, width) {
       return faces.length > 0 && document.querySelector(".pip img").naturalWidth > 0
     }))
     assert(!requests.some(url => url.endsWith(".mp4")), "Film should load only on demand")
+    const chart = page.locator("#house-chart")
+    assert.equal(await chart.locator("tbody tr").count(), 4)
+    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "42")
+    assert.equal(await page.locator("nav a[href='benchmarks.html']").isVisible(), true)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
     await page.locator(".watch").click()
     await page.waitForFunction(() => document.querySelector("video").currentTime > 0, null, { timeout: 6000 })
@@ -158,6 +162,9 @@ async function verifyLaunch(origin, width) {
     await page.locator(".primary").click()
     await page.context().setOffline(true)
     const before = requests.length
+    await chart.getByRole("button", { name: "GPS → Address" }).click()
+    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "27")
+    assert.equal(await page.locator("#see-results").getAttribute("href"), "benchmarks.html#gps")
     await page.locator("#point").fill("48.8566, 2.3522")
     await page.locator("#point").press("Enter")
     await page.getByText("Europe/Paris").waitFor({ timeout: 2000 })
@@ -182,12 +189,79 @@ async function verifyLaunch(origin, width) {
   }
 }
 
+async function verifyBenchmarks(origin, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" })
+  const errors = [], requests = []
+  page.on("pageerror", e => errors.push(e.stack))
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
+  page.on("response", r => { if (!r.ok()) errors.push(r.status() + " " + r.url()) })
+  page.on("request", r => requests.push(r.url()))
+  const chart = page.locator("#house-chart")
+  const checkWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  try {
+    await page.goto(origin + "/benchmarks.html#gps")
+    await page.evaluate(() => document.fonts.ready)
+    assert.equal(await chart.locator("caption").textContent(), "First result · 6,000 GPS points")
+    assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "99.55%")
+    assert.equal(await chart.locator("tr").filter({ hasText: "Photon" }).locator("td").first().textContent(), "73")
+    assert(!requests.some(url => /\/(?:files\/|geocodelm\.js|launch\.mp4)/.test(url)))
+    await page.context().setOffline(true)
+    const before = requests.length
+    await chart.getByRole("button", { name: "Address → GPS" }).click()
+    assert.equal(await chart.locator("caption").textContent(), "First result · 4,363 addresses")
+    assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "99.04%")
+    await checkWidth()
+    await page.screenshot({ path: join(out, width + "-benchmarks.png"), fullPage: true })
+    await page.locator("#snapshot").selectOption("published")
+    assert.equal(await chart.locator("tbody tr").count(), 4)
+    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "34")
+    for (const summary of await page.locator("#comparison summary").all()) await summary.click()
+    assert.equal(await page.locator("#resources tbody tr").count(), 4)
+    assert.match(await page.locator("#linux tbody tr:first-child").innerText(), /19,003\s+5\.44 ms/)
+    assert.match(await page.locator("#macos tbody tr:last-child").innerText(), /Photon\s+342\s+28\.38 ms/)
+    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /4,329\s+4,358/)
+    await chart.getByRole("button", { name: "GPS → Address" }).click()
+    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /5,985\s+5,997/)
+    await page.locator("#snapshot").selectOption("geographic")
+    assert.equal(await chart.locator("caption").textContent(), "First result · 147,159 GPS points")
+    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "2,614")
+    await page.locator("#snapshot").selectOption("noise")
+    assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "79.07%")
+    await chart.getByRole("button", { name: "Address → GPS" }).click()
+    assert.equal(await chart.locator("caption").textContent(), "First result · 146,810 addresses")
+    await page.locator("#snapshot").selectOption("fresh")
+    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "138,823")
+    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /26,998\s+27,237/)
+    await page.locator("#snapshot").selectOption("january")
+    assert.equal(await chart.locator("caption").textContent(), "First result · 1,635 addresses")
+    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /198\s+205/)
+    await chart.getByRole("button", { name: "GPS → Address" }).click()
+    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /182\s+232/)
+    await chart.getByRole("button", { name: "Address → GPS" }).click()
+    await page.locator("#snapshot").selectOption("schools")
+    assert.equal(await chart.locator("caption").textContent(), "First result · 91,163 addresses")
+    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /32,677\s+34,171/)
+    await checkWidth()
+    for (const summary of await page.locator(".reads summary").all()) await summary.click()
+    for (const [name, n] of [["full", "24,698,240"], ["pilot", "7,478,284"], ["eligible", "63,933,438"], ["all", "66,785,580"]]) {
+      await page.locator("#areas").selectOption(name)
+      assert.equal(await page.locator("#map-scores caption").innerText(), n + " mapped addresses")
+      await checkWidth()
+    }
+    assert.deepEqual(requests.slice(before), [], "Chart controls attempted a request")
+    assert.deepEqual(errors, [])
+    console.log(width, "benchmarks and disconnected chart controls PASS")
+  } finally {
+    await page.close()
+  }
+}
+
 async function verifyBuiltSite() {
   // serve.ts reads the HTML and map from apps/web/, which would mask missing build outputs.
   const site = join(import.meta.dirname, "../../datasets/page/site")
   assert(existsSync(join(site, "playground.html")))
   assert(existsSync(join(site, ".nojekyll")))
-  const types = { ".webp":"image/webp", ".mp4":"video/mp4", ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
+  const types = { ".css":"text/css", ".webp":"image/webp", ".mp4":"video/mp4", ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
   const host = createServer(async (req, res) => {
     const path = req.url === "/" ? "/index.html" : req.url
     const body = /^\/(?:files\/)?[\w.-]+$/.test(path) && await readFile(join(site, path)).catch(() => null)
@@ -204,7 +278,10 @@ async function verifyBuiltSite() {
     host.listen(0, "127.0.0.1")
     await once(host, "listening")
     const origin = "http://127.0.0.1:" + host.address().port
-    for (const width of [320, 375, 768, 1440]) await verifyLaunch(origin, width)
+    for (const width of [320, 375, 768, 1440]) {
+      await verifyLaunch(origin, width)
+      await verifyBenchmarks(origin, width)
+    }
     await page.goto(origin + "/playground.html")
     await page.locator('#card[data-mode="forward"] .timezone').waitFor({ timeout: 10000 })
     assert.equal(await page.locator("#card .timezone").textContent(), "Asia/Tokyo")

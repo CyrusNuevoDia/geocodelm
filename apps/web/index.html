@@ -15,33 +15,18 @@
 <meta property="og:url" content="https://cyrusnuevodia.github.io/geocodelm/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#b5e9fa">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@96,200..800&amp;display=swap" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="site.css">
+<script src="benchmarks.js" defer></script>
 <style>
-:root{letter-spacing:.012em;--ink:#0c3032;--paper:#fffbef;--orange:#ff6d31;--rule:#c0c7b8;--mono:ui-monospace,Menlo,Consolas,monospace;font:17px/1.5 "Bricolage Grotesque",Arial,sans-serif;color:var(--ink);background:var(--paper);scroll-behavior:smooth}
-*{box-sizing:border-box}
-body,h1,h2,p,pre{margin:0}
-a{color:inherit;text-underline-offset:4px}
-button,input{font:inherit;letter-spacing:inherit;color:inherit}
-button,a{touch-action:manipulation}
-button{cursor:pointer;border:0;padding:0;background:none}
-button:disabled{opacity:.6;cursor:wait}
-:focus-visible{outline:3px solid #0079b9;outline-offset:4px}
-.wrap{width:min(86%,1260px);margin:auto}
 .hero{position:relative;isolation:isolate;overflow:hidden;height:clamp(660px,53vw,940px);background:#b8eaf9 url(alps.webp) center bottom/100% 100% no-repeat}
-nav,.links,.brand,.action,.actions,footer,.examples,.base,.commands{display:flex;align-items:center}
-nav,footer,.base{justify-content:space-between}
-nav{height:clamp(86px,7.4vw,120px)}
-nav a,.action,.brand{text-decoration:none}
-.brand{font-size:clamp(28px,2.3vw,37px);font-weight:800;gap:8px;line-height:1}
-.brand img{width:1.02em}
-.links{gap:clamp(23px,2.7vw,46px);font-weight:650;letter-spacing:.012em}
-.links a:hover,footer a:hover{text-decoration:underline}
-.github{display:flex;align-items:center;gap:8px;border:1.7px solid;border-radius:28px;padding:8px 18px}
+.action,.actions,.examples,.base,.commands{display:flex;align-items:center}
+.base{justify-content:space-between}
+.action{text-decoration:none}
 .pitch{position:relative;top:10%}
-h1,h2{font-weight:800;line-height:.95}
 h1{font-size:clamp(78px,7.36vw,132px);margin-left:-.05em}
 .pitch p{max-width:21em;font-size:clamp(20px,1.6vw,29px);line-height:1.36;margin:1.12em 0 1.45em;text-wrap:pretty;font-weight:480}
 .actions{gap:26px}
@@ -56,10 +41,6 @@ h1{font-size:clamp(78px,7.36vw,132px);margin-left:-.05em}
 .pip img{width:100%;display:block}
 .pip:hover{transform:rotate(-3deg)}
 .route{width:20%;position:absolute;top:21%;left:45%;z-index:-1}
-.split{display:grid;grid-template-columns:42% 51%;justify-content:space-between;padding-block:clamp(64px,6.5vw,118px);align-items:center}
-h2{font-size:clamp(43px,4.5vw,76px);line-height:1.02}
-.intro p{margin:20px 0;max-width:24em;font-size:clamp(18px,1.4vw,24px);letter-spacing:.012em}
-.intro a{font-weight:700}
 .lookup{background:#fffef9;border:2px solid;border-radius:22px;box-shadow:0 5px 0 var(--ink);padding:clamp(18px,2.2vw,42px)}
 .base{font-weight:700;gap:10px;letter-spacing:.012em}
 .status{display:flex;align-items:center;gap:8px;font-weight:550;font-size:.87em}
@@ -75,6 +56,11 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #result img{width:38px}
 #result strong{display:block;font-size:clamp(23px,2vw,32px);letter-spacing:.012em}
 #result small{font:14px var(--mono);overflow-wrap:anywhere}
+#benchmarks{border-top:1px solid var(--rule)}
+@media(min-width:901px){
+  #benchmarks{grid-template-columns:51% 42%}
+  #house-chart{grid-area:1/1}
+}
 .install{background:var(--ink);color:var(--paper)}
 .install .split{align-items:start}
 .commands{gap:12px 22px;flex-wrap:wrap;font-size:.95em;border-bottom:1px solid #52716e}
@@ -85,9 +71,6 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
 .shell code{color:#ffd186}
 #copy{display:flex;align-items:center;gap:6px;font-size:15px}
 #detail{color:#bfdbce;margin-top:22px}
-footer{gap:20px;flex-wrap:wrap;padding-block:44px;font-size:15px}
-footer .brand{font-size:24px}
-footer p{display:flex;gap:20px;flex-wrap:wrap}
 dialog{padding:0;background:#071f21;border:0;border-radius:18px;width:min(94%,1100px);overflow:visible}
 dialog::backdrop{background:#011719d9}
 video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
@@ -107,27 +90,19 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   .pitch p{width:41vw}
   .route{top:24%}
   .pip{width:36%;left:55%}
-  .wrap{width:89%}
 }
 @media(max-width:900px){
-  .links{font-size:15px;gap:17px}
   .hero{height:580px;background-size:119% 100%;background-position:left bottom}
   .pitch{top:5%}
   .pitch p{font-size:18px;width:46vw}
   .action{font-size:16px}
   .actions{gap:18px}
-  .split{grid-template-columns:minmax(0,1fr);gap:32px;max-width:620px}
-  .intro p{max-width:none;margin:14px 0}
   .pip{left:53%;width:42%}
 }
 @media(max-width:740px){
+  .route{display:none}
   .hero{height:auto;background-size:auto clamp(340px,82vw,470px);background-position:68% bottom;background-color:#b6eafa}
   .hero::before{position:absolute;inset:0;content:"";background:linear-gradient(#b3e9fa calc(100% - clamp(340px,82vw,470px)),transparent calc(100% - clamp(265px,64vw,375px)));z-index:-1}
-  .links a:not(.github):not(:first-child),.route{display:none}
-  .github{padding:7px 11px;border-width:1.5px}
-  .links{gap:14px}
-  .brand{font-size:25px;gap:5px}
-  nav{height:72px}
   .pitch{top:0;text-align:center;margin-top:35px;padding-bottom:clamp(320px,78vw,445px)}
   h1{font-size:clamp(52px,13.3vw,86px);line-height:.98}
   .pitch p{width:auto;max-width:22em;margin:19px auto 25px}
@@ -141,12 +116,8 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   .lookup{padding:18px 15px}
   #copy{font-size:0}
   #copy.copied{font-size:14px}
-  footer{padding-block:30px}
 }
 @media(max-width:390px){
-  .brand{font-size:21px}.links{gap:9px}
-  .github{font-size:0;gap:0;border:0;padding:6px}
-  .github svg{width:24px;height:24px}
   h1{font-size:13.8vw}
   .actions{gap:14px}
   .action{font-size:15px;gap:7px}
@@ -156,7 +127,7 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   .pip{left:calc(50% - 113px)}
   input{padding:.74em .45em}
 }
-@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}.action:hover,.pip:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.action:hover,.pip:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -165,6 +136,7 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
     <a class="brand" href="./"><img src="pin.svg" alt="">geocodelm</a>
     <div class="links">
       <a href="playground.html">Playground</a>
+      <a href="benchmarks.html">Benchmarks</a>
       <a href="how-it-works.html">How it works</a>
       <a href="https://github.com/CyrusNuevoDia/geocodelm#readme">Docs</a>
       <a class="github" aria-label="GitHub" href="https://github.com/CyrusNuevoDia/geocodelm">
@@ -208,6 +180,16 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
       <div id="result" role="status"><img src="pin.svg" alt=""><div><strong></strong><small></small></div></div>
     </form>
   </section>
+  <section class="wrap split" id="benchmarks" aria-labelledby="bench-title">
+    <div class="intro">
+      <h2 id="bench-title">Can it find the right house?</h2>
+      <p>Our npm packages find towns. We tested an experimental street index on Capillary’s world benchmark. All four engines used the same address data. A match needs the right house number within 100 metres, regardless of street name.</p>
+      <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
+    </div>
+    <figure id="house-chart" aria-label="First-result accuracy">
+      <p>On the same map, geocodelm matched 4,321 of 4,363 addresses and 5,973 of 6,000 GPS points.</p>
+    </figure>
+  </section>
   <section class="install" id="install">
     <div class="wrap split">
       <div class="intro"><h2>Start with one package.</h2>
@@ -226,7 +208,7 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
 </main>
 <footer class="wrap">
   <a class="brand" href="./"><img src="pin.svg" alt="">geocodelm</a>
-  <p><a href="how-it-works.html">How it works</a><a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">Benchmarks</a><a href="https://github.com/CyrusNuevoDia/geocodelm#data-and-licences">Data &amp; licences</a></p>
+  <p><a href="how-it-works.html">How it works</a><a href="benchmarks.html">Benchmarks</a><a href="https://github.com/CyrusNuevoDia/geocodelm#data-and-licences">Data &amp; licences</a></p>
   <small>GeoNames · Overture Maps · © OpenStreetMap contributors</small>
 </footer>
 <dialog aria-label="geocodelm launch film">

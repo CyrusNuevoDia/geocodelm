@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geocoding benchmarks · geocodelm</title>
+<meta name="description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how map coverage, GPS noise and a 32 KB read limit affect accuracy.">
+<meta property="og:title" content="Geocoding benchmarks · geocodelm">
+<meta property="og:description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how map coverage, GPS noise and a 32 KB read limit affect accuracy.">
+<meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Geocoding, even offline. Pip the fox reads a map beside an alpine lake.">
+<meta property="og:url" content="https://cyrusnuevodia.github.io/geocodelm/benchmarks.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#b5e9fa">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@96,200..800&amp;display=swap" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="site.css">
+<script src="benchmarks.js" defer></script>
+<style>
+header{position:relative;isolation:isolate;overflow:hidden;background:#b5e9fa}
+header::before{content:"";position:absolute;z-index:-1;inset:0 0 0 auto;width:72%;background:url(alps.webp) right bottom/100% 100% no-repeat;mask-image:linear-gradient(90deg,transparent,#000 36%)}
+.banner{position:relative;padding:clamp(38px,4.7vw,84px) 0 clamp(58px,6vw,100px)}
+.banner img{position:absolute;bottom:6%;right:9%;width:min(21%,275px)}
+h1{font-size:clamp(68px,7.1vw,116px);margin-left:-.04em}
+.banner p{max-width:24em;font-size:clamp(19px,1.65vw,28px);line-height:1.35;font-weight:500;margin-top:1em;text-wrap:pretty}
+.banner a{font-weight:700}
+h2{font-size:clamp(40px,3.85vw,64px);text-wrap:balance}
+main .split{padding-block:clamp(54px,5.3vw,92px)}
+.intro p{line-height:1.44}
+.intro .note,.fine{font-size:16px;line-height:1.48}
+.intro p:last-child{margin-bottom:0}
+select{color:inherit;max-width:100%;border:1.5px solid;border-radius:9px;padding:6px 28px 6px 11px;font-size:16px;background:transparent;font-weight:700;cursor:pointer}
+option{color:var(--ink);background:var(--paper)}
+label{display:inline-block;font-weight:650;margin:0 12px 6px 0}
+#comparison .split{align-items:start;padding-bottom:36px}
+details{border-top:1px solid var(--rule)}
+#comparison{padding-bottom:clamp(48px,4.5vw,80px)}
+summary{padding:15px 0;font-size:18px;cursor:pointer;font-weight:700}
+summary:hover{text-decoration:underline;text-underline-offset:4px}
+details .split{padding-top:6px}
+details p+p{margin-top:12px}
+#speed>p{max-width:76ch;margin-bottom:20px}
+@media(min-width:901px){#speed .split{grid-template-columns:47% 47%}}
+.data{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;line-height:1.3}
+.data caption{text-align:left;font-size:20px;font-weight:700;margin-bottom:12px}
+.data th,.data td{text-align:right;padding:12px 0 12px 8px;border-bottom:1px solid var(--rule)}
+.data th:first-child{text-align:left;padding-left:0}
+.data th{font-weight:650}
+.data small{font-weight:500;margin-left:.3em}
+.reads{background:var(--ink);color:var(--paper)}
+.reads select{color:#ffd186}
+.reads p.note{color:#c4dfd6}
+.reads h2{max-width:11em}
+.reads .data :is(th,td){border-color:#47706c}
+.reads .data td{font-weight:700;color:#ffd186}
+.reads .data th{font-weight:500}
+.reads .data th:last-child{white-space:nowrap}
+.reads .fine{margin-top:18px;color:#c4dfd6}
+.reads details{margin:10px 0 0;border-color:#47706c}
+.reads .fine + details{margin-top:20px}
+.reads summary{padding:12px 0 3px;font-size:16px}
+.reads :focus-visible{outline-color:#ffd186}
+#packages,footer{border-top:1px solid var(--rule)}
+#packages p+p,#packages p+a{margin-top:16px}
+#packages p+a{display:inline-block}
+.data + .fine{margin-top:16px}
+#packages a{font-weight:700}
+@media(max-width:1120px){
+  .banner p{max-width:22em}
+  .banner img{width:24%}
+}
+@media(max-width:900px){
+  main .wrap{max-width:620px}
+  .banner p{max-width:52%}
+  .banner img{right:5%;width:29%}
+  .banner{padding-block:38px 48px}
+  h1{font-size:8.2vw}
+  header::before{width:81%}
+  details .split{padding-top:12px}
+}
+@media(max-width:740px){
+  header::before{width:100%;height:240px;top:auto;background-size:auto 100%;mask-image:linear-gradient(transparent,#000 29%)}
+  .banner{padding:20px 0 211px;text-align:center}
+  .banner img{right:10%;width:144px;bottom:10px}
+  .banner p{margin:14px auto 0;max-width:25em;font-size:18px}
+  h1{font-size:clamp(42px,13.3vw,74px)}
+}
+@media(max-width:530px){
+  .data{font-size:15px}
+  .data small{display:block;margin:3px 0 0}
+  .data caption{font-size:19px}
+  .intro .note,.fine{font-size:15px}
+  .reads .data th:last-child{white-space:normal}
+  .banner img{right:14%}
+  select{padding-right:12px;font-size:15px}
+}
+</style>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="./"><img src="pin.svg" alt="">geocodelm</a>
+    <div class="links">
+      <a href="playground.html">Playground</a>
+      <a href="benchmarks.html" aria-current="page">Benchmarks</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="https://github.com/CyrusNuevoDia/geocodelm#readme">Docs</a>
+      <a class="github" aria-label="GitHub" href="https://github.com/CyrusNuevoDia/geocodelm">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.3 11.3 0 0 1 6 0C17.3 5.4 18.3 5.7 18.3 5.7c.7 1.7.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub
+      </a>
+    </div>
+  </nav>
+  <div class="wrap banner">
+    <h1>Benchmarks.</h1>
+    <p>How close can we get to the right front door? We’re testing a street index alongside <a href="#packages">the town models on npm</a>.</p>
+    <img src="mascot.svg" alt="">
+  </div>
+</header>
+<main>
+  <section class="wrap" id="comparison" aria-labelledby="world-title">
+    <div class="split">
+      <div class="intro">
+        <h2 id="world-title">The first answer counts.</h2>
+        <p>A hit needs the right house number within 100 metres. Street names don’t affect this score. Empty answers count as misses.</p>
+        <label for="snapshot">Test</label>
+        <select id="snapshot">
+          <option value="matched">Capillary · same map</option>
+          <option value="published">Capillary · published runs</option>
+          <option value="geographic">One address per town</option>
+          <option value="noise">Typos and GPS noise</option>
+          <option value="fresh">New map edits · 10 days</option>
+          <option value="january">New map edits · Jan 1</option>
+          <option value="schools">US public schools</option>
+        </select>
+        <p id="comparison-note" class="note" aria-live="polite"></p>
+      </div>
+      <figure id="house-chart" aria-label="First-result accuracy">
+        <p>On the same map, geocodelm matched 4,321 of 4,363 addresses and 5,973 of 6,000 GPS points.</p>
+      </figure>
+    </div>
+    <details>
+      <summary>Exact counts, versions and scoring</summary>
+      <div class="split">
+        <div class="fine">
+          <p id="method"></p>
+          <p>We normalize house numbers using Capillary’s rules. The last column counts queries with a match anywhere in the first five results.</p>
+          <p>Except for the published runs, all engines use addresses from the <a href="https://download1.graphhopper.com/public/">December 20, 2026 Photon export</a>. Geocodelm also uses GeoNames for towns. Its earlier prototype predates the changes for house number lists and ties at a single point.</p>
+          <p><a href="https://github.com/IchoTolotos/capillary/blob/465404fc5d2526605c274a747388d5d0e9b80d72/bench/world-20261231/REPORT.md">Capillary’s report</a> · <a href="https://github.com/IchoTolotos/capillary/blob/465404fc5d2526605c274a747388d5d0e9b80d72/bench/world-20261230/METHODOLOGY.md">Scoring rules</a> · <a href="https://nces.ed.gov/programs/edge/docs/EDGE_GEOCODE_PUBLIC_TECHDOC.pdf">School locations (PDF)</a></p>
+        </div>
+        <table class="data" id="house-counts">
+          <caption></caption>
+          <thead><tr><th scope="col">Geocoder</th><th scope="col">First result</th><th scope="col">First five</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+    <details id="resources">
+      <summary>Index sizes on disk</summary>
+      <div class="split">
+        <div class="fine">
+          <p>We counted the files each engine serves from the same address export. Geocodelm’s total includes its 10 MB town dictionary. Photon’s includes its OpenSearch database.</p>
+          <p>Each engine keeps different fields and supports different searches. These sizes exclude the original export, application code and working memory.</p>
+        </div>
+        <table class="data">
+          <caption>Worldwide indexes on disk</caption>
+          <thead><tr><th scope="col">Geocoder</th><th scope="col">Size</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">geocodelm</th><td>1.17 GB</td></tr>
+            <tr><th scope="row">Tachyon</th><td>10.79 GB</td></tr>
+            <tr><th scope="row">Capillary</th><td>15.72 GB</td></tr>
+            <tr><th scope="row">Photon</th><td>106.91 GB</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details id="speed">
+      <summary>Lookup speed and startup time</summary>
+      <p class="fine">We replayed Capillary’s mix of searches on an Apple M3 Max. Compare servers within each table. Linux had a CPU and memory limit, while macOS could use the whole machine.</p>
+      <p class="fine">Peak counts successful searches per second with 16 requests in flight for 30 seconds. We measured p95 separately at 200 searches per second. It’s how long 95% of requests took, including queue time. Each server answered all 36,000 scheduled requests.</p>
+      <div class="split">
+        <div>
+          <table class="data" id="linux">
+            <caption>Forward searches on Linux</caption>
+            <thead><tr><th scope="col">Geocoder</th><th scope="col">Peak / s</th><th scope="col">p95</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">geocodelm <small>Preloaded</small></th><td>19,003</td><td>5.44 ms</td></tr>
+              <tr><th scope="row">geocodelm <small>On demand</small></th><td>2,106</td><td>8.62 ms</td></tr>
+              <tr><th scope="row">Tachyon</th><td>1,525</td><td>19.36 ms</td></tr>
+              <tr><th scope="row">Capillary</th><td>995</td><td>59.93 ms</td></tr>
+            </tbody>
+          </table>
+          <p class="fine">Each server had four CPUs and 22 GiB in a Linux ARM64 VM. The client had four other CPUs. Peak is the median of three runs. We excluded 731 busy responses from Tachyon’s throughput.</p>
+          <p class="fine">Geocodelm was ready in 1.20 seconds on demand. Preloading the map took 49.39 seconds and let it handle about nine times as many searches per second.</p>
+          <p class="fine">With one worker, 512 MiB and no swap, we tried 200 requests per second for 30 seconds. Geocodelm answered all 6,000 on demand. Tachyon completed 5,217 and Capillary completed 1,042. The preloaded map didn’t fit.</p>
+        </div>
+        <div>
+          <table class="data" id="macos">
+            <caption>Forward searches on macOS</caption>
+            <thead><tr><th scope="col">Geocoder</th><th scope="col">Peak / s</th><th scope="col">p95</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">geocodelm <small>Preloaded</small></th><td>33,896</td><td>2.95 ms</td></tr>
+              <tr><th scope="row">geocodelm <small>On demand</small></th><td>2,905</td><td>7.11 ms</td></tr>
+              <tr><th scope="row">Tachyon</th><td>2,746</td><td>9.91 ms</td></tr>
+              <tr><th scope="row">Photon</th><td>342</td><td>28.38 ms</td></tr>
+            </tbody>
+          </table>
+          <p class="fine">Each server ran once with four workers. The operating system could schedule extra threads on other cores. We excluded 947 busy responses from Tachyon’s throughput.</p>
+          <p class="fine">We also sent 6,000 GPS lookups at 100 per second. The p95 was 3.51 ms for geocodelm preloaded, 5.72 ms on demand, 6.05 ms for Tachyon and 7.06 ms for Photon.</p>
+        </div>
+      </div>
+    </details>
+  </section>
+  <section class="reads" aria-labelledby="read-title">
+    <div class="wrap split">
+      <div class="intro">
+        <h2 id="read-title">How far does 32 KB go?</h2>
+        <p>Once you know the city, you can read a small part of its map for each lookup. We tested the same addresses with exact coordinates and with 10 metres of GPS noise per axis.</p>
+        <p class="note">The 32,000-byte limit includes the directory and every map read. Downloading this whole set for offline use takes <strong id="map-size">150.8 MB</strong>.</p>
+        <label for="areas">Test areas</label>
+        <select id="areas">
+          <option value="pilot">First 100</option>
+          <option value="full" selected>First 1,000</option>
+          <option value="eligible">All 3,522 eligible</option>
+          <option value="all">6,929 with test cases</option>
+        </select>
+      </div>
+      <div aria-live="polite">
+        <table class="data" id="map-scores">
+          <caption>24,698,240 mapped addresses</caption>
+          <thead><tr><th scope="col">Query</th><th scope="col">Correct</th><th scope="col">Accuracy</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="area-count" class="fine"></p>
+        <details>
+          <summary>Which areas and addresses count?</summary>
+          <p class="fine">We set aside 125 areas for development. Among the remaining 7,444, 3,522 had at least 500 distinct addresses in OpenStreetMap and 3,000 in the registers. The 100-area pilot is part of the 1,000-area test across 37 countries.</p>
+          <p class="fine">The widest test adds 3,407 areas below those thresholds. The other 515 had no complete test addresses. Their files count toward the download size.</p>
+          <p class="fine">We combined OpenStreetMap and Overture addresses. A forward hit requires the right house number within 100 metres. A reverse hit also needs the right street. Street-only accuracy checks the name. For noisy GPS, we added independent Gaussian errors with a standard deviation of 10 metres per axis.</p>
+        </details>
+        <details>
+          <summary>What if I don’t know the city?</summary>
+          <p class="fine">On the 1,000-area test, a 613 MB regional index picked the area from GPS alone and matched the street and number 96.76% of the time. A worldwide index scored 94.55% on those same points.</p>
+          <p class="fine">Across 6,929 areas, the regional index scored 98.05% from a typed address and 97.95% from GPS. Most addresses were already on the map. For the 31,915 records whose OpenStreetMap IDs were missing from the earlier map, those scores fell to 70.19% and 65.47%.</p>
+          <p class="fine">A separate worldwide prototype looks up coordinates directly. It also accepts a street, number and city as text. Its map fits in one 1,995,169,457-byte file. We measured 1,011,399 requests, including repeated addresses and spelling variants. None read more than 32,000 bytes.</p>
+          <p class="fine">We sampled one mapped address near each of 147,159 GeoNames centres. A typical lookup read 4,155 bytes for text or 3,888 bytes for GPS. These medians count bytes read from a local file. Each lookup can involve many small reads.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+  <section class="wrap split" aria-labelledby="limits">
+    <div class="intro">
+      <h2 id="limits">Where accuracy drops.</h2>
+      <p>A phone can put you on the right street and still miss the house. With simulated GPS noise, the 1,000-area test found the street 91.74% of the time and the house 48.27% of the time.</p>
+    </div>
+    <div>
+      <p>We also tested 165,821 addresses added to OpenStreetMap on December 21–30, 2026. Here we started with a December 8 map updated through December 20. Adding address registers from 41 countries helped, but we still fell short of 95%.</p>
+      <table class="data">
+        <thead><tr><th scope="col">Later additions</th><th scope="col">Map only</th><th scope="col">With registers</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Address → GPS</th><td>8.44%</td><td>81.03%</td></tr>
+          <tr><th scope="row">GPS → Address</th><td>8.73%</td><td>85.24%</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">This test uses the house number and 100-metre rule. Requiring the street name to match too lowers the reverse score with registers to 79.09%. Some newly mapped buildings already appeared in other sources.</p>
+    </div>
+  </section>
+  <section class="wrap split" id="packages" aria-labelledby="npm-title">
+    <div class="intro">
+      <h2 id="npm-title">What ships today.</h2>
+      <p>The npm packages return places and time zones. The street index is still experimental.</p>
+      <a href="playground.html">Try the town models →</a>
+    </div>
+    <div>
+      <p>On 7,979 real searches held out for testing, geocodelm found the right place 7,372 times (92.4%). A result qualifies within 25 km or the place’s own extent if larger.</p>
+      <p>For autocomplete, the first suggestion matched 96.2% of 2,500 complete names. The 5 MB reverse map scored 99.7% on its population-weighted test.</p>
+      <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">Package results and evaluation code ↗</a>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="brand" href="./"><img src="pin.svg" alt="">geocodelm</a>
+  <p><a href="how-it-works.html">How it works</a><a href="benchmarks.html">Benchmarks</a><a href="https://github.com/CyrusNuevoDia/geocodelm#data-and-licences">Data &amp; licences</a></p>
+  <small>GeoNames · Overture Maps · © OpenStreetMap contributors</small>
+</footer>
+</body>
+</html>

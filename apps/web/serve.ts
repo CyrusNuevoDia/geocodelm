@@ -4,7 +4,7 @@ import { createServer } from "node:http"
 import { extname, resolve } from "node:path"
 
 const types: Record<string, string> = {
-  ".webp": "image/webp", ".mp4": "video/mp4",
+  ".webp": "image/webp", ".mp4": "video/mp4", ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".bin": "application/octet-stream",
   ".json": "application/json", ".txt": "text/plain; charset=utf-8",

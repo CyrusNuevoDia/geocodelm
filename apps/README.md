@@ -6,6 +6,8 @@ Run [the site](web/) locally with `just site` followed by `node apps/web/serve.t
 
 The [landing page](web/index.html) loads the 2 MB reverse map, then blocks SDK downloads for GPS lookups. The [playground](web/playground.html) also supports forward search, autocomplete and batch jobs. Both pages and [the explainer](web/how-it-works.html) use [Pip](web/mascot.svg). The landing page loads [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts.
 
+The [benchmarks page](web/benchmarks.html) and homepage plot the same [saved counts](web/benchmarks.js) without downloading street data. Keep the same-map replay separate from archived results and check both query directions when refreshing the counts. The npm packages don’t include the experimental street index.
+
 ## Launch film
 
 [The 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) shows how to avoid per-lookup geocoding fees by running the SDK locally or on a Cloudflare Worker. The [renderer](web/render-film.mjs) loads the reverse map and country data, disconnects Chromium, then runs the SDK to identify Paris from photo coordinates, fill three CRM time zones and find coordinates for Banff. It checks each result and fails on any offline request. The [artwork](web/film.html), contacts and Google Maps request counter illustrate the examples. The renderer never calls Google Maps.

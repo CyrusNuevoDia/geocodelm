@@ -17,7 +17,7 @@ rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
 for (const name of [
   "index.html", "playground.html", "how-it-works.html", "world.png", "mascot.svg", "pin.svg",
-  "alps.webp", "launch.mp4", "share.png",
+  "alps.webp", "launch.mp4", "share.png", "site.css", "benchmarks.html", "benchmarks.js",
 ]) copyFileSync(`${import.meta.dirname}/${name}`, `${out}/${name}`)
 writeFileSync(`${out}/.nojekyll`, "")
 

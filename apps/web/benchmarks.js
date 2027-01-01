@@ -1,0 +1,163 @@
+// The two pages share counts so changing direction always changes the denominator too.
+(() => {
+  // Each pair counts correct answers at rank one and anywhere in the first five.
+  const publicQueries = { address: 4363, gps: 6000 }
+  const tests = {
+    matched: {
+      totals: publicQueries,
+      note: "We ran Capillary’s queries on the same address export. Geocodelm and Capillary tied on reverse lookup at 27 misses each.",
+      method: "We used the 4,363 complete addresses in Capillary’s 12,000 forward queries and all 6,000 GPS points. We supplied no extra city hints. The queries and address export both draw from OpenStreetMap.",
+      rows: [
+        { name: "geocodelm", version: "Prototype", address: [4321, 4354], gps: [5973, 5991] },
+        { name: "Capillary", version: "0.14.0", address: [4292, 4323], gps: [5973, 5987] },
+        { name: "Tachyon", version: "0.2.22", address: [4262, 4291], gps: [5931, 5984] },
+        { name: "Photon", version: "1.3.0", address: [4247, 4318], gps: [5927, 5986] },
+      ],
+    },
+    published: {
+      totals: publicQueries,
+      note: "We scored the responses in Capillary’s December 31 report alongside our own run. Each index used its own map, so coverage affects the results.",
+      method: "We used the same 4,363 full addresses and 6,000 GPS points. Our first prototype used a December 8 map with node updates through December 20. The report used an earlier release of Tachyon.",
+      rows: [
+        { name: "geocodelm", version: "Prototype", address: [4329, 4358], gps: [5985, 5997] },
+        { name: "Capillary", version: "0.14.0", address: [4292, 4323], gps: [5973, 5987] },
+        { name: "Photon", version: "1.3.0", address: [4249, 4318], gps: [5926, 5987] },
+        { name: "Tachyon", version: "0.2.21", address: [3978, 4047], gps: [5764, 5948] },
+      ],
+    },
+    geographic: {
+      totals: { address: 147159, gps: 147159 },
+      note: "We sampled one mapped address near each of 147,159 town centres. Geocodelm led on typed addresses. Capillary found 114 more houses from GPS.",
+      method: "We assigned each address to the nearest GeoNames centre within 5 km and sampled one per centre with data. For 53,161 addresses missing a town, every engine received the centre’s name in the text query. GPS queries got coordinates alone.",
+      rows: [
+        { name: "geocodelm", version: "Earlier prototype", address: [141827, 143361], gps: [144545, 144847] },
+        { name: "Capillary", version: "0.14.0", address: [133416, 134554], gps: [144659, 144845] },
+        { name: "Tachyon", version: "0.2.22", address: [129326, 132317], gps: [144440, 144708] },
+        { name: "Photon", version: "1.3.0", address: [133161, 136746], gps: [142707, 143285] },
+      ],
+    },
+    noise: {
+      totals: { address: 146810, gps: 147159 },
+      note: "We introduced one typo per street name or added 10 metres of GPS noise per axis. Geocodelm and Tachyon finished just 19 houses apart on GPS.",
+      method: "We sampled one address per town. We skipped 349 street names without two adjacent, different letters for the typo test. Geocodelm used an experimental spelling correction for text and its earlier reader for GPS. We checked distance from the original location.",
+      rows: [
+        { name: "geocodelm", version: "Prototype", address: [138295, 138295], gps: [116364, 142088] },
+        { name: "Capillary", version: "0.14.0", address: [125234, 126688], gps: [112944, 141923] },
+        { name: "Tachyon", version: "0.2.22", address: [98017, 101093], gps: [116345, 141864] },
+        { name: "Photon", version: "1.3.0", address: [108148, 120349], gps: [111254, 140314] },
+      ],
+    },
+    fresh: {
+      totals: { address: 165821, gps: 165821 },
+      note: "We tested addresses added to OpenStreetMap in the ten days after the shared map cutoff. Every engine missed most of them.",
+      method: "We used new OpenStreetMap nodes from December 21–30, 2026 with a street, house number and city. A new map record can describe an existing building. Estimated numbers count if they match within 100 metres.",
+      rows: [
+        { name: "geocodelm", version: "Earlier prototype", address: [26998, 27237], gps: [15497, 23696] },
+        { name: "Capillary", version: "0.14.0", address: [31561, 32083], gps: [14875, 23512] },
+        { name: "Tachyon", version: "0.2.22", address: [27344, 27838], gps: [15388, 23547] },
+        { name: "Photon", version: "1.3.0", address: [28040, 29000], gps: [14638, 23246] },
+      ],
+    },
+    january: {
+      totals: { address: 1635, gps: 1635 },
+      note: "We froze the engines before these addresses appeared on OpenStreetMap. Capillary found the most houses from text. Geocodelm led on GPS by six houses.",
+      method: "We used 1,635 complete addresses added from 03:00 to 15:00 UTC on January 1, 2027. They span 209 locality names. In a separate run, adding address registers to geocodelm raised the first-result count from 198 to 874 for text and from 182 to 980 for GPS.",
+      rows: [
+        { name: "geocodelm", version: "Earlier prototype", address: [198, 205], gps: [182, 232] },
+        { name: "Capillary", version: "0.14.0", address: [267, 276], gps: [171, 226] },
+        { name: "Tachyon", version: "0.2.22", address: [195, 198], gps: [176, 227] },
+        { name: "Photon", version: "1.3.0", address: [206, 214], gps: [170, 225] },
+      ],
+    },
+    schools: {
+      totals: { address: 91163, gps: 91163 },
+      note: "We checked 91,163 US public school addresses. Capillary led on postal addresses and geocodelm led on GPS. A campus can span several buildings, so a listed point can be far from the entrance.",
+      method: "We used 2025–26 National Center for Education Statistics records, keeping one school per distinct qualifying address across the 50 states and DC. Text included the street, number, city, state and ZIP. GPS queries used only the school’s published coordinates.",
+      rows: [
+        { name: "geocodelm", version: "Earlier prototype", address: [32677, 34171], gps: [42914, 44392] },
+        { name: "Capillary", version: "0.14.0", address: [40549, 41066], gps: [39660, 44295] },
+        { name: "Tachyon", version: "0.2.22", address: [40105, 41234], gps: [41651, 44343] },
+        { name: "Photon", version: "1.3.0", address: [39831, 42777], gps: [39635, 44266] },
+      ],
+    },
+  }
+  const format = n => n.toLocaleString("en-US")
+  const percent = (hits, total) => (100 * hits / total).toFixed(2) + "%"
+  const chart = document.getElementById("house-chart")
+  const snapshot = document.getElementById("snapshot")
+  const details = document.getElementById("house-counts")
+  const link = document.getElementById("see-results")
+  chart.innerHTML = `
+    <div class="switch" role="group" aria-label="Query direction">
+      <button value="address">Address → GPS</button>
+      <button value="gps">GPS → Address</button>
+    </div>
+    <table>
+      <caption aria-live="polite"></caption>
+      <thead><tr><th scope="col">Geocoder</th><th scope="col">Misses <span>· fewer is better</span></th><th scope="col">Correct</th></tr></thead>
+      <tbody></tbody>
+    </table>`
+  const buttons = chart.querySelectorAll("button")
+  let direction = location.hash === "#gps" ? "gps" : "address"
+
+  function draw() {
+    const { totals, rows, note, method } = tests[snapshot?.value ?? "matched"]
+    const gps = direction === "gps"
+    const total = totals[direction]
+    const count = format(total) + (gps ? " GPS points" : " addresses")
+    const mostMisses = Math.max(...rows.map(row => total - row[direction][0]))
+    chart.style.setProperty("--miss-width", format(mostMisses).length + "ch")
+    for (const button of buttons) button.setAttribute("aria-pressed", button.value === direction)
+    chart.querySelector("caption").textContent = "First result · " + count
+    chart.querySelector("tbody").innerHTML = rows.map(row => {
+      const [hits] = row[direction]
+      const misses = total - hits
+      return `<tr>
+        <th scope="row">${row.name}</th>
+        <td><div class="bar"><i style="width:${100 * misses / mostMisses}%"></i>${format(misses)}</div></td>
+        <td>${percent(hits, total)}</td>
+      </tr>`
+    }).join("")
+    if (link) link.href = gps ? "benchmarks.html#gps" : "benchmarks.html"
+    if (details) {
+      details.querySelector("caption").textContent = "Correct results out of " + count
+      details.querySelector("tbody").innerHTML = rows.map(row => {
+        const [first, five] = row[direction]
+        return `<tr><th scope="row">${row.name} <small>${row.version}</small></th><td>${format(first)}</td><td>${format(five)}</td></tr>`
+      }).join("")
+      document.getElementById("comparison-note").textContent = note
+      document.getElementById("method").textContent = method
+    }
+  }
+  for (const button of buttons) button.onclick = () => {
+    direction = button.value
+    draw()
+  }
+  if (snapshot) snapshot.onchange = draw
+  draw()
+
+  const areas = document.getElementById("areas")
+  if (!areas) return
+  const maps = {
+    pilot: { areas: 100, passed: 90, n: 7478284, forward: 7274277, reverse: 7199233, noisy: 3475931, street: 6880369, max: 31791, bytes: 52044206 },
+    full: { areas: 1000, passed: 926, n: 24698240, forward: 24162313, reverse: 23897158, noisy: 11921706, street: 22658163, max: 31990, bytes: 150838223 },
+    eligible: { areas: 3522, passed: 3270, n: 63933438, forward: 62861683, reverse: 62609523, noisy: 34374819, street: 59752180, max: 31990, bytes: 371555213 },
+    all: { areas: 6929, passed: 6224, n: 66785580, forward: 65645184, reverse: 65414348, noisy: 36082765, street: 62446557, max: 31999, bytes: 585533144 },
+  }
+  function showArea() {
+    const map = maps[areas.value]
+    document.getElementById("map-size").textContent = (map.bytes / 1e6).toFixed(1) + " MB"
+    const scores = document.getElementById("map-scores")
+    scores.caption.textContent = format(map.n) + " mapped addresses"
+    scores.tBodies[0].innerHTML = [
+      ["Address → GPS", map.forward],
+      ["GPS → Address", map.reverse],
+      ["Noisy GPS → Address", map.noisy],
+      ["Noisy GPS → Street", map.street],
+    ].map(([label, hits]) => `<tr><th scope="row">${label}</th><td>${format(hits)}</td><td>${percent(hits, map.n)}</td></tr>`).join("")
+    document.getElementById("area-count").textContent =
+      `${format(map.passed)} of ${format(map.areas)} areas reached 95% in both directions before adding noise. The largest lookup read ${format(map.max)} bytes.`
+  }
+  areas.onchange = showArea
+  showArea()
+})()
