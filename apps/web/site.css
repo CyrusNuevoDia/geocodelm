@@ -89,6 +89,7 @@ tr:first-child .bar i{background:var(--orange)}
 .data th:first-child{text-align:left;padding-left:0}
 .data th{font-weight:650}
 #overview{padding-block:clamp(32px,4vw,68px);border-bottom:1px solid var(--rule)}
+.preview-label{color:#11624c;font-weight:700;margin-bottom:10px}
 .plot-header,.plot-body{display:flex;justify-content:space-between;gap:26px;align-items:center}
 .plot-header h2{font-size:clamp(36px,4vw,62px)}
 .plot-header .switch button{padding-inline:14px;white-space:nowrap}

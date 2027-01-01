@@ -87,6 +87,7 @@
 
   function drawOverview() {
     document.getElementById("overview").insertAdjacentHTML("afterbegin", `
+    <p class="preview-label">Street geocoding preview</p>
     <div class="plot-header">
       <h2 id="plot-title">Speed vs. accuracy</h2>
       <div class="switch" role="group" aria-label="Benchmark metric">
@@ -95,7 +96,7 @@
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
-    <p class="fine">All three geocoders used the same map on a Mac with an M3 Max chip. We preloaded geocodelm’s experimental street index. The npm packages cover towns and districts.</p>
+    <p class="fine">We tested an experimental street index against Tachyon and Photon on the same M3 Max Mac. We loaded geocodelm’s index into memory first. The <a href="benchmarks.html#packages">npm packages</a> return places and time zones.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -108,7 +109,7 @@
       </table>
     </div>
     <p id="plot-note" class="fine" aria-live="polite"></p>
-    <p class="fine">A match needs the correct house number within 100 metres. Faster, more accurate results sit in the green upper left. Each step to the right doubles the response time.</p>
+    <p class="fine">A match needs the correct house number within 100 metres, even if the street name differs. Faster, more accurate results sit in the green upper left. Response time doubles at each tick.</p>
     `)
     // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
     const [geo, , tachyon, photon] = tests.matched.rows

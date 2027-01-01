@@ -21,7 +21,7 @@ const place = await reverseGeocode(48.8566, 2.3522)
 console.log(place?.name, place?.timezone) // Paris Europe/Paris
 ```
 
-Try the same lookup [in your browser](https://cyrusnuevodia.github.io/geocodelm/#try). Wait for **Ready offline**, disconnect, then enter `48.8566, 2.3522`. The page uses a smaller 2 MB map. The npm package ships the 5 MB map.
+Try the same lookup [in your browser](https://cyrusnuevodia.github.io/geocodelm/#try). Wait for **Ready offline**, disconnect, select **GPS → Place**, then enter `48.8566, 2.3522`. The page uses a smaller 2 MB map. The npm package ships the 5 MB map.
 
 ## Packages
 

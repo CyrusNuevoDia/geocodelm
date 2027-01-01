@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>geocodelm — Geocoding for photos, contacts and maps</title>
+<title>geocodelm — Geocoding without an API key</title>
 <meta name="description" content="Tag photos by city, find a contact’s time zone and turn place names into GPS coordinates with an open-source JavaScript SDK.">
-<meta property="og:title" content="geocodelm — From photos to places.">
+<meta property="og:title" content="geocodelm — Geocoding without an API key.">
 <meta property="og:description" content="Turn photo coordinates into cities, look up time zones and put places on a map in JavaScript.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
 <meta property="og:image:type" content="image/png">
@@ -31,15 +31,15 @@
 #result div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:530px){.lookup .switch button{padding-inline:2px}}
 .action{text-decoration:none}
-.pitch{position:relative;top:10%}
-h1{font-size:clamp(78px,7.36vw,132px);margin-left:-.05em}
-.pitch p{max-width:21em;font-size:clamp(20px,1.6vw,29px);line-height:1.36;margin:1.12em 0 1.45em;text-wrap:pretty;font-weight:480}
+.pitch{position:relative;top:3%}
+h1{font-size:clamp(72px,6.3vw,106px);margin-left:-.05em}
+.pitch p{max-width:22em;font-size:clamp(19px,1.5vw,25px);line-height:1.36;margin:1em 0 1.15em;text-wrap:pretty;font-weight:480}
 .actions{gap:26px}
 .action{justify-content:center;gap:13px;font-weight:700;font-size:clamp(17px,1.27vw,22px);transition:transform .2s}
 .primary{background:var(--orange);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);padding:.74em 1.32em;border-radius:40px}
 .action:hover{transform:translateY(-3px)}
 .action:active{transform:translateY(2px)}
-.watch{gap:9px}
+.watch{gap:9px;margin-top:20px}
 .watch svg{width:1.85em;height:1.85em}
 .watch:hover svg{fill:var(--orange)}
 .pip{position:absolute;width:32%;bottom:5.1%;left:56.7%;transform-origin:50% 95%}
@@ -61,7 +61,18 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #result img{width:38px}
 #result strong{display:block;font-size:clamp(23px,2vw,32px);letter-spacing:.012em}
 #result small{font:14px var(--mono);overflow-wrap:anywhere}
-#benchmarks{border-top:1px solid var(--rule)}
+#proof{padding-block:clamp(32px,3.4vw,54px);border-bottom:1px solid var(--rule);text-align:center}
+#proof dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
+#proof dl div+div{border-left:1px solid var(--rule)}
+#proof dt{color:#11624c;font-size:clamp(16px,1.45vw,22px);font-weight:700}
+#proof dd{margin:0;line-height:1.28;text-wrap:balance}
+#proof strong{display:block;font-size:clamp(38px,4vw,62px);font-weight:800;letter-spacing:-.025em;margin:2px 0 6px;line-height:1.12}
+#proof p{font-size:15px;color:#3b6059;margin:24px auto 0;text-wrap:balance}
+@media(max-width:740px){
+  #proof dd{font-size:14px;padding:0 4px}
+  #proof strong{font-size:5.9vw;white-space:nowrap}
+  #proof p{font-size:14px;margin-top:18px}
+}
 #see-results{display:inline-block;margin-top:18px;font-weight:700}
 .install{background:var(--ink);color:var(--paper)}
 .install .split{align-items:start}
@@ -87,15 +98,15 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
 }
 @media(max-width:1120px){
   .hero{height:620px;background-size:113% 100%;background-position:left bottom}
-  .pitch{top:5%}
-  h1{font-size:8.1vw}
+  .pitch{top:2%}
+  h1{font-size:6.9vw}
   .pitch p{width:41vw}
   .route{top:24%}
   .pip{width:36%;left:55%}
 }
 @media(max-width:900px){
   .hero{height:580px;background-size:119% 100%;background-position:left bottom}
-  .pitch{top:5%}
+  .pitch{top:2%}
   .pitch p{font-size:18px;width:46vw}
   .action{font-size:16px}
   .actions{gap:18px}
@@ -147,11 +158,11 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
     </div>
   </nav>
   <div class="wrap pitch">
-    <h1>From photos<br>to places.</h1>
-    <p>Tag photos by city, add time zones to CRM contacts, or plot towns on a map. One open-source JavaScript SDK. No API key.</p>
+    <h1>Geocoding<br>without an<br>API key.</h1>
+    <p><strong>Fast, accurate, and free.</strong> Turn GPS coordinates into cities, enrich CRM contacts with time zones, and put places on a map. All on your device, with no per-lookup fees.</p>
     <div class="actions">
       <a class="primary action" href="#try">Try it live <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
-      <button class="action watch" aria-haspopup="dialog"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14.5" stroke="currentColor" stroke-width="2"/><path d="M13 9.7 23 16l-10 6.3Z" fill="currentColor"/></svg>Watch film</button>
+      <a class="action" href="https://github.com/CyrusNuevoDia/geocodelm">View on GitHub ↗</a>
     </div>
   </div>
   <svg class="route" aria-hidden="true" viewBox="0 0 320 206" fill="none" stroke="#0c3032" stroke-width="2.5" stroke-linecap="round">
@@ -161,11 +172,20 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   <button class="pip" aria-label="Make Pip the fox hop"><img src="mascot.svg" alt="Pip the fox reading a trail map"></button>
 </header>
 <main>
+  <section class="wrap" id="proof" aria-label="Performance and cost">
+    <dl>
+      <div><dt>Fast</dt><dd><strong>0.008 ms</strong>Reverse lookup at p95</dd></div>
+      <div><dt>Accurate</dt><dd><strong>99.7%</strong>Reverse accuracy</dd></div>
+      <div><dt>Free</dt><dd><strong>$0</strong>Per million local lookups</dd></div>
+    </dl>
+    <p>Measured with the 5 MB map loaded. Accuracy averages country, region and town scores weighted by population. <a href="benchmarks.html#packages">See the tests →</a></p>
+  </section>
   <section class="wrap split" id="try">
     <div class="intro">
-      <h2>Search both ways.</h2>
-      <p>Enter an address or place name to get coordinates for the surrounding area. The pin marks the city or district centre. Switch to GPS to find a photo’s city and time zone.</p>
-      <a href="playground.html">Open the full playground ↗</a>
+      <h2>Try a lookup.</h2>
+      <p>Type an address to find the centre of its city or district. Or paste GPS coordinates from a photo to see where you took it and which time zone it’s in.</p>
+      <a href="playground.html">Try photos and spreadsheets ↗</a>
+      <button class="action watch" aria-haspopup="dialog"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14.5" stroke="currentColor" stroke-width="2"/><path d="M13 9.7 23 16l-10 6.3Z" fill="currentColor"/></svg>Watch film</button>
     </div>
     <form class="lookup">
       <div class="switch" role="group" aria-label="Lookup direction">
@@ -186,24 +206,24 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
       <div id="result" role="status"><img src="pin.svg" alt=""><div><strong></strong><small></small></div></div>
     </form>
   </section>
-  <section class="wrap" id="benchmarks" aria-labelledby="plot-title">
-    <div id="overview">
-      <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
-    </div>
-  </section>
   <section class="install" id="install">
     <div class="wrap split">
-      <div class="intro"><h2>Start with one package.</h2>
-        <p>Start with reverse geocoding for photo tags, forward geocoding for map pins, or autocomplete for a “near me” search.</p>
+      <div class="intro"><h2>Add it to your app.</h2>
+        <p>If you’re reaching for Google Maps to find a city or time zone, you can do that locally in JavaScript. For delivery addresses or nearby businesses, keep a dedicated service for that step.</p>
         <a href="https://github.com/CyrusNuevoDia/geocodelm#packages">Read the docs ↗</a>
       </div>
       <div>
         <div class="commands" role="group" aria-label="Choose an example">
-          <button aria-pressed="true">Reverse</button><button>Forward</button><button>Autocomplete</button><button>Postcodes</button>
+          <button aria-pressed="true">Forward</button><button>Reverse</button><button>Autocomplete</button><button>Postcodes</button>
         </div>
         <div class="shell"><code id="command"></code><button id="copy" aria-label="Copy install command"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></svg><span>Copy</span></button></div>
         <pre id="example"></pre><p id="detail"></p>
       </div>
+    </div>
+  </section>
+  <section class="wrap" id="benchmarks" aria-labelledby="plot-title">
+    <div id="overview">
+      <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
     </div>
   </section>
 </main>
@@ -269,6 +289,9 @@ async function lookup() {
     const hit = forward ? await client.geocode(query) : await client.reverseGeocode(lat, lng)
     if (query !== input.value.trim()) return
     if (!hit) return display('No place found', forward ? 'Try a larger city or add the country.' : 'Try a point on land.')
+    const exampleIndex = forward ? 0 : 1
+    examples[exampleIndex][2] = forward ? JSON.stringify(query) : [lat, lng].join(', ')
+    showExample(exampleIndex)
     lastHit = hit
     const coordinates = hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4)
     display(hit.formatted, [forward && coordinates, hit.timezone].filter(Boolean).join(' · '))
@@ -300,11 +323,11 @@ if (location.protocol === 'file:') {
   $('.status').textContent = 'Local preview'
   display('Serve the built site to try this demo.')
   form.querySelectorAll('input,button').forEach(field => field.disabled = true)
-} else lookup()
+}
 
 const examples = [
-  ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Find the place and IANA time zone for a GPS point.'],
-  ['forward', 'geocode', '"Tokyo"', 'Search major cities, regions and countries with the bundled world model. Street addresses resolve to a locality, district or postcode.'],
+  ['forward', 'geocode', '"Tokyo"', 'Find a city, region or country. The coordinates mark the surrounding area when you enter a street address.'],
+  ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Get a place and time zone from GPS. This package uses the 5 MB map. The demo above uses the smaller 2 MB map.'],
   ['autocomplete', 'suggest', '"Tokoy"', 'Search 35,153 places and landmarks, even with a typo.'],
   ['forward', 'geocode', '"75008", { country: "FR" }', 'Add local data for postcodes, small towns and landmarks. Give bare postcodes a country hint.'],
 ]
@@ -316,17 +339,17 @@ function resetCopy() {
   copy.classList.remove('copied')
   $('#copy span').textContent = 'Copy'
 }
-commands.forEach((button, i) => {
-  button.onclick = () => {
-    resetCopy()
-    commands.forEach(item => item.setAttribute('aria-pressed', String(button === item)))
-    const [pkg, fn, args, detail] = examples[i]
-    $('#command').textContent = 'bun add @geocodelm/' + pkg + (i === 3 ? ' @geocodelm/data' : '')
-    $('#example').textContent = 'import { ' + fn + ' } from "@geocodelm/' + pkg + '"\n\nconst result = await ' + fn + '(' + args + ')\nconsole.log(result)'
-    $('#detail').textContent = detail
-  }
-})
-commands[0].click()
+function showExample(i) {
+  resetCopy()
+  commands.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)))
+  const [pkg, fn, args, detail] = examples[i]
+  $('#command').textContent = 'bun add @geocodelm/' + pkg + (i === 3 ? ' @geocodelm/data' : '')
+  $('#example').textContent = 'import { ' + fn + ' } from "@geocodelm/' + pkg + '"\n\nconst result = await ' + fn + '(' + args + ')\nconsole.log(result)'
+  $('#detail').textContent = detail
+}
+commands.forEach((button, i) => button.onclick = () => showExample(i))
+showExample(0)
+if (location.protocol !== 'file:') lookup()
 copy.onclick = async () => {
   try {
     await navigator.clipboard.writeText($('#command').textContent)

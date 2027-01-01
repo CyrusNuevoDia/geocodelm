@@ -109,7 +109,7 @@ details p+p{margin-top:12px}
   </nav>
   <div class="wrap banner">
     <h1>Benchmarks.</h1>
-    <p>How close can we get to the right front door? We’re testing a street index alongside <a href="#packages">the town models on npm</a>.</p>
+    <p>Using geocodelm today? <a href="#packages">Check the npm results.</a> The tests below explore how close we can get to a front door.</p>
     <img src="mascot.svg" alt="">
   </div>
 </header>
@@ -119,8 +119,8 @@ details p+p{margin-top:12px}
   <section class="wrap" id="comparison" aria-labelledby="world-title">
     <div class="split">
       <div class="intro">
-        <h2 id="world-title">The first answer counts.</h2>
-        <p>A hit needs the right house number within 100 metres. Street names don’t affect this score. Empty answers count as misses.</p>
+        <h2 id="world-title">Did the first result match?</h2>
+        <p>We check the first result for the right house number within 100 metres. An empty response counts as a miss. Street names don’t affect this score.</p>
         <label for="snapshot">Test</label>
         <select id="snapshot">
           <option value="matched">Capillary · same map</option>
@@ -198,8 +198,8 @@ details p+p{margin-top:12px}
   <section class="reads" aria-labelledby="read-title">
     <div class="wrap split">
       <div class="intro">
-        <h2 id="read-title">How far does 32 KB go?</h2>
-        <p>Once you know the city, you can read a small part of its map for each lookup. We tested the same addresses with exact coordinates and with 10 metres of GPS noise per axis.</p>
+        <h2 id="read-title">How much map data does one lookup read?</h2>
+        <p>With the city known, we limited each lookup to 32 KB. We tested typed addresses, exact GPS points and the same points with simulated GPS noise.</p>
         <p class="note">The 32,000-byte limit includes the directory and every map read. Downloading this whole set for offline use takes <strong id="map-size">150.8 MB</strong>.</p>
         <label for="areas">Test areas</label>
         <select id="areas">
@@ -234,7 +234,7 @@ details p+p{margin-top:12px}
   </section>
   <section class="wrap split" aria-labelledby="limits">
     <div class="intro">
-      <h2 id="limits">Where accuracy drops.</h2>
+      <h2 id="limits">When does it miss?</h2>
       <p>A phone can put you on the right street and still miss the house. With simulated GPS noise, the 1,000-area test found the street 91.74% of the time and the house 48.27% of the time.</p>
     </div>
     <div>
@@ -251,13 +251,14 @@ details p+p{margin-top:12px}
   </section>
   <section class="wrap split" id="packages" aria-labelledby="npm-title">
     <div class="intro">
-      <h2 id="npm-title">What ships today.</h2>
-      <p>The npm packages return places and time zones. The street index is still experimental.</p>
-      <a href="playground.html">Try the town models →</a>
+      <h2 id="npm-title">Inside the npm packages.</h2>
+      <p>Use these results for city names, map pins and time zones. The street index above is a separate experiment.</p>
+      <a href="playground.html">Try the playground →</a>
     </div>
     <div>
-      <p>On 7,979 real searches held out for testing, geocodelm found the right place 7,372 times (92.4%). A result qualifies within 25 km or the place’s own extent if larger.</p>
-      <p>For autocomplete, the first suggestion matched 96.2% of 2,500 complete names. The 5 MB reverse map scored 99.7% on its population-weighted test.</p>
+      <p><strong>GPS to place.</strong> With the 5 MB map loaded, 95% of individual reverse lookups took 0.008 ms or less. We averaged country, region and town accuracy on points sampled by population. The 5 MB map scored 99.7%. The browser demo uses a smaller 2 MB map.</p>
+      <p><strong>Place to GPS.</strong> We matched 7,372 of 7,979 real searches (92.4%). A match falls within 25 km or the place’s own extent, whichever is larger.</p>
+      <p><strong>Autocomplete.</strong> The first suggestion matched the intended place for 96.2% of 2,500 complete names.</p>
       <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">Package results and evaluation code ↗</a>
     </div>
   </section>
