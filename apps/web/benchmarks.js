@@ -100,7 +100,7 @@
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
         <div class="plane"></div>
-        <div class="axis">Response time (ms) · Faster →</div>
+        <div class="axis">← Faster · Response time (ms)</div>
       </div>
       <table id="series" class="data">
         <thead><tr><th scope="col">Geocoder</th><th scope="col">Accuracy</th><th scope="col"><i class="marker"></i>Linux</th><th scope="col"><i class="marker mac"></i>Mac</th></tr></thead>
@@ -108,7 +108,7 @@
       </table>
     </div>
     <p id="plot-note" class="fine" aria-live="polite"></p>
-    <p class="fine">Faster, more accurate results sit toward the upper right. Each step to the right halves the response time. Compare circles with circles and squares with squares because <a href="benchmarks.html#linux">server limits differed</a>. A dash means we didn’t run that combination.</p>
+    <p class="fine">The green upper-left quadrant highlights lower response times and higher accuracy. Each step to the right doubles the response time. Compare circles with circles and squares with squares because <a href="benchmarks.html#linux">server limits differed</a>. A dash means we didn’t run that combination.</p>
     `)
     // Scheduled p95 in milliseconds, text at 200/s and GPS at 100/s.
     const [geo, capillary, tachyon, photon] = tests.matched.rows
@@ -129,8 +129,8 @@
       for (const button of controls) button.setAttribute("aria-pressed", String(button.value === mode))
       document.getElementById("plot-note").textContent = notes[mode]
       const combine = ([text, gps]) => mode === "both" ? (text + gps) / 2 : mode === "gps" ? gps : text
-      const ticks = mode === "gps" ? [16, 8, 4, 2] : [64, 32, 16, 8, 4, 2]
-      const x = ms => 100 * Math.log2(ticks[0] / ms) / (ticks.length - 1)
+      const ticks = mode === "gps" ? [2, 4, 8, 16] : [2, 4, 8, 16, 32, 64]
+      const x = ms => 100 * Math.log2(ms / ticks[0]) / (ticks.length - 1)
       const floor = mode === "gps" ? 98.5 : mode === "both" ? 98 : 97
       const y = score => 100 * (score - floor) / (100 - floor)
       let plot = ticks.map(ms => `<div class="grid-x" style="left:${x(ms)}%"><span>${ms}</span></div>`).join("")

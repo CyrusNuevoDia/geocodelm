@@ -96,8 +96,10 @@ tr:first-child .bar i{background:var(--orange)}
 .plot-body{margin:32px 0 20px;gap:6%}
 #scatter{flex:1;min-width:0;font-variant-numeric:tabular-nums;font-size:14px}
 .axis{font-size:15px;font-weight:700}
-.axis:last-child{text-align:right}
+.axis:last-child{text-align:center}
 .plane{position:relative;margin:18px 15px 38px 58px;height:clamp(228px,21vw,340px)}
+.plane::before{content:"";position:absolute;inset:0 50% 50% 0;background:#d2f4d4;box-shadow:inset -1px -1px #70b589}
+.plane::after{content:"Fast + accurate";position:absolute;top:6px;left:25%;transform:translateX(-50%);white-space:nowrap;padding:0 4px;background:#d2f4d4;color:#146439;font-weight:700}
 .plane span{position:absolute;white-space:nowrap;color:#436661}
 .grid-y,.grid-x{position:absolute;background:#ced6c8}
 .grid-y{height:1px;left:0;right:0}

@@ -139,7 +139,13 @@ async function verifyOverview(page, width) {
   for (const [name, score] of [["Text", "99.04%"], ["GPS", "99.55%"], ["Composite", "99.29%"]]) {
     await overview.getByRole("button", { name, exact: true }).click()
     assert.equal(await first.locator("td").first().innerText(), score)
-    assert.equal(await overview.locator(".plane .marker").count(), 8)
+    const ticks = await overview.locator(".grid-x").allTextContents()
+    assert.deepEqual(ticks.map(Number), name === "GPS" ? [2, 4, 8, 16] : [2, 4, 8, 16, 32, 64])
+    const markers = overview.locator(".plane .marker")
+    assert.equal(await markers.count(), 8)
+    const linux = await markers.first().boundingBox()
+    const mac = await markers.nth(1).boundingBox()
+    assert(mac.x < linux.x, "The faster preloaded Mac result should be further left")
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   }
 }
