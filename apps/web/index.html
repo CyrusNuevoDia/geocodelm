@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>geocodelm — Offline geocoding for JavaScript</title>
-<meta name="description" content="Turn names into coordinates, find places from GPS points, and autocomplete searches locally in JavaScript. Try it with your connection off.">
-<meta property="og:title" content="geocodelm — Geocoding, even offline.">
-<meta property="og:description" content="An open-source JavaScript SDK for local place search, reverse geocoding and autocomplete.">
+<title>geocodelm — Geocoding for photos, contacts and maps</title>
+<meta name="description" content="Tag photos by city, find a contact’s time zone and turn place names into GPS coordinates with an open-source JavaScript SDK.">
+<meta property="og:title" content="geocodelm — From photos to places.">
+<meta property="og:description" content="Turn photo coordinates into cities, look up time zones and put places on a map in JavaScript.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,12 @@
 <style>
 .hero{position:relative;isolation:isolate;overflow:hidden;height:clamp(660px,53vw,940px);background:#b8eaf9 url(alps.webp) center bottom/100% 100% no-repeat}
 .action,.actions,.examples,.base,.commands{display:flex;align-items:center}
-.base{justify-content:space-between}
+.base{justify-content:space-between;flex-wrap:wrap}
+.lookup .switch{margin-bottom:18px}
+.lookup .switch button{white-space:nowrap;padding-inline:12px}
+.lookup input{width:100%}
+#result div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:530px){.lookup .switch button{padding-inline:2px}}
 .action{text-decoration:none}
 .pitch{position:relative;top:10%}
 h1{font-size:clamp(78px,7.36vw,132px);margin-left:-.05em}
@@ -145,8 +150,8 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
     </div>
   </nav>
   <div class="wrap pitch">
-    <h1>Geocoding,<br>even offline.</h1>
-    <p>Turn place names into coordinates and back with an open-source JavaScript SDK.<br>No API key required.</p>
+    <h1>From photos<br>to places.</h1>
+    <p>Tag photos by city, add time zones to CRM contacts, or plot towns on a map. One open-source JavaScript SDK. No API key.</p>
     <div class="actions">
       <a class="primary action" href="#try">Try it live <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
       <button class="action watch" aria-haspopup="dialog"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14.5" stroke="currentColor" stroke-width="2"/><path d="M13 9.7 23 16l-10 6.3Z" fill="currentColor"/></svg>Watch film</button>
@@ -161,15 +166,19 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
 <main>
   <section class="wrap split" id="try">
     <div class="intro">
-      <h2>Go off the grid.</h2>
-      <p>Once the map loads, turn off your connection. Enter a GPS point to find the place and time zone in your browser.</p>
+      <h2>Search both ways.</h2>
+      <p>Enter an address or place name to get coordinates for the surrounding area. The pin marks the city or district centre. Switch to GPS to find a photo’s city and time zone.</p>
       <a href="playground.html">Open the full playground ↗</a>
     </div>
     <form class="lookup">
-      <div class="base"><label for="point">GPS coordinates</label><span class="status" role="status">Loading map…</span></div>
+      <div class="switch" role="group" aria-label="Lookup direction">
+        <button type="button" value="place" aria-pressed="true">Address → GPS</button>
+        <button type="button" value="gps" aria-pressed="false">GPS → Place</button>
+      </div>
+      <div class="base"><label for="point">Address or place</label><span class="status" role="status">Loading map…</span></div>
       <div class="field">
-        <input id="point" aria-label="Latitude, longitude" placeholder="Latitude, longitude" value="35.6895, 139.6917" autocomplete="off" spellcheck="false">
-        <button aria-label="Look up coordinates"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+        <input id="point" placeholder="Address or place name" value="1-1 Chiyoda, Tokyo, Japan" autocomplete="off" spellcheck="false">
+        <button aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
       </div>
       <div class="examples"><span>Try</span>
         <button type="button" data-point="35.6895, 139.6917">Tokyo</button>
@@ -193,7 +202,7 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   <section class="install" id="install">
     <div class="wrap split">
       <div class="intro"><h2>Start with one package.</h2>
-        <p>Use Bun or Node to read the models from disk. In a browser or Worker, host the files alongside your app.</p>
+        <p>Start with reverse geocoding for photo tags, forward geocoding for map pins, or autocomplete for a “near me” search.</p>
         <a href="https://github.com/CyrusNuevoDia/geocodelm#packages">Read the docs ↗</a>
       </div>
       <div>
@@ -239,26 +248,40 @@ function display(name, zone = '') {
   $('#result strong').textContent = name
   $('#result small').textContent = zone
 }
+const directions = form.querySelectorAll('.switch button')
+const cities = form.querySelectorAll('[data-point]')
+let forward = true, client, lastHit
+function example(button) {
+  input.value = forward ? button.textContent : button.dataset.point
+  lookup()
+}
 async function lookup() {
-  const pair = input.value.split(',').map(s => s.trim())
+  lastHit = null
+  const query = input.value.trim()
+  const pair = query.split(',').map(s => s.trim())
   const [lat, lng] = pair.map(Number)
-  if (pair.length !== 2 || pair.some(s => !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+  if (forward && !query) return display('Enter an address or place', 'Try a city, region or country.')
+  if (!forward && (pair.length !== 2 || pair.some(s => !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) || Math.abs(lat) > 90 || Math.abs(lng) > 180))
     return display('Check your coordinates', 'Use latitude (−90 to 90), then longitude (−180 to 180).')
-  const query = input.value
   const buttons = form.querySelectorAll('button')
   buttons.forEach(button => button.disabled = true)
   try {
-    const sdk = await import('./geocodelm.js')
-    await sdk.preload({ reverse: true })
-    sdk.setOffline(true)
-    form.dataset.ready = 'true'
-    $('.status').textContent = 'Ready offline'
-    const hit = await sdk.reverseGeocode(lat, lng)
-    if (query !== input.value) return
-    if (hit) display(hit.formatted, hit.timezone ?? 'Time zone unknown')
-    else display('No place found', 'Try a point on land.')
+    if (!client) {
+      $('.status').textContent = 'Loading maps…'
+      const sdk = await import('./geocodelm.js')
+      client = await sdk.loadDemo()
+      sdk.setOffline(true)
+      form.dataset.ready = 'true'
+      $('.status').textContent = 'Ready offline'
+    }
+    const hit = forward ? await client.geocode(query) : await client.reverseGeocode(lat, lng)
+    if (query !== input.value.trim()) return
+    if (!hit) return display('No place found', forward ? 'Try a larger city or add the country.' : 'Try a point on land.')
+    lastHit = hit
+    const coordinates = hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4)
+    display(hit.formatted, [forward && coordinates, hit.timezone].filter(Boolean).join(' · '))
   } catch {
-    form.dataset.ready = 'false'
+    if (client) return display('Couldn’t find that place', 'Check your input and try again.')
     $('.status').textContent = 'Map unavailable'
     display('Couldn’t load the map', 'Reconnect and use the arrow to retry.')
   } finally {
@@ -266,9 +289,20 @@ async function lookup() {
   }
 }
 form.onsubmit = event => { event.preventDefault(); lookup() }
-input.oninput = () => display('Press Enter to search')
-for (const button of $('.examples').querySelectorAll('button')) {
-  button.onclick = () => { input.value = button.dataset.point; lookup() }
+input.oninput = () => {
+  lastHit = null
+  display('Press Enter to search')
+}
+for (const button of cities) button.onclick = () => example(button)
+for (const button of directions) button.onclick = () => {
+  if (button.getAttribute('aria-pressed') === 'true') return
+  forward = button.value === 'place'
+  for (const option of directions) option.setAttribute('aria-pressed', String(option === button))
+  form.querySelector('label').textContent = forward ? 'Address or place' : 'GPS coordinates'
+  input.placeholder = forward ? 'Address or place name' : 'Latitude, longitude'
+  if (!lastHit) return example(cities[0])
+  input.value = forward ? lastHit.name : lastHit.lat.toFixed(4) + ', ' + lastHit.lng.toFixed(4)
+  lookup()
 }
 if (location.protocol === 'file:') {
   $('.status').textContent = 'Local preview'

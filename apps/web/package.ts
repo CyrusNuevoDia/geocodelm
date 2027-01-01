@@ -224,19 +224,30 @@ export function reverse() {
   })
 }
 
-function createSDK(countryFile = read) {
+function createSDK(countryFile: typeof read | null = read) {
   return connect({
-    countries, sizes, reverse,
+    countries: countryFile ? countries : [], sizes, reverse,
     suggest: () => read("suggest"),
     router: () => read("router"),
     cities: () => read("cities"),
     words: () => read("words"),
     index: () => read("index"),
     rare: () => read("rare"),
-    pack: country => sizes[country] ? countryFile(country) : undefined,
-    apart: country => sizes[country + "-sights"] ? countryFile(country + "-sights") : undefined,
+    pack: country => sizes[country] ? countryFile?.(country) : undefined,
+    apart: country => sizes[country + "-sights"] ? countryFile?.(country + "-sights") : undefined,
     world: async () => createWorld(await parts("world", world)),
   })
+}
+
+// The homepage uses only the global models so changing cities never needs another download.
+export async function loadDemo() {
+  const demo = createSDK(null)
+  await Promise.all([
+    demo.preload({ reverse: true, router: true, suggest: true }),
+    parts("world", world),
+    read("rare"),
+  ])
+  return demo
 }
 
 const sdk = createSDK()

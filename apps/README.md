@@ -4,7 +4,7 @@ On a fresh checkout, run `bash scripts/restore-inputs.sh pages` to download the 
 
 Run [the site](web/) locally with `just site` followed by `node apps/web/serve.ts`. The site builds into `datasets/page/site/`. Run `node apps/web/look.mjs datasets/page/shots` to check its browser and offline behavior.
 
-The [landing page](web/index.html) loads the 2 MB reverse map, then blocks SDK downloads for GPS lookups. The [playground](web/playground.html) also supports forward search, autocomplete and batch jobs. Both pages and [the explainer](web/how-it-works.html) use [Pip](web/mascot.svg). The landing page loads [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts.
+The [landing page](web/index.html) loads the global forward model and the 2 MB reverse map. Once both are ready, it blocks SDK downloads so place and GPS searches work offline. The [playground](web/playground.html) adds country data, autocomplete and batch jobs. Both pages and [the explainer](web/how-it-works.html) use [Pip](web/mascot.svg). The landing page loads [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts.
 
 The [benchmarks page](web/benchmarks.html) and homepage plot the same [saved counts](web/benchmarks.js) without downloading street data. Keep the same-map replay separate from archived results and check both query directions when refreshing the counts. The npm packages don’t include the experimental street index.
 
