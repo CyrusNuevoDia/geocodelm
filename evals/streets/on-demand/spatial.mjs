@@ -1,15 +1,9 @@
 import { zstdDecompressSync } from "node:zlib"
 import { openSpatial, plain } from "../../../datasets/v6/reader/street.mjs"
-import { decode, pages } from "./tiles.mjs"
+import { readTile, pages } from "./tiles.mjs"
 import { forward } from "./forward.mjs"
 import { hash } from "./keys.mjs"
 
-const files = [
-  [102400, 974507373, "695268d1860689df"],
-  [71680, 662353423, "a657e273a2a5662c"],
-  [40960, 338517699, "bf25c2c34de68737"],
-  [0, 0, "8616c023de394bbd"],
-]
 const routes = ["routes0-f52ecc2ff1422325", "routes1-9bd5c9af6a64bf75"]
 const bucketSize = 10240
 
@@ -19,10 +13,9 @@ export function spatial(download, context) {
 
   // The v5 route table supplies tile offsets when the direct block misses.
   const locations = () => context.getStore().locations ??= new Map()
-  const tile = pages(48, context, async id => {
-    const [, base, name] = files.find(([first]) => first <= id)
+  const tile = pages(48, context, id => {
     const [offset, length] = locations().get(id)
-    return decode(await read("tiles-" + name, offset - base, length))
+    return readTile(download, id, offset, length)
   })
   const direct = forward(download, context)
   const world = openSpatial({

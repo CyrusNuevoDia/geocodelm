@@ -2,8 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createHash, randomUUID } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { openHouses, openRemote, openTownSearch, plain } from "../../../datasets/v6/reader/street.mjs"
-import { PageMiss, addressDirectory, cities, tiles } from "./tiles.mjs"
+import { openHouses, openRemote, openTownSearch } from "../../../datasets/v6/reader/street.mjs"
+import { PageMiss, cities, tiles } from "./tiles.mjs"
 import { gps } from "./gps.mjs"
 import { spatial } from "./spatial.mjs"
 import { columns, directory } from "./directory.mjs"
@@ -12,9 +12,9 @@ import { httpBucket } from "./http.mjs"
 
 const cacheDir = new URL("../../../datasets/v2/cache/", import.meta.url)
 const startup = {
-  address: "29a2895537d43a653b2d2b03b4afd5b48ad5ef78f6d65c78bf53eb58151e4b83",
-  town: "938eeb293e402a72f5a8347405c3d97eec787430c1c88e9bd48091c15d61458f",
-  wide: "f825340c5fce5e74c56bfc8b6ea9c06d24ee3b5619ccfd9611f7d572ff45b451",
+  address: ["v7/houses/address", "d218e8a751d96b270efd46209b32cad7ed3d4650cb82a374997831bc4442b1f5", 745545],
+  town: ["v5/houses/town", "938eeb293e402a72f5a8347405c3d97eec787430c1c88e9bd48091c15d61458f", 66621],
+  wide: ["v2/houses/start", "f825340c5fce5e74c56bfc8b6ea9c06d24ee3b5619ccfd9611f7d572ff45b451", 2931436],
 }
 
 async function verified(digest, cache, download) {
@@ -81,20 +81,10 @@ export async function open({
     return bytes
   }
 
-  async function load(mode, input) {
-    const digest = startup[mode]
-    if (mode === "address") {
-      let initial
-      const bytes = await verified(digest, cache, async () => {
-        const city = plain(input.split(/[,，]/).slice(1).join(","))
-        initial = await addressDirectory(city, download)
-        return initial.directory
-      })
-      return { ...directory(bytes), initial }
-    }
-    const prefix = mode === "wide" ? "v2/houses/start" : "v5/houses/" + mode
+  async function load(mode) {
+    const [prefix, digest, length] = startup[mode]
     const key = prefix + "-" + digest.slice(0, 16) + ".br"
-    return directory(await verified(digest, cache, () => download(key, undefined, mode === "wide" ? 2931436 : 66621)))
+    return directory(await verified(digest, cache, () => download(key, undefined, length)))
   }
 
   let exact, reverse, names, towns, townReader, townLoad, address
@@ -107,19 +97,19 @@ export async function open({
   }
 
   const readers = new Map()
-  async function create(mode, input) {
+  async function create(mode) {
     // A broad prefix reuses the address directory and adds number-first postings.
-    if (mode === "address") address = await load(mode, input)
-    const { labels, spans, initial } = address
+    if (mode === "address") address = await load(mode)
+    const { labels, spans } = address
     if (mode === "wide") spans.push(...(await load("wide")).spans)
     const { counts } = JSON.parse(spans[0].data)
-    const spatial = tiles(columns(labels.tiles, [4, 3]), counts.points, download, context)
+    const spatial = tiles(columns(labels.tiles, [4, 2]), counts.points, download, context)
     const map = { tiles: spatial, isPageMiss: error => error instanceof PageMiss }
     const [ids, offsets] = columns(labels.streets, [2, 4])
     map.blocks = JSON.stringify(JSON.parse(labels.names).map((key, i) => [key, ids[i], offsets[i]]))
     map.patterns = labels.patterns
     map.ranges = columns(labels.ranges, [4, 4])
-    map.cities = cities(JSON.parse(labels.cityOffsets), counts.city, download, context, initial)
+    map.cities = cities(JSON.parse(labels.cityOffsets), counts.city, download, context)
     map.extents = map.cities.extents
     Object.defineProperty(map, "towns", {
       get() {
@@ -141,9 +131,9 @@ export async function open({
     return openRemote({ get }, { labels: map, wide: mode === "wide" })
   }
 
-  function reader(mode, input) {
+  function reader(mode) {
     if (!readers.has(mode)) {
-      readers.set(mode, create(mode, input).catch(error => {
+      readers.set(mode, create(mode).catch(error => {
         readers.delete(mode)
         throw error
       }))
@@ -175,7 +165,7 @@ export async function open({
           }
           mode = "address"
         }
-        const db = await reader(mode, args[0])
+        const db = await reader(mode)
         return await db.geocode(...args)
       } catch (error) {
         if (error instanceof PageMiss) await error.load()

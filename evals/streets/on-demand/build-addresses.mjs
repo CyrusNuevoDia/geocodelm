@@ -48,24 +48,6 @@ function write(name, bytes) {
   console.log(digest, bytes.length, path)
 }
 
-// Include the preceding tile and the following offset in every latitude band.
-const stride = 4096
-const bands = Buffer.alloc(Math.ceil(36001 / 4) * stride)
-let lo = 0
-for (let i = 0; i < bands.length; i += stride) {
-  const start = Math.max(0, lo - 1)
-  const end = (i / stride + 1) * 4 * 72001
-  while (lo < bounds.length - 1 && bounds[lo][0] < end) lo++
-  if (8 + (lo - start + 1) * 8 > stride) throw Error("Latitude band overflow")
-  bands.writeUInt32LE(start, i)
-  bands.writeUInt32LE(lo - start, i + 4)
-  for (let j = start; j <= lo; j++) {
-    bands.writeUInt32LE(bounds[j][0], i + 8 + 8 * (j - start))
-    bands.writeUInt32LE(bounds[j][1], i + 12 + 8 * (j - start))
-  }
-}
-write("bands", bands)
-
 const rows = collectRoutes()
 const buckets = Array.from({ length: 32768 }, () => [])
 for (let i = 0; i < rows.length; i += 20) buckets[rows.readUInt32LE(i) & 32767].push(i)

@@ -1031,7 +1031,7 @@ Cold and warm medians can swap order because the network varies between requests
 
 A complete address selects a 20,480-byte block containing the labels and coordinates. Different ways to split the house number from the street select the same block. The scorer checks the full strings and breaks ties in the original map order. GPS uses the installed directory to select a rectangle with a 100 m overlap, so points near a boundary still need only one range. For primary town names, the reader fetches a 6,256-byte block of first results computed by the offline scorer.
 
-If a query needs more data, the reader can use the broader indexes. R2 stores 3.88 GB of additional delivery files for v6. The [offline index](../../scripts/datasets.md#download-the-house-index-for-offline-use) and the servers used in the other benchmarks still use the original 1.17 GB map.
+The [current directory](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) lets broader address searches reuse the same tiles as exact matches. This cut total R2 storage from 8.54 GB to 7.23 GB, including the 3.88 GB of direct lookup files. The [offline index](../../scripts/datasets.md#download-the-house-index-for-offline-use) and the servers used in the other benchmarks still use the original 1.17 GB map.
 
 **Larger local replay**
 
@@ -1039,11 +1039,11 @@ We served the same ranges from local files with a fresh reader per query and no 
 
 | Input | One GET | Below 128 KB | Median / p95 payload | Largest payload |
 | --- | ---: | ---: | ---: | ---: |
-| 4,363 addresses | 4,000 | 4,323 | 20,480 / 52,129 B | 966,147 B |
+| 4,363 addresses | 4,000 | 4,323 | 20,480 / 52,129 B | 1,018,507 B |
 | 6,000 GPS points | 6,000 | 6,000 | 20,480 / 34,816 B | 73,728 B |
-| 2,908 towns | 2,667 | 2,906 | 6,256 / 91,053 B | 691,144 B |
+| 2,908 towns | 2,667 | 2,906 | 6,256 / 91,053 B | 895,865 B |
 
-The separate mixed forward panel includes short prefixes. All 12,000 results matched disk with one shared reader. The largest lookup used 416 GETs and 9.79 MB. Use [per-query limits](../../scripts/datasets.md#read-houses-on-demand) or the offline map if broad searches would cost too much.
+The separate mixed forward panel includes short prefixes. All 12,000 results matched disk with one shared reader. Sharing the smaller tiles cut total transfer from 1.50 GB to 599 MB. Requests increased from 55,588 to 56,429. The largest lookup used 425 GETs and 3.76 MB. Use [per-query limits](../../scripts/datasets.md#read-houses-on-demand) or the offline map if broad searches would cost too much.
 
 **Reproduce the live comparison**
 

@@ -34,7 +34,7 @@ export function pages(capacity, context, load) {
   }
 }
 
-export function decode(bytes) {
+function decode(bytes) {
   const count = bytes.readUInt32LE(0)
   const size = bytes.readUInt32LE(4)
   const start = 8 + count * 8
@@ -51,19 +51,24 @@ export function decode(bytes) {
 
 // Split on tile boundaries so each file fits in the edge cache and a tile
 // never needs a second range request.
-const parts = [[22528, "f0f61699d0423833"], [12288, "be82df00b95c5354"], [0, "e71511c83981a829"]]
+const files = [
+  [102400, 974507373, "695268d1860689df"],
+  [71680, 662353423, "a657e273a2a5662c"],
+  [40960, 338517699, "bf25c2c34de68737"],
+  [0, 0, "8616c023de394bbd"],
+]
+
+export async function readTile(download, id, offset, length) {
+  const [, base, name] = files.find(([first]) => first <= id)
+  const data = await download("v5/houses/tiles-" + name + ".bin", { offset: offset - base, length })
+  return decode(Buffer.from(data))
+}
 
 export function tiles([keys, offsets], count, download, context) {
-  const get = pages(32, context, async id => {
-    const [first, file] = parts.find(([start]) => id >= start)
-    const offset = offsets[id] - offsets[first]
-    const length = offsets[id + 1] - offsets[id]
-    const data = await download("v4/houses/tiles-" + file + ".bin", { offset, length })
-    return decode(Buffer.from(data))
-  })
+  const get = pages(64, context, id => readTile(download, id, offsets[id], offsets[id + 1] - offsets[id]))
 
-  // Each tile holds eight of the original point pages. Equal spatial keys
-  // can cross a tile boundary, so refine both bounds inside the chosen tile.
+  // Equal spatial keys can cross a tile boundary. Refine both bounds
+  // inside the chosen two-page tile.
   function boundary(value, inclusive) {
     const before = key => inclusive ? key <= value : key < value
     let lo = 0, hi = keys.length - 1
@@ -76,48 +81,33 @@ export function tiles([keys, offsets], count, download, context) {
     const tile = get(lo - 1)
     let i = 0
     while (i < tile.count && before(tile.key(i))) i++
-    return 8 * (lo - 1) + i
+    return 2 * (lo - 1) + i
   }
   return {
     count,
     begin: key => Math.max(0, boundary(key, false) - 1),
     end: key => boundary(key, true),
-    read: page => get(page >>> 3).read(page % 8),
+    read: page => get(page >>> 1).read(page % 2),
     names(page, ...ids) {
-      const { names } = get(page >>> 3)
+      const { names } = get(page >>> 1)
       return ids.map((id, i) => names[i].get(id))
     },
     close() {},
   }
 }
 
-export function bucket(key) {
+function bucket(key) {
   let hash = 0
   for (let i = 0; i < key.length; i++) hash = Math.imul(hash, 131) + key.charCodeAt(i)
   return hash & 511
 }
 
-// Each fixed-size range begins with the same verified street directory,
-// followed by four city buckets. Only the directory persists on disk.
-const addressFile = "v4/houses/lookup-6f4a5ab8305935b5.bin"
-const stride = 540824
-const directorySize = 483746
-
-export async function addressDirectory(city, download) {
-  const group = bucket(city) >>> 2
-  const bytes = Buffer.from(await download(addressFile, { offset: group * stride, length: stride }))
-  return { group, directory: bytes.subarray(0, directorySize), buckets: bytes.subarray(directorySize) }
-}
-
-export function cities(offsets, count, download, context, initial) {
+export function cities(offsets, count, download, context) {
   const extents = new Uint8Array(count * 2)
   const load = pages(32, context, async id => {
-    const group = id >>> 2
-    const start = offsets[id] - offsets[group * 4]
-    const length = offsets[id + 1] - offsets[id]
-    const data = group === initial?.group
-      ? initial.buckets.subarray(start, start + length)
-      : await download(addressFile, { offset: group * stride + directorySize + start, length })
+    const offset = offsets[id]
+    const length = offsets[id + 1] - offset
+    const data = await download("v7/houses/cities-5f89d6ca5031a9bf.bin", { offset, length })
     const rows = JSON.parse(zstdDecompressSync(data, { maxOutputLength: 1 << 20 }))
     const byName = new Map()
     for (const [key, city, name, start, span] of rows) {
