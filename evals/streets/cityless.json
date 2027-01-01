@@ -1,0 +1,28 @@
+{
+  "registeredUTC": "2026-12-31T23:14:13Z",
+  "question": "Does requiring a city tag materially inflate reverse accuracy for Dec 21-30 OSM node creations with street and house number?",
+  "sourceSHA256": "2ab7c3f7c9379cda232f5e1671805d5064b3fbd9b92f0aa0b75aea283e685b3c",
+  "dailySHA256": "f1c016ee4b5f32f2a926b0364e3f1820a404dc8a99475dfbf40b2c3b00d5fa1b",
+  "modelSHA256": "275c0a050b6d42402c4a245a555f6f29dd167e1f8c9fc42fb4af6693b55016db",
+  "dataSHA256": {
+    "osm": "a606701439af0df47e97c6994b09c68fbcabcc8ebd51b838ce5e636c63dcd1ed",
+    "augmented": "983191cb406434ba64564e256c09b62e1b68b6a1fecd295055fe74b8416ea4ab"
+  },
+  "scorerSHA256": {
+    "fresh.py": "4b6d0ec899bfb1995a549b68739fd54d3d28315c6fa43cf645b4f11685b5415e",
+    "rivals.py": "d6dc5a6dc504ea5aa38a2d8b77bb9710dacb614b82d4f9102cb9394e26e0013c",
+    "availability.py": "f2274a0439eb34b518194851aa6928d2bd8803b4cdb2ba99eababcc6f20d6c20"
+  },
+  "originalSHA256": {
+    "osm/scores.json": "96d0571f78812841843d43aeaa787ce034a658563434eb286d1a49b08d79d670",
+    "augmented/scores.json": "ab7da5f360d7f2a2e805f53686a915cf3b16efd0df225e80fbe1bc7b7d613280",
+    "availability.json": "2d57216fd179ee321a18f2012d3553d3c3cc7eea0c10b4108a27b3b3c787877e"
+  },
+  "cohort": "Verify original materialized future Parquet, manifest and daily digests. Among 216588 survivors require nonblank street and number with DuckDB RE2 non-whitespace semantics. Partition 205784 into 165821 with nonblank city and 39963 without, disjoint unique IDs. Report shared coordinates, repeated inputs, and 10804 other exclusions. No row-level inspection or tuning.",
+  "execution": "Hash both evaluation runners separately before reading excluded rows. Use fresh.requests for opaque reverse-only IDs and coordinates. Replay only the 39963 on both unchanged openGeocoder engines at k=5. Reuse verified predictions and check aggregate scores on original 165821. Never alter any earlier experiment.",
+  "primary": "Augmented normalized house top 1 within 100 m by fresh.score_row, errors and abstentions count as misses. Compare omitted vs original 141348/165821 and compute all 205784; a pooled drop of at least 2 percentage points vs original is material.",
+  "secondary": "For original, cityless, combined show OSM and augmented full reverse metrics including literal street plus number, empty and failed, paired wins and losses, equal populated-cell normalized top 1. No reweighting or deduplication in pooled rates.",
+  "geography": "Use floor(4*longitude), floor(4*latitude) in degrees. Jointly resample all occupied combined cells with replacement 2000 times preserving group and engine pairing, sorted cells and NumPy default_rng seed 20261231. Report percentile 2.5% and 97.5% for pooled normalized top 1 rates and differences. Geographic sensitivity only.",
+  "availability": "For every cityless coordinate enumerate OSM and national candidates at 100.01 m and apply availability.records at 100 m. Separate no candidate from candidate present but not top 1. Report distinct-input deterministic upper bounds accounting for shared coordinates via best achievable vote per answer. Use original archived totals for comparison.",
+  "scope": "Retrospective, disjoint IDs in same ten-day mapping window. A new node can represent a known house. Selection sensitivity, no causal, prospective or worldwide interpretation."
+}

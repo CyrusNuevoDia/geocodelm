@@ -1,0 +1,47 @@
+{
+  "design": {
+    "utc": "2026-12-31T22:56:05.665507+00:00",
+    "design": "Supplementary cold routing trial. Fit one complete raw block in a 32,000-byte cold payload budget, reserving 1,024 bytes during spatial partition for directory lookups. No external data cache. Reverse serves the core and merged snapshots. Forward uses free text on the original 12,000 public requests, 165,821 fresh cases and all subsequent four-hour requests. No extra city, number, country, postcode or position metadata. Compare all first hits, misses and returned label literals on every cohort for which literal labels are available. Record empty results, payload totals and request counts, no fallback. Compare the complete ordered reverse hits to their respective frozen submissions. Scope claims to measured requests.",
+    "snapshot": {
+      "utc": "2026-12-31T22:29:12.336Z",
+      "start": "2026-12-31T23:00:00Z",
+      "end": "2027-01-01T03:00:00Z",
+      "osm": {
+        "modelSHA256": "275c0a050b6d42402c4a245a555f6f29dd167e1f8c9fc42fb4af6693b55016db",
+        "dataSHA256": "a606701439af0df47e97c6994b09c68fbcabcc8ebd51b838ce5e636c63dcd1ed",
+        "dataBytes": 861238708
+      },
+      "augmented": {
+        "modelSHA256": "275c0a050b6d42402c4a245a555f6f29dd167e1f8c9fc42fb4af6693b55016db",
+        "dataSHA256": "983191cb406434ba64564e256c09b62e1b68b6a1fecd295055fe74b8416ea4ab",
+        "dataBytes": 2946803386
+      },
+      "rivals.py": "d6dc5a6dc504ea5aa38a2d8b77bb9710dacb614b82d4f9102cb9394e26e0013c",
+      "fresh.py": "4b6d0ec899bfb1995a549b68739fd54d3d28315c6fa43cf645b4f11685b5415e",
+      "prospective.py": "eab77642d9d5dde1cfa0911c9af4b93919d2d83aa57e35f7bc89a0346587874a",
+      "GOAL.md": "5985cffc23b2183dcc50d5ccfb4c3069ebc06904d356c34c98addc4496ee4955"
+    },
+    "buildStatus": "Full strip regeneration and forward directory build pending. The algorithm and both immutable input indexes are fixed. The 4,554 source examples for the pilot were sampled from three latitude bands [-38.25,-37.5).",
+    "files": {
+      "by-name.mjs": "942b900f5373f199c15cfa375c27257be55bf754e393b842269275344465d464",
+      "blocks.mjs": "9f82a05109939b88a32e6e77b4718ce249b04339e58f4680b9280d8d77ef798d",
+      "index-names.mjs": "2e09beef9e0cfbe6453b059ea8b3995cec51ed4789324f73d0f5ef3d24f95535",
+      "index_names.py": "821b740fb5455c62aec3fbbc13575529848962c6534edeb1bacd49b93608bb3d",
+      "block-build.mjs": "0e6156fc973fd4ca94376ec5c82711012577546c831d7b530c225e8dd6b90003",
+      "world.mjs": "c8539a27cbd7a1c9eb0166327cc5e9481b80fdd9fa6308c35514f9cdeeb862d6",
+      "columns.mjs": "7a5640e5a0f5b06aa736cd282011b274bdc8e1acf135143ac97024de5eb33f97",
+      "rank.mjs": "8c56c36951ed7c493f3ff2f2ae9dbe0195c179f0ff59be6747708b271d8bd760",
+      "names.mjs": "93b1f200b28d00af375c671572a06d36127f88bc4eb729bd64133f38fbda2438",
+      "fresh.py": "4b6d0ec899bfb1995a549b68739fd54d3d28315c6fa43cf645b4f11685b5415e",
+      "rivals.py": "d6dc5a6dc504ea5aa38a2d8b77bb9710dacb614b82d4f9102cb9394e26e0013c"
+    }
+  },
+  "scorer": {
+    "utc": "2026-12-31T22:57:49.300875+00:00",
+    "designSHA256": "6161b3e0e547f691be35675192a2cb48b3bfafc3b1a4e29b6702f4695a981fcf",
+    "scoring": {
+      "score_blocks.py": "5829d6bd72994d345f1767c76b1fc01d287a9ba13dde29ac07f326e588b551a8",
+      "block-audit.mjs": "b8fcdaf17c82de0afc8620cc0b82f0681ef5f01480ed246d464fe012a88c73a1"
+    }
+  }
+}
