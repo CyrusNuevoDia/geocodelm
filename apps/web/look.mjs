@@ -152,7 +152,8 @@ async function verifyOverview(page, width) {
 }
 
 async function verifyLaunch(origin, width) {
-  const page = await browser.newPage({ viewport: { width, height: 900 } })
+  const reduced = width === 320
+  const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: reduced ? "reduce" : "no-preference" })
   const requests = [], errors = []
   page.on("pageerror", e => errors.push(e.stack))
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
@@ -171,16 +172,21 @@ async function verifyLaunch(origin, width) {
       const faces = await document.fonts.load('800 24px "Bricolage Grotesque"')
       return faces.length > 0 && document.querySelector(".pip img").naturalWidth > 0
     }))
-    assert(!requests.some(url => url.endsWith(".mp4")), "Film should load only on demand")
+    const film = page.locator(".hero video")
+    assert(await film.isVisible())
+    assert(await film.evaluate(v => v.muted && v.controls && v.playsInline))
+    if (reduced) {
+      assert(await film.evaluate(v => v.paused && v.poster.endsWith("/share.png")))
+      assert(!requests.some(url => url.endsWith(".mp4")), "Reduced motion should wait for playback")
+      await film.evaluate(v => v.play())
+    }
+    await page.waitForFunction(() => document.querySelector("video").currentTime > 0, null, { timeout: 6000 })
+    await film.evaluate(v => v.pause())
     const demo = page.locator(".lookup")
     assert.equal(await demo.locator("[aria-pressed=true]").innerText(), "Address → GPS")
     assert.match(await demo.innerText(), /Chiyoda[\s\S]*35\.\d+, 139\.\d+/)
     assert.equal(await page.locator("nav a[href='benchmarks.html']").isVisible(), true)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
-    await page.locator(".watch").click()
-    await page.waitForFunction(() => document.querySelector("video").currentTime > 0, null, { timeout: 6000 })
-    await page.keyboard.press("Escape")
-    await page.waitForFunction(() => document.querySelector("video").paused)
     await page.locator(".primary").click()
     await page.context().setOffline(true)
     const before = requests.length

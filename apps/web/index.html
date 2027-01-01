@@ -31,7 +31,7 @@
 #result div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:530px){.lookup .switch button{padding-inline:2px}}
 .action{text-decoration:none}
-.pitch{position:relative;top:3%}
+.pitch{position:relative;top:3%;display:grid;grid-template-columns:44% 54%;justify-content:space-between;align-items:start}
 h1{font-size:clamp(72px,6.3vw,106px);margin-left:-.05em}
 .pitch p{max-width:22em;font-size:clamp(19px,1.5vw,25px);line-height:1.36;margin:1em 0 1.15em;text-wrap:pretty;font-weight:480}
 .actions{gap:26px}
@@ -39,13 +39,12 @@ h1{font-size:clamp(72px,6.3vw,106px);margin-left:-.05em}
 .primary{background:var(--orange);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);padding:.74em 1.32em;border-radius:40px}
 .action:hover{transform:translateY(-3px)}
 .action:active{transform:translateY(2px)}
-.watch{gap:9px;margin-top:20px}
-.watch svg{width:1.85em;height:1.85em}
-.watch:hover svg{fill:var(--orange)}
-.pip{position:absolute;width:32%;bottom:5.1%;left:56.7%;transform-origin:50% 95%}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#b6eafa;border:2px solid var(--ink);border-radius:clamp(14px,1.6vw,26px);box-shadow:0 5px 0 var(--ink)}
+video:fullscreen{border:0;border-radius:0;background:black}
+.pip{position:absolute;bottom:3%;right:17%;width:min(12%,195px);transform-origin:50% 95%}
 .pip img{width:100%;display:block}
 .pip:hover{transform:rotate(-3deg)}
-.route{width:20%;position:absolute;top:21%;left:45%;z-index:-1}
+#try h2{margin-bottom:20px}
 .lookup{background:#fffef9;border:2px solid;border-radius:22px;box-shadow:0 5px 0 var(--ink);padding:clamp(18px,2.2vw,42px)}
 .base{font-weight:700;gap:10px;letter-spacing:.012em}
 .status{display:flex;align-items:center;gap:8px;font-weight:550;font-size:.87em}
@@ -84,14 +83,8 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
 .shell code{color:#ffd186}
 #copy{display:flex;align-items:center;gap:6px;font-size:15px}
 #detail{color:#bfdbce;margin-top:22px}
-dialog{padding:0;background:#071f21;border:0;border-radius:18px;width:min(94%,1100px);overflow:visible}
-dialog::backdrop{background:#011719d9}
-video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
-.close{position:absolute;right:0;top:-50px;color:white;font-size:20px;padding:6px}
 @media(min-width:1500px){
   .hero .wrap{width:min(86%,1540px)}
-  .pip{width:min(32%,584px);left:calc(50% + 116px)}
-  .route{width:350px;left:calc(50% - 80px)}
 }
 @media(min-width:1920px){
   .hero{background-size:112% 100%;background-position:left bottom}
@@ -100,27 +93,24 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   .hero{height:620px;background-size:113% 100%;background-position:left bottom}
   .pitch{top:2%}
   h1{font-size:6.9vw}
-  .pitch p{width:41vw}
-  .route{top:24%}
-  .pip{width:36%;left:55%}
+  .pitch p{width:100%}
 }
 @media(max-width:900px){
   .hero{height:580px;background-size:119% 100%;background-position:left bottom}
-  .pitch{top:2%}
-  .pitch p{font-size:18px;width:46vw}
+  .pitch{grid-template-columns:49% 49%}
+  .pitch p{font-size:18px}
   .action{font-size:16px}
   .actions{gap:18px}
-  .pip{left:53%;width:42%}
 }
 @media(max-width:740px){
-  .route{display:none}
   .hero{height:auto;background-size:auto clamp(340px,82vw,470px);background-position:68% bottom;background-color:#b6eafa}
   .hero::before{position:absolute;inset:0;content:"";background:linear-gradient(#b3e9fa calc(100% - clamp(340px,82vw,470px)),transparent calc(100% - clamp(265px,64vw,375px)));z-index:-1}
-  .pitch{top:0;text-align:center;margin-top:35px;padding-bottom:clamp(320px,78vw,445px)}
+  .pitch{top:0;display:block;text-align:center;margin-top:24px;padding-bottom:115px}
+  video{margin:34px auto 0;max-width:520px}
+  .pip{width:88px;bottom:11px;right:14%}
   h1{font-size:clamp(52px,13.3vw,86px);line-height:.98}
   .pitch p{width:auto;max-width:22em;margin:19px auto 25px}
   .actions{justify-content:center;gap:22px}
-  .pip{width:clamp(230px,55vw,330px);bottom:3%;left:calc(50% - 100px)}
   .primary{padding:.68em 1em}
   .examples,.base,.commands{font-size:15px}
   .examples{gap:11px}
@@ -137,7 +127,6 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   .commands{font-size:13px}
   .examples{font-size:14px}
   .examples span{display:none}
-  .pip{left:calc(50% - 113px)}
   input{padding:.74em .45em}
 }
 @media(prefers-reduced-motion:reduce){.action:hover,.pip:hover{transform:none}}
@@ -158,17 +147,16 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
     </div>
   </nav>
   <div class="wrap pitch">
-    <h1>Geocoding<br>without an<br>API key.</h1>
-    <p><strong>Fast, accurate, and free.</strong> Turn GPS coordinates into cities, enrich CRM contacts with time zones, and put places on a map. All on your device, with no per-lookup fees.</p>
-    <div class="actions">
-      <a class="primary action" href="#try">Try it live <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
-      <a class="action" href="https://github.com/CyrusNuevoDia/geocodelm">View on GitHub ↗</a>
+    <div>
+      <h1>Geocoding<br>without an<br>API key.</h1>
+      <p><strong>Fast, accurate, and free.</strong> Turn GPS coordinates into cities, enrich CRM contacts with time zones, and put places on a map. All on your device, with no per-lookup fees.</p>
+      <div class="actions">
+        <a class="primary action" href="#try">Try it live <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
+        <a class="action" href="https://github.com/CyrusNuevoDia/geocodelm">View on GitHub ↗</a>
+      </div>
     </div>
+    <video muted playsinline controls preload="none" poster="share.png" src="launch.mp4" aria-label="How geocodelm tags photos by city, adds time zones to contacts and puts towns on a map"></video>
   </div>
-  <svg class="route" aria-hidden="true" viewBox="0 0 320 206" fill="none" stroke="#0c3032" stroke-width="2.5" stroke-linecap="round">
-    <path stroke-dasharray="6 9" d="M305 196C191 186 163 40 126 81C97 114 216 121 239 45"/>
-    <image href="pin.svg" x="222" y="6" width="39" height="39"/>
-  </svg>
   <button class="pip" aria-label="Make Pip the fox hop"><img src="mascot.svg" alt="Pip the fox reading a trail map"></button>
 </header>
 <main>
@@ -178,14 +166,12 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
       <div><dt>Accurate</dt><dd><strong>99.7%</strong>Reverse accuracy</dd></div>
       <div><dt>Free</dt><dd><strong>$0</strong>Per million local lookups</dd></div>
     </dl>
-    <p>Measured with the 5 MB map loaded. Accuracy averages country, region and town scores weighted by population. <a href="benchmarks.html#packages">See the tests →</a></p>
+    <p>Accuracy averages country, region and town scores weighted by population. <a href="benchmarks.html#packages">See the tests →</a></p>
   </section>
   <section class="wrap split" id="try">
     <div class="intro">
       <h2>Try a lookup.</h2>
-      <p>Type an address to find the centre of its city or district. Or paste GPS coordinates from a photo to see where you took it and which time zone it’s in.</p>
       <a href="playground.html">Try photos and spreadsheets ↗</a>
-      <button class="action watch" aria-haspopup="dialog"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14.5" stroke="currentColor" stroke-width="2"/><path d="M13 9.7 23 16l-10 6.3Z" fill="currentColor"/></svg>Watch film</button>
     </div>
     <form class="lookup">
       <div class="switch" role="group" aria-label="Lookup direction">
@@ -232,23 +218,12 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
   <p><a href="how-it-works.html">How it works</a><a href="benchmarks.html">Benchmarks</a><a href="https://github.com/CyrusNuevoDia/geocodelm#data-and-licences">Data &amp; licences</a></p>
   <small>GeoNames · Overture Maps · © OpenStreetMap contributors</small>
 </footer>
-<dialog aria-label="geocodelm launch film">
-  <button class="close">Close ×</button>
-  <video preload="none" controls playsinline src="launch.mp4" aria-label="See geocodelm identify Paris from a photo’s GPS coordinates, add time zones to CRM contacts and find coordinates for Banff. Run it offline or on a Cloudflare Worker without per-lookup geocoding fees."></video>
-</dialog>
 <script>
 const $ = selector => document.querySelector(selector)
-const dialog = $('dialog'), video = $('video')
-$('.watch').onclick = () => {
-  dialog.showModal()
-  video.currentTime = 0
-  video.play().catch(() => {})
-}
-$('.close').onclick = () => dialog.close()
-dialog.onclick = event => { if (event.target === dialog) dialog.close() }
-dialog.onclose = () => video.pause()
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+if (!reducedMotion.matches) $('video').play().catch(() => {})
 $('.pip').onclick = event => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (reducedMotion.matches) return
   event.currentTarget.animate([
     { transform: 'translateY(0)' }, { transform: 'translateY(-7%) rotate(-5deg)' },
     { transform: 'translateY(0)' }, { transform: 'translateY(-2%) rotate(2deg)' }, { transform: 'translateY(0)' },
