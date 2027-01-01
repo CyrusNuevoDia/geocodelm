@@ -2,17 +2,17 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createHash, randomUUID } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { openHouses, openRemote, openTownSearch, plain } from "../../../datasets/v4/reader/street.mjs"
+import { openHouses, openRemote, openTownSearch, plain } from "../../../datasets/v5/reader/street.mjs"
 import { PageMiss, addressDirectory, cities, tiles } from "./tiles.mjs"
+import { spatial } from "./spatial.mjs"
 import { columns, directory } from "./directory.mjs"
 import { townPages, TownMiss } from "./towns.mjs"
 import { httpBucket } from "./http.mjs"
 
 const cacheDir = new URL("../../../datasets/v2/cache/", import.meta.url)
 const startup = {
-  gps: "05dec15c72f2a6834d77f075b0b2092da81b3e2e68b1b216e6ec658826b1d634",
   address: "29a2895537d43a653b2d2b03b4afd5b48ad5ef78f6d65c78bf53eb58151e4b83",
-  town: "115c77e4ccf5f4603afc11d802051dbfb9b65e5cd244c453540e7691e7a8fd9f",
+  town: "938eeb293e402a72f5a8347405c3d97eec787430c1c88e9bd48091c15d61458f",
   wide: "f825340c5fce5e74c56bfc8b6ea9c06d24ee3b5619ccfd9611f7d572ff45b451",
 }
 
@@ -39,10 +39,13 @@ async function verified(digest, cache, download) {
 }
 
 export async function open({
-  bucket = httpBucket(), offline = false, reverseOnly = false, cache = true, maxRequests,
+  bucket = httpBucket(), offline = false, reverseOnly = false, cache = true, maxRequests, maxBytes,
 } = {}) {
   if (maxRequests !== undefined && (!Number.isSafeInteger(maxRequests) || maxRequests < 0)) {
     throw RangeError("maxRequests must be a nonnegative integer")
+  }
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
+    throw RangeError("maxBytes must be a nonnegative integer")
   }
   if (offline) return openHouses(fileURLToPath(new URL("../../../datasets/v1/houses/", import.meta.url)))
 
@@ -50,16 +53,24 @@ export async function open({
   // A cold lookup also pays for its routing directory.
   const context = new AsyncLocalStorage()
   function limited(lookup) {
-    return (...args) => context.run({ remaining: maxRequests ?? Infinity, pinned: new Map() }, lookup, ...args)
+    return (...args) => context.run({
+      remaining: maxRequests ?? Infinity,
+      bytes: maxBytes ?? Infinity,
+      pinned: new Map(),
+    }, lookup, ...args)
   }
 
   const stats = { gets: 0, bytes: 0 }
-  async function download(key, range) {
+  async function download(key, range, length = range?.length) {
     const current = context.getStore()
     if (current) {
       if (current.remaining === 0) {
         throw Object.assign(Error("Lookup needs more than " + maxRequests + " GETs"), { code: "REQUEST_LIMIT" })
       }
+      if (length > current.bytes) {
+        throw Object.assign(Error("Lookup needs more than " + maxBytes + " bytes"), { code: "BYTE_LIMIT" })
+      }
+      current.bytes -= length
       current.remaining--
     }
     stats.gets++
@@ -80,12 +91,12 @@ export async function open({
       })
       return { ...directory(bytes), initial }
     }
-    const prefix = mode === "wide" ? "v2/houses/start" : "v4/houses/" + mode
+    const prefix = mode === "wide" ? "v2/houses/start" : "v5/houses/" + mode
     const key = prefix + "-" + digest.slice(0, 16) + ".br"
-    return directory(await verified(digest, cache, () => download(key)))
+    return directory(await verified(digest, cache, () => download(key, undefined, mode === "wide" ? 2931436 : 66621)))
   }
 
-  let towns, townReader, spatial, townLoad, address
+  let local, towns, townReader, townLoad, address
   function loadTowns() {
     townLoad ??= load("town").then(({ labels }) => {
       towns = townPages(JSON.parse(labels.towns), download, context)
@@ -98,25 +109,23 @@ export async function open({
   async function create(mode, input) {
     // A broad prefix reuses the address directory and adds number-first postings.
     if (mode === "address") address = await load(mode, input)
-    const { labels, spans, initial } = mode === "gps" ? await load("gps") : address
+    const { labels, spans, initial } = address
     if (mode === "wide") spans.push(...(await load("wide")).spans)
     const { counts } = JSON.parse(spans[0].data)
-    spatial ??= tiles(columns(labels.tiles, [4, 3]), counts.points, download, context)
+    const spatial = tiles(columns(labels.tiles, [4, 3]), counts.points, download, context)
     const map = { tiles: spatial, isPageMiss: error => error instanceof PageMiss }
-    if (mode !== "gps") {
-      const [ids, offsets] = columns(labels.streets, [2, 4])
-      map.blocks = JSON.stringify(JSON.parse(labels.names).map((key, i) => [key, ids[i], offsets[i]]))
-      map.patterns = labels.patterns
-      map.ranges = columns(labels.ranges, [4, 4])
-      map.cities = cities(JSON.parse(labels.cityOffsets), counts.city, download, context, initial)
-      map.extents = map.cities.extents
-      Object.defineProperty(map, "towns", {
-        get() {
-          if (!towns) throw new PageMiss(loadTowns)
-          return towns
-        },
-      })
-    }
+    const [ids, offsets] = columns(labels.streets, [2, 4])
+    map.blocks = JSON.stringify(JSON.parse(labels.names).map((key, i) => [key, ids[i], offsets[i]]))
+    map.patterns = labels.patterns
+    map.ranges = columns(labels.ranges, [4, 4])
+    map.cities = cities(JSON.parse(labels.cityOffsets), counts.city, download, context, initial)
+    map.extents = map.cities.extents
+    Object.defineProperty(map, "towns", {
+      get() {
+        if (!towns) throw new PageMiss(loadTowns)
+        return towns
+      },
+    })
     async function get(key, { range }) {
       if (key.startsWith("v1/houses/")) {
         const start = Number(key.slice(-2)) * 128 * 1024 * 1024 + range.offset
@@ -128,7 +137,7 @@ export async function open({
       }
       return { range, arrayBuffer: () => download(key, range) }
     }
-    return openRemote({ get }, { labels: map, reverseOnly: mode === "gps", wide: mode === "wide" })
+    return openRemote({ get }, { labels: map, wide: mode === "wide" })
   }
 
   function reader(mode, input) {
@@ -142,11 +151,14 @@ export async function open({
   }
 
   async function lookup(mode, args) {
+    if (mode === "gps" || mode === "exact") local ??= spatial(download, context)
     while (true) {
       try {
-        if (mode === "gps") {
-          const db = await reader(readers.has("address") ? "address" : mode)
-          return await db.reverseGeocode(...args)
+        if (mode === "gps") return local.reverse(...args)
+        if (mode === "exact") {
+          const hit = local.exact(args[0])
+          if (hit) return hit
+          mode = "address"
         }
         if (mode === "town") {
           if (!towns) await loadTowns()
@@ -159,7 +171,8 @@ export async function open({
         const db = await reader(mode, args[0])
         return await db.geocode(...args)
       } catch (error) {
-        if (error instanceof TownMiss) await Promise.all(error.ranges.map(towns.fill))
+        if (error instanceof PageMiss) await error.load()
+        else if (error instanceof TownMiss) await Promise.all(error.ranges.map(towns.fill))
         else if (mode === "address" && (error.code === "WIDE_PREFIX" || error.code === "PAGE_LIMIT")) mode = "wide"
         else throw error
       }
@@ -167,7 +180,9 @@ export async function open({
   }
   function geocode(input, limit = 1) {
     if (!input.trim() || limit <= 0) return Promise.resolve([])
-    return lookup(/\p{N}/u.test(input) ? "address" : "town", [input, limit])
+    if (!/\p{N}/u.test(input)) return lookup("town", [input, limit])
+    const exact = limit === 1 && /[,，]/.test(input)
+    return lookup(exact ? "exact" : "address", [input, limit])
   }
   return {
     ...!reverseOnly && { geocode: limited(geocode) },
@@ -176,7 +191,7 @@ export async function open({
     close() {
       for (const db of readers.values()) db.then(value => value.close(), () => {})
       readers.clear()
-      spatial = address = towns = townReader = undefined
+      local = address = towns = townReader = undefined
     },
   }
 }

@@ -26,29 +26,51 @@ function plan(index, lookups) {
     const end = lower(table, key + (prefix ? "\uffff" : "\0"))
     for (let i = first; i < end; i++) pages.set(table[i][1], table[i + 1][1])
   }
-  for (const { q, prefix, typo } of lookups) {
+  for (const { q, prefix, typo, mustCC } of lookups) {
     if (!typo) {
-      add(index.all, q, prefix)
+      if (mustCC) add(index.local, mustCC + q, prefix)
+      else add(index.all, q, prefix)
       continue
     }
+    // Within a required country, a single prefix scan covers both the
+    // exact matches and the typo candidates that share the start.
+    const shared = Math.floor((q.length - 1) / 2)
+    if (mustCC) {
+      const suffix = q.length === 4 ? 2 : 3
+      add(index.local, mustCC + q.slice(0, Math.max(2, shared)))
+      add(index.endings, mustCC + suffix + q.slice(-suffix), false)
+      continue
+    }
+
+    // Worldwide, switch broad scans to the length-specific prefix table.
+    // A single edit preserves one end, except for a swap across the
+    // midpoint. The builder indexes those swaps on one side too.
     const k = Math.min(5, Math.floor(q.length / 2))
-    // A single edit leaves either end unchanged. When an even-length
-    // name swaps the two middle characters, the index also includes it
-    // under the transposed prefix.
-    const shared = q.slice(0, Math.floor((q.length - 1) / 2))
-    const lo = lower(index.all, shared)
-    const hi = lower(index.all, shared + "\uffff")
-    if (hi - lo <= 2) add(index.all, shared)
+    const start = q.slice(0, shared)
+    const lo = lower(index.all, start)
+    const hi = lower(index.all, start + "\uffff")
+    if (hi - lo <= 2) add(index.all, start)
     else {
       add(index.all, q, prefix)
       add(index.left, k + q.slice(0, k), false)
     }
-    add(index.right, k + q.slice(-k), false)
+    const suffix = q.length === 5 ? 3 : k
+    add(index.right, suffix + q.slice(-suffix), false)
   }
   return pages
 }
 
-export function townPages(index, download, context) {
+export function townPages({ header, tables, file }, download, context) {
+  let offset = 0
+  for (const [name, [keys, lengths]] of Object.entries(tables)) {
+    const table = keys.split("\n").map((key, i) => {
+      const start = offset
+      offset += lengths[i] * 256
+      return [key, start]
+    })
+    table.push(["", offset])
+    tables[name] = table
+  }
   const cache = new Map()
   // A query can outlive an eviction when other requests run concurrently.
   // Keep its pages pinned until the synchronous scorer finishes.
@@ -59,7 +81,7 @@ export function townPages(index, download, context) {
 
   function rows(lookups) {
     const pinned = pin()
-    const pages = plan(index, lookups)
+    const pages = plan(tables, lookups)
     const missing = []
     for (const [offset, end] of [...pages].sort((a, b) => a[0] - b[0])) {
       if (pinned.has(offset)) continue
@@ -86,17 +108,18 @@ export function townPages(index, download, context) {
   }
 
   async function fill({ offset, end, blocks }) {
-    const bytes = Buffer.from(await download("v3/towns/lookup-3eec432a3e506d64.bin", { offset, length: end - offset }))
+    const bytes = Buffer.from(await download("v5/towns/" + file, { offset, length: end - offset }))
     if (bytes.length !== end - offset) throw Error("Truncated town range")
     const pinned = pin()
     for (const [start, stop] of blocks) {
       const block = bytes.subarray(start - offset, stop - offset)
-      const page = JSON.parse(zstdDecompressSync(block, { maxOutputLength: 1 << 20 }))
+      const frame = block.subarray(2, 2 + block.readUInt16LE())
+      const page = JSON.parse(zstdDecompressSync(frame, { maxOutputLength: 1 << 20 }))
       pinned.set(start, page)
       cache.set(start, page)
       if (cache.size > 256) cache.delete(cache.keys().next().value)
     }
   }
 
-  return { header: index.header, rows, fill }
+  return { header, rows, fill }
 }

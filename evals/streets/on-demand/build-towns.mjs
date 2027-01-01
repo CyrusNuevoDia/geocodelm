@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { brotliCompressSync, brotliDecompressSync, constants, zstdCompressSync, zstdDecompressSync } from "node:zlib"
-import { httpBucket } from "./http.mjs"
+import { brotliCompressSync, constants, zstdCompressSync, zstdDecompressSync } from "node:zlib"
 
 // The offline archive stores columns followed by display names and search keys.
 // A negative reference encodes an alias for the same place as its primary name.
@@ -24,12 +23,18 @@ const names = raw.toString("utf8", cursor + headerBytes).split("\n")
 const word = i => names[count + i]
 
 const blocks = []
-let offset = 0
-function pages(entries) {
+const byKey = ([a], [b]) => a < b ? -1 : a > b ? 1 : 0
+
+// Store just enough of each boundary to separate it from the previous
+// page. Equal keys can span pages and must retain their complete boundary.
+function pages(entries, size) {
   const boundaries = []
-  for (let start = 0; start < entries.length; start += 160) {
-    boundaries.push([entries[start][0], offset])
-    const rows = entries.slice(start, start + 160).map(([, i]) => {
+  for (let start = 0; start < entries.length; start += size) {
+    const first = entries[start][0]
+    const previous = entries[start - 1]?.[0] ?? ""
+    let n = 0
+    while (n < first.length && previous[n] === first[n]) n++
+    const rows = entries.slice(start, start + size).map(([, i]) => {
       const ref = refs[i]
       const id = ref < 0 ? ~ref : ref
       return [i, word(i), ref, names[id], lat[id], lon[id], population[id], region[id], rank[id]]
@@ -37,47 +42,65 @@ function pages(entries) {
     const bytes = zstdCompressSync(Buffer.from(JSON.stringify(rows)), {
       params: { [constants.ZSTD_c_compressionLevel]: 9 },
     })
-    blocks.push(bytes)
-    offset += bytes.length
+    // Round ranges to 256-byte units so the directory only needs small
+    // numbers. The exact frame length travels with its compressed data.
+    const units = Math.ceil((bytes.length + 2) / 256)
+    const block = Buffer.alloc(units * 256)
+    block.writeUInt16LE(bytes.length)
+    bytes.copy(block, 2)
+    blocks.push(block)
+    boundaries.push([first.slice(0, n + 1), units])
   }
-  boundaries.push(["", offset])
-  return boundaries
+  return [boundaries.map(([key]) => key).join("\n"), boundaries.map(([, length]) => length)]
 }
 
-const all = pages(Array.from(refs.keys(), i => [word(i), i]))
-const left = [], right = []
+const all = pages(Array.from(refs.keys(), i => [word(i), i]), 400)
+const left = [], right = [], local = [], endings = []
 for (let i = 0; i < keys; i++) {
   const key = word(i)
   const n = key.length
+  const id = refs[i] < 0 ? ~refs[i] : refs[i]
+  const cc = header.regions[region[id]].cc
+  local.push([cc + key, i])
   if (refs[i] < 0 || n < 4) continue
-  // Match the reader's half-length keys for queries one edit away.
-  // A transposition across the midpoint changes both halves.
+  // For four- and five-letter queries, the two-letter prefix meets the
+  // suffix. Index a swap across that seam on one side as well.
+  const swapped = key[1] !== key[2]
+  if (n <= 5) endings.push([cc + 2 + key.slice(-2), i])
+  endings.push([cc + 3 + key.slice(-3), i])
+  if (n === 5 && swapped) endings.push([cc + 3 + key[1] + key.slice(-2), i])
+  if (n === 4 && swapped) local.push([cc + key[0] + key[2], i])
+
+  // Worldwide, use longer keys to bound common prefixes and suffixes.
+  // Include all target lengths within one edit of either query length
+  // that uses a k-letter prefix (2k and 2k + 1), capped at k = 5.
   for (let k = 2; k <= 5; k++) {
     if (n < 2 * k - 1 || (k < 5 && n > 2 * k + 2)) continue
     left.push([k + key.slice(0, k), i])
-    right.push([k + key.slice(-k), i])
+    if (k > 2 || n <= 5) right.push([k + key.slice(-k), i])
+    if (k === 2 && n === 4) right.push([3 + key.slice(-3), i])
+    if (k === 2 && n === 5 && swapped) right.push([3 + key[1] + key.slice(-2), i])
     if (n === 2 * k && key[k] !== key[k - 1]) left.push([k + key.slice(0, k - 1) + key[k], i])
   }
 }
-const byKey = ([a], [b]) => a < b ? -1 : a > b ? 1 : 0
-const towns = Buffer.from(JSON.stringify({ header, all, left: pages(left.sort(byKey)), right: pages(right.sort(byKey)) }))
-
-// Append the page boundaries to the existing street and GPS directory.
-const hash = bytes => createHash("sha256").update(bytes).digest("hex")
-const digest = "c5b80746ca400a4f846d934f6ad06d1ed22563254b2cb424d3b38a1a69111ec7"
-const source = await httpBucket().get("v2/houses/start-" + digest.slice(0, 16) + ".br")
-const compressed = Buffer.from(await source.arrayBuffer())
-if (hash(compressed) !== digest) throw Error("Incorrect v2 directory")
-const base = brotliDecompressSync(compressed)
-const end = base.indexOf(10)
-const spans = JSON.parse(base.toString("utf8", 0, end))
-spans.push(["towns", towns.length])
-const directory = Buffer.concat([Buffer.from(JSON.stringify(spans) + "\n"), base.subarray(end + 1), towns])
-const startup = brotliCompressSync(directory, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })
-
-mkdirSync("datasets/v3/build", { recursive: true })
-for (const [prefix, bytes, extension] of [["lookup", Buffer.concat(blocks), "bin"], ["start", startup, "br"]]) {
-  const path = `datasets/v3/build/${prefix}-${hash(bytes).slice(0, 16)}.${extension}`
-  writeFileSync(path, bytes)
-  console.log(hash(bytes), path)
+const tables = {
+  all,
+  left: pages(left.sort(byKey), 224),
+  right: pages(right.sort(byKey), 224),
+  local: pages(local.sort(byKey), 400),
+  endings: pages(endings.sort(byKey), 400),
 }
+
+const output = process.argv[2] ?? "datasets/v5/build"
+mkdirSync(output, { recursive: true })
+function write(prefix, bytes, extension) {
+  const digest = createHash("sha256").update(bytes).digest("hex")
+  const file = prefix + "-" + digest.slice(0, 16) + "." + extension
+  writeFileSync(output + "/" + file, bytes)
+  console.log(digest, file, bytes.length)
+  return file
+}
+const file = write("lookup", Buffer.concat(blocks), "bin")
+const towns = Buffer.from(JSON.stringify({ header, tables, file }))
+const directory = Buffer.concat([Buffer.from(JSON.stringify([["towns", towns.length]]) + "\n"), towns])
+write("town", brotliCompressSync(directory, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }), "br")

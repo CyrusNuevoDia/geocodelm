@@ -9,7 +9,7 @@ export class PageMiss extends Error {
 
 // The scorer is synchronous. Pin its pages across retries even when another
 // lookup evicts them from the shared reader cache.
-function pages(capacity, context, load) {
+export function pages(capacity, context, load) {
   const cache = new Map()
   const pending = new Map()
   return id => {
@@ -34,7 +34,7 @@ function pages(capacity, context, load) {
   }
 }
 
-function decode(bytes) {
+export function decode(bytes) {
   const count = bytes.readUInt32LE(0)
   const size = bytes.readUInt32LE(4)
   const start = 8 + count * 8
