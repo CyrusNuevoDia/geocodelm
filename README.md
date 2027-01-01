@@ -13,7 +13,7 @@
 | **0.008 ms** | **99.7%** | **$0** |
 | Reverse lookup at p95 | Reverse accuracy | Per million local lookups |
 
-Accuracy averages country, region and town scores weighted by population. [See the package benchmarks](#benchmarks).
+These results cover the 5 MB reverse map. Accuracy averages country, region and town matches weighted by population. [See the package benchmarks](#benchmarks).
 
 ## Get started
 
@@ -51,26 +51,26 @@ console.log(place?.name, place?.timezone) // Paris Europe/Paris
 
 ## Packages
 
-Each package installs separately. Sizes are compressed downloads for v0.0.2.
+Each package installs separately. Sizes are compressed npm downloads for v0.0.2. The SDK finds places and time zones. It doesn’t include a worldwide house-number index.
 
 | Package | Download | Use it for |
 | --- | ---: | --- |
 | [`@geocodelm/forward`](packages/forward/) | 4.95 MB | Find coordinates for cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
 | [`@geocodelm/reverse`](packages/reverse/) | 5.05 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with places and time zones. |
 | [`@geocodelm/autocomplete`](packages/autocomplete/) | 664 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
-| [`@geocodelm/data`](packages/data/) | 46.7 MB | Add [postcodes](#addresses-and-postcodes), small towns and landmarks to forward search with 250 country files. |
+| [`@geocodelm/data`](packages/data/) | 46.7 MB | Add [postcodes](#addresses-and-postcodes), small towns and landmarks to forward search with 250 country files and extra landmark files for India, Russia and the US. |
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
-## Street geocoding preview
+## Experimental street geocoding
 
-We’re testing a separate index that can find individual houses. The npm packages return places and time zones. They don’t include this street index.
+**Neither street prototype ships on npm.** The charts below use a [1.17 GB server index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export), including a 10 MB town dictionary. We also tested a [2.00 GB standalone map](evals/streets/RESULTS.md#one-file-for-offline-street-lookup) that reads up to 32 KB per lookup. Both sizes are files on disk. The 46.7 MB `@geocodelm/data` download is for place search.
 
-[![Speed and accuracy of geocodelm, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
+[![Speed and accuracy of the experimental geocodelm street index, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
 
 A match needs the right house number within 100 metres, even if the street name differs. The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
 
-We preloaded geocodelm’s index. On this Mac only one of Capillary’s four workers received requests, so its timing reflects that limitation.
+We preloaded geocodelm’s index and used four workers per server. On macOS we routed traffic to a separate port for each Capillary worker so all four handled requests.
 
 <details>
 <summary>Compare text and GPS separately</summary>

@@ -87,7 +87,7 @@
 
   function drawOverview() {
     document.getElementById("overview").insertAdjacentHTML("afterbegin", `
-    <p class="preview-label">Street geocoding preview</p>
+    <p class="preview-label">Experimental street geocoding</p>
     <div class="plot-header">
       <h2 id="plot-title">Speed vs. accuracy</h2>
       <div class="switch" role="group" aria-label="Benchmark metric">
@@ -96,7 +96,7 @@
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
-    <p class="fine">We tested an experimental street index against Capillary, Tachyon and Photon on the same M3 Max Mac. We preloaded geocodelm’s index. Only one of Capillary’s four workers received requests on macOS. The <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">npm packages</a> return places and time zones.</p>
+    <p class="fine">We tested four servers on the same M3 Max Mac with four workers each. We preloaded geocodelm’s <strong>1.17 GB street index</strong> and routed requests to all four Capillary workers. The <a href="https://github.com/CyrusNuevoDia/geocodelm#packages">npm packages</a> find places and time zones. They don’t include this index.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -115,7 +115,7 @@
     const [geo, capillary, tachyon, photon] = tests.matched.rows
     const series = [
       [geo, "#d94a12", [2.949, 3.507458]],
-      [capillary, "#8451a1", [131.899209, 5.268]],
+      [capillary, "#8451a1", [29.286292, 5.146167]],
       [tachyon, "#1766ae", [9.911875, 6.050333]],
       [photon, "#9a6800", [28.379333, 7.058916]],
     ]

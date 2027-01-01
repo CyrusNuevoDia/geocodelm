@@ -4,7 +4,7 @@ The 2 m combined files cleared 95% both ways on 1,000 areas with 24,698,240 mapp
 
 For a known neighborhood, use a complete file if it fits and a smaller disk around the point of interest otherwise. For a photo with ordinary GPS uncertainty, show a street before promising a house number. At 10 m of Gaussian error per axis, street agreement was 91.74% and house agreement was 48.27%.
 
-This is a local Node 24 research build. The [benchmarks page](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) charts the measured results. The npm packages, bundled town models and Workers still operate at place level. [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
+This is a local Node 24 research build. The [benchmarks page](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) charts the measured results. The [1.17 GB server index](#all-four-engines-on-the-same-address-export) in the comparison and the [2.00 GB offline map](#one-file-for-offline-street-lookup) are different experiments. Neither is part of the npm packages or Workers, which operate at place level. [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
 
 Paths to local experiment files are relative to `datasets/streets/scratch/`. The datasets, individual responses and supplementary trials stay on the research drive.
 
@@ -983,7 +983,7 @@ On the same M3 Max, each server had four workers. macOS could schedule the clien
 | Geocodelm, preloaded | 33,896 | 1,016,931 | 1.72 / 2.95 / 4.46 | 3.51 |
 | Geocodelm, on demand | 2,905 | 87,258 | 1.76 / 7.11 / 33.17 | 5.72 |
 | Tachyon 0.2.22 | 2,746 | 83,372 | 1.56 / 9.91 / 24.69 | 6.05 |
-| Capillary 0.14.0 | 393 | 11,834 | 3.04 / 131.90 / 393.55 | 5.27 |
+| Capillary 0.14.0, four ports | 1,513 | 45,456 | 1.57 / 29.29 / 105.42 | 5.15 |
 | Photon 1.3.0 | 342 | 10,269 | 4.34 / 28.38 / 45.22 | 7.06 |
 | Geocodelm, alternate preload | 33,915 | 1,017,488 | 1.70 / 2.92 / 4.40 | 3.53 |
 | Core, preloaded | 35,090 | 1,052,714 | 1.67 / 2.90 / 4.90 | 3.34 |
@@ -998,8 +998,19 @@ The Photon audit (`arm-matched/verify-photon.py`) sorted the original concurrent
 
 #### Capillary on Apple Silicon
 
-Capillary started four event loops. In each phase, **one loop handled every request** according to the per-loop counters in `planet.counters`, including warmups. Treat these as observations of this macOS server configuration. They don’t establish how fast Capillary can run with traffic balanced across four cores. The Linux VM results above measure a different setup.
+The original macOS run used one port with four independent `SO_REUSEPORT` listeners. Each loop opened a listener, but the counters showed that one loop handled every request in each phase. The receiving loop varied between starts. We reproduced this on the same Mac without Capillary or HTTP. In each of three trials we bound four TCP listeners to one loopback address and port with port reuse enabled. All 256 fresh connections went to the last listener in each trial. The original timing (393 successful searches/s at peak, 131.90 ms text p95, 5.27 ms GPS p95) measures one active loop. The table and charts use the four-loop rerun.
 
-We used [Capillary 0.14.0](https://github.com/IchoTolotos/capillary/tree/465404fc5d2526605c274a747388d5d0e9b80d72) with Blood 0.0.23 for macOS arm64. In a copy of `server.blood`, we replaced both Linux `/proc/self/exe` references with the local binary path `./capillary-local` and bound the listener to loopback (IPv4 address 2130706433). No search or ranking code changed. We built `capillary.server.main` in release mode and used the same 15,720,372,880-byte world index as on Linux (SHA-256 `0eedd80026209909f3d5d00445cb88bdb868b1e0a3d63b7201c41bae058ce55f`).
+We used [Capillary 0.14.0](https://github.com/IchoTolotos/capillary/tree/465404fc5d2526605c274a747388d5d0e9b80d72) with Blood 0.0.23 for macOS arm64. In a copy of `server.blood`, we replaced both Linux `/proc/self/exe` references with the local binary path `./capillary-local` and bound the listener to loopback (IPv4 address 2130706433). For the rerun we changed the port passed to `run_loop` from `port.to_u16()` to `(port + i).to_u16()` for loop indices 0 through 3. The four loops share one process and map. No search or ranking code changed. We built `capillary.server.main` in release mode and used the same 15,720,372,880-byte world index as on Linux (SHA-256 `0eedd80026209909f3d5d00445cb88bdb868b1e0a3d63b7201c41bae058ce55f`).
 
-Each phase started `./capillary-local WORLD 18745 4 STATE planet --no-warm` with a fresh state directory. We used the same native Go load client as Photon, `GOMAXPROCS=4`, seed 701 and the phases `quality`, `houses`, `peak16`, `sustained 200 180`. Across 12,000 text queries and 6,000 GPS points, all ordered coordinate and house-number triples matched the original Capillary replay. Timing, status, response hashes and score receipts are under `datasets/streets/scratch/cap-mac/<phase>/receipt.json` in the local benchmark archive.
+Each phase started `./capillary-local WORLD 18745 4 STATE planet --no-warm` with a fresh state directory. We used `GOMAXPROCS=4`, seed 701 and phases `quality`, `houses`, `peak16` and `sustained 200 180`. We changed only routing in the Go client used for Photon. It prepared four URLs per query before timing. Each fixed-count or scheduled request went to port `18745 + (request ID % 4)`. Each of the 16 peak clients kept its own connection to port `18745 + (client number % 4)`. There was no proxy. This measures explicit client-side distribution, which can queue work differently from a shared listener.
+
+We summed the little-endian search and reverse counters at offsets 0 and 8 in each 512-byte slot of `planet.counters`. Totals include warmups. Each worker received 9,000 timed text queries and 1,500 timed GPS queries.
+
+| Phase | Loop 0 | Loop 1 | Loop 2 | Loop 3 | Warmups included |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Text accuracy | 3,000 | 3,000 | 3,000 | 3,000 | 0 |
+| GPS | 1,550 | 1,550 | 1,550 | 1,550 | 200 |
+| Peak | 11,602 | 10,894 | 11,615 | 11,845 | 500 |
+| Sustained | 9,125 | 9,125 | 9,125 | 9,125 | 500 |
+
+All 12,000 text and 6,000 GPS accuracy responses matched the archived Capillary ranking by ordered coordinates and house numbers. No requests failed, dropped or returned incomplete results in the four-port rerun. Local receipts, counters and raw records live under `datasets/streets/scratch/cap-four/<phase>/`. The original shared-port results remain under `cap-mac/`.

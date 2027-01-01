@@ -2,6 +2,8 @@
 
 This is a Node 24 experiment. It leaves the published geocodelm packages, their town models and the Workers unchanged. [Results](RESULTS.md) explains what the numbers measure. [The audit](GOAL.md) defines which claims the evidence can support.
 
+The [matched server comparison](RESULTS.md#all-four-engines-on-the-same-address-export) uses 1.17 GB on disk, including the town dictionary. The [standalone offline map](RESULTS.md#one-file-for-offline-street-lookup) uses 2.00 GB. Both are experimental. The 46.7 MB `@geocodelm/data` package contains country and landmark files for place search.
+
 A local `.gca` download answers both directions by itself. It assumes the caller knows the area. The worldwide index accepts unstructured text or coordinates with no area hint. It can also build a local download around a named place or inside an arbitrary rectangle, so a new place doesn't need a municipal polygon or an entry in the evaluation roster.
 
 For a **32 KB limit per lookup**, the [block index](#cold-address-lookups) accepts a full address or a coordinate pair and returns a reusable neighborhood. The limit is 32,000 bytes of requested data including the directory. The viewer, HTTP headers and backing database have separate costs. A street search can run out of budget and return no answer.

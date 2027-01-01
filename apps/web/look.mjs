@@ -43,12 +43,13 @@ async function verifyMascot(page) {
 async function verifyOverview(page, width) {
   const overview = page.locator("#overview")
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
+  assert.match(await overview.innerText(), /experimental street geocoding.*1\.17 GB.*npm packages/is)
   const first = overview.locator("tbody tr").first()
   assert.match(await first.innerText(), /99\.29%\s+3\.23 ms/)
   for (const [name, score, lastTick, capillaryTime] of [
-    ["Text", "99.04%", 256, "131.90 ms"],
-    ["GPS", "99.55%", 8, "5.27 ms"],
-    ["Composite", "99.29%", 128, "68.58 ms"],
+    ["Text", "99.04%", 32, "29.29 ms"],
+    ["GPS", "99.55%", 8, "5.15 ms"],
+    ["Composite", "99.29%", 32, "17.22 ms"],
   ]) {
     await overview.getByRole("button", { name, exact: true }).click()
     assert.equal(await first.locator("td").first().innerText(), score)
@@ -114,6 +115,7 @@ async function verifyLaunch(origin, width) {
     assert.equal(await demo.locator("[aria-pressed=true]").innerText(), "Address → GPS")
     assert.match(await demo.innerText(), /Chiyoda[\s\S]*35\.\d+, 139\.\d+/)
     assert.equal(await page.locator("nav a[href='benchmarks.html']").isVisible(), true)
+    assert.match(await page.locator("#result").innerText(), /Area centre/)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
     await page.locator(".primary").click()
     await page.context().setOffline(true)
@@ -391,9 +393,8 @@ async function verifyHow(base, width, colorScheme, source) {
     assert.equal(await page.locator("#theme").getAttribute("aria-pressed"), String(colorScheme === "dark"))
     if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
     await verifyMascot(page)
-    await page.click("#zoom")
-    assert.match(await text("#scale-label"), /less than one pixel/)
-    await page.click("#zoom")
+    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["664 KB", "5.05 MB", "4.95 MB", "46.7 MB"])
+    assert.match(await text("#size"), /1\.17 GB.*2\.00 GB.*Neither ships on npm/s)
     for (const [query, place, zone] of [
       ["75008 (FR)", "Paris", "Europe/Paris"], ["Eiffel Tower", "Eiffel Tower", "Europe/Paris"],
       ["Audi 80331", "No place", "No time zone"], ["Springfield, MI", "Michigan", "America/Detroit"],

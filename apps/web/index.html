@@ -165,7 +165,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       <div><dt>Accurate</dt><dd><strong>99.7%</strong>Reverse accuracy</dd></div>
       <div><dt>Free</dt><dd><strong>$0</strong>Per million local lookups</dd></div>
     </dl>
-    <p>Accuracy averages country, region and town scores weighted by population. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the tests →</a></p>
+    <p>We tested the 5 MB reverse map. Accuracy averages country, region and town matches weighted by population. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the tests →</a></p>
   </section>
   <section class="wrap split" id="try">
     <div class="intro">
@@ -266,7 +266,7 @@ async function lookup() {
     examples[exampleIndex][2] = forward ? JSON.stringify(query) : [lat, lng].join(', ')
     showExample(exampleIndex)
     lastHit = hit
-    const coordinates = hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4)
+    const coordinates = 'Area centre · ' + hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4)
     display(hit.formatted, [forward && coordinates, hit.timezone].filter(Boolean).join(' · '))
   } catch {
     if (client) return display('Couldn’t find that place', 'Check your input and try again.')
@@ -302,7 +302,7 @@ const examples = [
   ['forward', 'geocode', '"Tokyo"', 'Find a city, region or country. The coordinates mark the surrounding area when you enter a street address.'],
   ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Get a place and time zone from GPS. This package uses the 5 MB map. The demo above uses the smaller 2 MB map.'],
   ['autocomplete', 'suggest', '"Tokoy"', 'Search 35,153 places and landmarks, even with a typo.'],
-  ['forward', 'geocode', '"75008", { country: "FR" }', 'Add local data for postcodes, small towns and landmarks. Give bare postcodes a country hint.'],
+  ['forward', 'geocode', '"75008", { country: "FR" }', 'The optional 46.7 MB download adds postcodes, small towns and landmarks. It won’t pinpoint a front door. Give bare postcodes a country hint.'],
 ]
 const commands = document.querySelectorAll('.commands button')
 const copy = $('#copy')

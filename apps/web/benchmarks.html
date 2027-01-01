@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geocoding benchmarks · geocodelm</title>
-<meta name="description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how fast each engine responds and how often its first result matches.">
+<meta name="description" content="Compare geocodelm’s experimental 1.17 GB street index with Capillary, Tachyon and Photon on public address queries. The npm packages cover place-level lookups.">
 <meta property="og:title" content="Geocoding benchmarks · geocodelm">
-<meta property="og:description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how fast each engine responds and how often its first result matches.">
+<meta property="og:description" content="Compare geocodelm’s experimental 1.17 GB street index with Capillary, Tachyon and Photon on public address queries. The npm packages cover place-level lookups.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -91,7 +91,7 @@ footer{border-top:1px solid var(--rule)}
   </nav>
   <div class="wrap banner">
     <h1>Benchmarks.</h1>
-    <p>How close can we get to the right front door? Compare four geocoders on the same worldwide address data.</p>
+    <p>How often does our experimental street index find the right house number within 100 metres?</p>
     <img src="mascot.svg" alt="">
   </div>
 </header>
@@ -139,7 +139,8 @@ footer{border-top:1px solid var(--rule)}
       <summary>Index sizes on disk</summary>
       <div class="split">
         <div class="fine">
-          <p>We counted the files each engine serves from the same address export. Geocodelm’s total includes its 10 MB town dictionary. Photon’s includes its OpenSearch database.</p>
+          <p>We counted files on disk for the same address export. Geocodelm’s 1.17 GB includes a 10 MB town dictionary. Photon’s total includes OpenSearch.</p>
+          <p>Our separate <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#one-file-for-offline-street-lookup">2.00 GB offline map</a> uses a different format. Neither street index ships in the 46.7 MB <code>@geocodelm/data</code> package.</p>
           <p>Each engine keeps different fields and supports different searches. These sizes exclude the original export, application code and working memory.</p>
         </div>
         <table class="data">
@@ -158,9 +159,9 @@ footer{border-top:1px solid var(--rule)}
       <summary>Lookup speed on macOS</summary>
       <div class="split">
         <div>
-          <p class="fine">We replayed Capillary’s queries on an Apple M3 Max with four workers per server. We preloaded geocodelm’s map. Capillary started four workers, but its counters showed that one handled every request in each run. <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#native-macos-over-http">Read the test notes ↗</a></p>
+          <p class="fine">We replayed Capillary’s queries on an Apple M3 Max with four workers per server. We preloaded geocodelm’s map. On macOS a shared port sent every request to one Capillary worker. We gave each worker its own port and verified that each handled 9,000 timed searches. <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#native-macos-over-http">Read the test notes ↗</a></p>
           <p class="fine">Peak counts successful searches per second with 16 requests in flight for 30 seconds. We measured p95 separately at 200 searches per second. It’s how long 95% of requests took, including queue time. Each server answered all 36,000 scheduled requests.</p>
-          <p class="fine">Each server ran once. We excluded 947 busy responses from Tachyon’s peak throughput.</p>
+          <p class="fine">The table shows one timed run per configuration. We excluded 947 busy responses from Tachyon’s peak throughput.</p>
         </div>
         <div>
           <table class="data" id="macos">
@@ -169,11 +170,11 @@ footer{border-top:1px solid var(--rule)}
             <tbody>
               <tr><th scope="row">geocodelm</th><td>33,896</td><td>2.95 ms</td></tr>
               <tr><th scope="row">Tachyon</th><td>2,746</td><td>9.91 ms</td></tr>
-              <tr><th scope="row">Capillary</th><td>393</td><td>131.90 ms</td></tr>
+              <tr><th scope="row">Capillary</th><td>1,513</td><td>29.29 ms</td></tr>
               <tr><th scope="row">Photon</th><td>342</td><td>28.38 ms</td></tr>
             </tbody>
           </table>
-          <p class="fine">We also sent 6,000 GPS lookups at 100 per second. The p95 was 3.51 ms for geocodelm, 5.27 ms for Capillary, 6.05 ms for Tachyon and 7.06 ms for Photon.</p>
+          <p class="fine">We also sent 6,000 GPS lookups at 100 per second. The p95 was 3.51 ms for geocodelm, 5.15 ms for Capillary, 6.05 ms for Tachyon and 7.06 ms for Photon.</p>
         </div>
       </div>
     </details>
