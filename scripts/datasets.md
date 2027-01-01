@@ -1,8 +1,8 @@
 # Public map downloads
 
-The [v1 manifest](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/manifest.json) lists the experimental reader, country files and house index. Every public key starts with `v1/`. A new layout gets its own root such as `v2/`, so the current reader can keep using the same offsets and checksums.
+The [v2 reader](https://data.geocodelm.cyrusnewday.com/v2/manifest.json) looks up streets over HTTPS. Its street index and startup files live under `v2/`. It reads coordinates from the [v1 house archive](https://data.geocodelm.cyrusnewday.com/v1/manifest.json), so the same offline download still works. Country files also stay under `v1/`.
 
-The client reads directly from Cloudflare R2 over HTTPS. No Worker or Cloudflare login is required. Cloudflare [rate-limits the development hostname](https://developers.cloudflare.com/r2/platform/limits/#rate-limiting-on-managed-public-buckets-through-r2dev). Use the offline download for sustained traffic.
+Cloudflare serves the files directly from R2 through its cache. You don’t need a Worker, a Cloudflare account or an API key.
 
 ## Read houses on demand
 
@@ -14,7 +14,9 @@ node evals/streets/on-demand/lookup.mjs "10 Downing Street, London"
 node evals/streets/on-demand/lookup.mjs 51.5034937 -0.1276938
 ```
 
-The first GPS lookup downloads a 4.72 MB directory. Text search uses a 21.99 MB directory that also supports GPS. Each directory is checked by SHA-256 and cached under `datasets/v1/cache/`. The reader fetches additional compressed pages with HTTP Range and keeps recently decoded pages in memory.
+Opening the reader takes one GET for a **3.68 MB** directory, or **2.94 MB** for GPS alone. The reader checks the SHA-256 digest and keeps a copy under `datasets/v2/cache/`. Street names, house numbers and references to coordinates are grouped together, so a typical lookup reads one street block and one coordinate page.
+
+Ambiguous addresses and town searches can trigger a separate **9.98 MB** dictionary download. A broad street prefix can load a **2.93 MB** index organized by house number. Both are cached on disk after the first use. The other pages stay in memory for the lifetime of the reader.
 
 For multiple queries, reuse one instance. Pass `{ reverseOnly: true }` to `open` for the smaller GPS directory. A query returns an array ordered by rank. Coordinates use latitude followed by longitude.
 
@@ -30,6 +32,8 @@ try {
   db.close()
 }
 ```
+
+For a strict limit, use `await open({ maxRequests: 3 })`. The limit counts HTTP GETs for each lookup after opening, including any extra dictionary download. If the reader needs a fourth request, the lookup rejects with `error.code === "REQUEST_LIMIT"`. The default allows extra reads to preserve the result. For sustained batch work, use the offline index.
 
 The search runs locally. R2 receives the requested byte ranges, which can reveal which areas you’re looking up. Use offline mode to keep reads on your device. Very broad prefixes can hit the reader’s page limit. See [the comparison](../evals/streets/RESULTS.md#reading-house-data-on-demand).
 
@@ -54,8 +58,8 @@ export GEOCODELM_DATA="$PWD/datasets/v1/countries"
 bun run geocodelm geocode 75008 --country=FR --json
 ```
 
-The [country archive](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/countries/countries.tar) contains 46,680,466 bytes of Brotli data under `br/`. Individual files are also available, for example [FR.bin](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/countries/FR.bin). The [manifest](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/countries/manifest.json) lists their archive paths and checksums. The SDK’s `baseUrl` and Worker R2 binding expect a [complete asset export](../README.md#hosting-assets).
+The [country archive](https://data.geocodelm.cyrusnewday.com/v1/countries/countries.tar) contains 46,680,466 bytes of Brotli data under `br/`. Individual files are also available, for example [FR.bin](https://data.geocodelm.cyrusnewday.com/v1/countries/FR.bin). The [manifest](https://data.geocodelm.cyrusnewday.com/v1/countries/manifest.json) lists their archive paths and checksums. The SDK’s `baseUrl` and Worker R2 binding expect a [complete asset export](../README.md#hosting-assets).
 
 ## Data credits
 
-The [download notice](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/NOTICE.txt) covers the derivative address database, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Photon](https://download1.graphhopper.com/public/), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The town and country files adapt [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Wikidata and QRank contribute CC0 data. The reader code is MIT licensed.
+The [download notice](https://data.geocodelm.cyrusnewday.com/v1/NOTICE.txt) covers the derivative address database, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Photon](https://download1.graphhopper.com/public/), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The town and country files adapt [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Wikidata and QRank contribute CC0 data. The reader code is MIT licensed.

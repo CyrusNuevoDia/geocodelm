@@ -65,7 +65,7 @@ Bun and Node read installed files from disk. For browsers and Cloudflare Workers
 
 ## Experimental street geocoding
 
-The [experimental Node reader](scripts/datasets.md#read-houses-on-demand) loads data on demand over HTTPS. You can download the entire index for offline use.
+The [experimental Node reader](scripts/datasets.md#read-houses-on-demand) starts with 3.68 MB for address search or 2.94 MB for GPS alone. It reads additional pages over HTTPS. In a [local replay](evals/streets/RESULTS.md#reading-house-data-on-demand), the median lookup needed two GETs. Ambiguous searches can download a separate 9.98 MB town dictionary.
 
 The [1.17 GB house index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) works offline and powers the server comparison below. It includes a 10 MB town dictionary. The experimental reader peaked at **320 MiB** in one Node process reading from disk. The preloaded four-worker server peaked at **4.79 GiB**. Neither the index nor its reader ships on npm.
 

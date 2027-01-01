@@ -999,38 +999,44 @@ Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked
 
 ### Reading house data on demand
 
-We timed the [experimental Node reader](../../scripts/datasets.md#read-houses-on-demand) on one M3 Max using direct HTTPS requests to [public R2](https://pub-36226e4f2ba84972b42cd547c6ae88b4.r2.dev/v1/manifest.json). The parallel reader requests independent street, routing and coordinate pages together and merges ranges separated by up to 4 KiB. Both readers used the same v1 data. All 50 complete addresses and 50 GPS points returned the same ordered results as the local index, including empty results. Agreement measures whether changing the reader alters results. A shared result can still be wrong.
+The [v2 reader](../../scripts/datasets.md#read-houses-on-demand) needed a median of two GETs in each direction. Opening it takes one additional GET for a 3.68 MB directory with both directions enabled, or 2.94 MB for GPS alone. Both readers search the same [v1 house archive](https://data.geocodelm.cyrusnewday.com/v1/houses/manifest.json).
 
-| Lookup | Reader | Median | p95 | Median GETs | Median payload bytes |
+**Live HTTPS results.** We ran v1 and v2 against [the same Cloudflare hostname](https://data.geocodelm.cyrusnewday.com/v2/manifest.json) on an M3 Max with Node 24.22.1. All 50 complete addresses and 50 GPS points matched the offline reader’s ordered results, including empty results. This measures whether the reader preserves results. A shared result can still be wrong.
+
+| Lookup | Reader | Median / p95 GETs | At most 3 GETs | Median payload | Median / p95 latency |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Address → GPS | Original | 862 ms | 1,478 ms | 10 | 28,453 |
-| Address → GPS | Parallel | 191 ms | 320 ms | 6 | 26,552 |
-| Address → GPS | Local disk | 1.905 ms | 4.169 ms | 0 | 0 |
-| GPS → address | Original | 235 ms | 670 ms | 5 | 17,397 |
-| GPS → address | Parallel | 155 ms | 264 ms | 3 | 11,320 |
-| GPS → address | Local disk | 1.036 ms | 3.164 ms | 0 | 0 |
+| Address → GPS | v1 | 6 / 10 | 0 of 50 | 26,404 B | 105 / 201 ms |
+| Address → GPS | v2 | 2 / 4 | 47 of 50 | 15,647 B | 79 / 209 ms |
+| GPS → address | v1 | 2 / 4 | 42 of 50 | 11,508 B | 91 / 267 ms |
+| GPS → address | v2 | 2 / 4 | 42 of 50 | 11,508 B | 99 / 199 ms |
 
-**Startup is separate.** The parallel reader fetched one 21.99 MB directory for both directions in 1.18 s, or one 4.72 MB directory for GPS alone in 0.26 s. Reopening from the verified disk cache took 524 ms and 29 ms respectively. Each startup was measured once. Immediate repeats used zero GETs and took a median 0.377 ms for text and 0.096 ms for GPS.
+The biggest savings were in address searches. The new 313.5 MB street index stays on R2. It groups each street’s name, house numbers and pointers to coordinate pages together. A compact list of valid number formats skips impossible interpretations of the input. City boundaries in the page index rule out distant pages. GPS uses the same coordinate pages as before, so its request count was unchanged on this sample.
 
-**How we measured.** We sorted the [public Capillary queries](README.md#blind-replays) by a fixed hash and used positions 51–100 in each direction, reserving the first 50 for tuning. Node 24.22.1 timed one lookup at a time with the reader open, retaining its page cache. We alternated which HTTP reader ran first and checked each response and its immediate repeat against disk. The table shows first attempts only, with nearest-rank percentiles. Network conditions and [r2.dev rate limits](https://developers.cloudflare.com/r2/platform/limits/#rate-limiting-on-managed-public-buckets-through-r2dev) affect these timings.
+**Opening the reader.** A fresh local cache took 636 ms for both directions or 274 ms for GPS alone. Reopening from disk took 487 ms and 188 ms respectively. Each startup was measured once. v1 fetched 21.99 MB and 4.72 MB respectively. The new directory compresses differences between offsets and shared prefixes in place names and postcodes.
 
-**Larger local replay.** We replayed the parallel reader’s byte requests against a local copy of the archive. All 4,363 complete addresses and 6,000 GPS points matched the offline first result. The p95 was two sequential rounds in both directions. Payloads exclude headers and startup.
+A town search, an ambiguous match or a miss can still fetch the 9.98 MB town dictionary. One live address did so, bringing that lookup to 10 MB and 618 ms. Broad prefixes can fetch a separate 2.93 MB number index. The reader caches both on disk. Immediate repeats across the live sample took zero GETs.
 
-| Input | Median / p95 GETs | Median / p95 bytes | At most 32,000 bytes |
-| --- | ---: | ---: | ---: |
-| Complete addresses | 6 / 10 | 26,028 / 47,448 | 75.0% |
-| GPS points | 2 / 3 | 10,713 / 20,199 | 98.8% |
+**Larger local replay.** We served the same ranges from local files and kept each reader open in corpus order. The default reader matched every offline result across both panels. Startup and HTTP headers are excluded.
 
-On a separate set of 12,000 mixed text queries, 11,999 matched the offline result. One broad prefix exceeded the reader’s 256-page limit. The original reader exceeded it seven times.
+| Input | Median / p95 GETs | At most 3 GETs | Median / p95 payload | Largest GET count |
+| --- | ---: | ---: | ---: | ---: |
+| 4,363 complete addresses | 2 / 4 | 4,085 (93.6%) | 14,359 / 36,443 B | 21 |
+| 6,000 GPS points | 2 / 3 | 5,774 (96.2%) | 10,713 / 20,199 B | 7 |
 
-To reproduce the HTTPS test from the repository root, start with an empty `datasets/v1/cache/` for cold startup. The two Python commands use the same pinned public corpus as the [blind replays](README.md#blind-replays).
+With `maxRequests: 3`, 4,083 addresses and 5,769 GPS lookups completed and matched disk. The other 280 addresses and 231 GPS lookups raised `REQUEST_LIMIT`. Skipping those reads changes the pages available for subsequent lookups, so the counts differ slightly from the uncapped run.
+
+The separate 12,000-query mixed panel includes short prefixes. With no request cap, 11,999 matched disk and one exceeded the page limit. One successful search used 395 GETs. Use a request limit or the offline download for broad searches.
+
+**Reproduce the live comparison.** We sorted public Capillary queries by a fixed hash and selected positions 101–150 per direction. Each reader retained its page cache. We alternated which HTTP reader ran first, ran one query at a time, and compared each response and repeat with disk. The table uses the first attempt for each input and nearest-rank percentiles. The Cloudflare cache was already in use. Network and edge cache state affect the timings.
+
+Start with an empty `datasets/v2/cache/` for cold startup. Run these commands from the repository root using the [pinned replay inputs](README.md#blind-replays).
 
 ```sh
 bash scripts/restore-dataset.sh reader
 bash scripts/restore-dataset.sh houses
 uv run --no-project --with orjson --with zstandard python evals/streets/rivals.py prepare
-uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v1/panel.jsonl
-node evals/streets/on-demand/bench.mjs datasets/v1/panel.jsonl > datasets/v1/timings.jsonl
+uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v2/panel.jsonl
+node evals/streets/on-demand/bench.mjs datasets/v2/panel.jsonl > datasets/v2/timings.jsonl
 ```
 
 ### Native macOS over HTTP
