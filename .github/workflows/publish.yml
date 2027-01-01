@@ -27,4 +27,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - run: just build
       - run: just eval-integrity typecheck test
-      - run: bunx changeset publish --no-git-tag
+      - run: bunx changeset pack --out-dir "$RUNNER_TEMP/release"
+      - run: node scripts/smoke.ts --from-pack-dir "$RUNNER_TEMP/release"
+      - run: bunx changeset publish --from-pack-dir "$RUNNER_TEMP/release" --no-git-tag

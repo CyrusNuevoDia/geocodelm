@@ -1,7 +1,7 @@
 // node scripts/smoke.ts
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -55,11 +55,21 @@ function sharedChunks(dir: string) {
 
 function pack(name: Name) {
   const cwd = join(root, "packages", name)
-  const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"))
   const file = execFileSync("bun", ["pm", "pack", "--destination", consumer, "--ignore-scripts", "--quiet"],
     { cwd, env, encoding: "utf8" }).trim().split("\n").pop()!
+  return verifyTarball(name, file)
+}
+
+function verifyTarball(name: Name, file: string) {
+  const cwd = join(root, "packages", name)
+  const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"))
   const bytes = statSync(file).size
   assert.equal(pkg.name, "@geocodelm/" + name)
+  const packed = JSON.parse(execFileSync("tar", ["-xOzf", file, "package/package.json"], { encoding: "utf8" }))
+  assert.equal(packed.name, pkg.name)
+  assert.equal(packed.version, pkg.version)
+  assert.equal(packed.publishConfig.access, "public")
+  assert(!packed.private)
   const entries = execFileSync("tar", ["-tzf", file], { encoding: "utf8" }).trim().split("\n")
   console.log(`${pkg.name} · ${bytes} bytes · ${entries.length} files`)
   assert.ok(bytes <= budgets[name], `${name} exceeds ${budgets[name]} bytes`)
@@ -96,9 +106,28 @@ globalThis.fetch = () => assert.fail("Unexpected network request")
   }
 }
 
-try {
-  assert.equal(JSON.parse(readFileSync(join(dist, "package.json"), "utf8")).private, true)
-  assert.equal(countries.length, 250)
+function checkRelease(dir: string) {
+  const { plan } = JSON.parse(readFileSync(join(dir, "publish-plan.json"), "utf8"))
+  const workspaces = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).workspaces
+  const packages = globSync(workspaces.map((pattern: string) => pattern + "/package.json"), { cwd: root })
+    .map(file => JSON.parse(readFileSync(join(root, file), "utf8")))
+    .filter(pkg => !pkg.private)
+  const names = new Map(Object.keys(budgets).map(name => ["@geocodelm/" + name, name as Name]))
+  assert.deepEqual(packages.map(pkg => pkg.name).sort(), [...names.keys()].sort())
+  const { version } = packages[0]
+  for (const pkg of packages) assert.equal(pkg.version, version)
+  // A retry after a partial publish includes only the packages still missing on npm.
+  for (const release of plan.flat()) {
+    if (release.kind !== "publish") continue
+    const name = names.get(release.name)
+    assert(name, "Unexpected public package: " + release.name)
+    assert.equal(release.version, version)
+    assert.equal(release.access, "public")
+    verifyTarball(name, join(dir, release.tarball.path))
+  }
+}
+
+function smoke() {
   writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }))
   const autocomplete = pack("autocomplete"), reverse = pack("reverse"), forward = pack("forward"), data = pack("data")
   unpack(forward)
@@ -394,6 +423,13 @@ console.log(highlights, point?.timezone, results, status, zone, countries.length
     execFileSync(process.execPath, [probe, dist, "--worker-only", "--smoke", ...flags], { stdio: "inherit" })
   }
   console.log("Single and split workspace Workers passed")
+}
+
+try {
+  assert.equal(JSON.parse(readFileSync(join(dist, "package.json"), "utf8")).private, true)
+  assert.equal(countries.length, 250)
+  if (process.argv[2] === "--from-pack-dir") checkRelease(process.argv[3])
+  else smoke()
 } finally {
   rmSync(consumer, { recursive: true, force: true })
 }
