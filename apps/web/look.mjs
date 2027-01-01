@@ -152,6 +152,16 @@ async function verifyOverview(page, width) {
     assert.equal(await markers.locator("b").innerText(), "geocodelm")
     const capillary = overview.locator("tbody tr").filter({ hasText: "Capillary" })
     assert.equal(await capillary.locator("td").last().innerText(), capillaryTime)
+    const image = name === "Composite" ? "composite.svg" : "directions.svg"
+    const svg = await readFile(new URL("../../evals/streets/" + image, import.meta.url), "utf8")
+    const labels = await page.evaluate(source => {
+      const chart = new DOMParser().parseFromString(source, "image/svg+xml")
+      return [...chart.querySelectorAll("text")].map(label => label.textContent).join(" ")
+    }, svg)
+    for (const row of await overview.locator("tbody tr").all()) {
+      const values = (await row.locator("th, td").allTextContents()).join(" ")
+      assert.ok(labels.includes(values), image + " is missing " + values)
+    }
     const positions = await markers.evaluateAll(points => points.map(point => point.getBoundingClientRect().x))
     const times = (await overview.locator("tbody td:last-child").allTextContents()).map(parseFloat)
     const order = values => values.map((_, i) => i).sort((a, b) => values[a] - values[b])

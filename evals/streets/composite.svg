@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" role="img" aria-labelledby="title desc">
+<title id="title">Speed vs. accuracy</title>
+<desc id="desc">geocodelm 99.29% at 3.23 ms, Capillary 98.96% at 68.58 ms, Tachyon 98.27% at 7.98 ms, Photon 98.06% at 17.72 ms.</desc>
+<rect width="900" height="390" rx="20" fill="#fffbef"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#0c3032">
+<text x="26" y="36" text-anchor="start" font-size="24" font-weight="700" fill="#0c3032">Speed vs. accuracy</text>
+<text x="26" y="63" text-anchor="start" font-size="16" font-weight="400" fill="#3b6059">First result correct ↑  ·  Equal weight for text and GPS  ·  Mac with M3 Max</text>
+<rect x="78" y="91" width="193.0" height="110.0" fill="#c6ebd1"/>
+<text x="78" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">2</text>
+<text x="142.333" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">4</text>
+<text x="206.667" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">8</text>
+<text x="271" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">16</text>
+<text x="335.333" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">32</text>
+<text x="399.667" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">64</text>
+<text x="464" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">128</text>
+<text x="68" y="96" text-anchor="end" font-size="15" font-weight="400" fill="#0c3032">100%</text>
+<text x="68" y="151" text-anchor="end" font-size="15" font-weight="400" fill="#0c3032">99.5%</text>
+<text x="68" y="206" text-anchor="end" font-size="15" font-weight="400" fill="#0c3032">99%</text>
+<text x="68" y="261" text-anchor="end" font-size="15" font-weight="400" fill="#0c3032">98.5%</text>
+<text x="68" y="316" text-anchor="end" font-size="15" font-weight="400" fill="#0c3032">98%</text>
+<path d="M78 91v220M142.333 91v220M206.667 91v220M271 91v220M335.333 91v220M399.667 91v220M464 91v220M78 91h386M78 146h386M78 201h386M78 256h386M78 311h386" fill="none" stroke="#c2d3c5"/>
+<text x="271" y="361" text-anchor="middle" font-size="16" font-weight="700" fill="#0c3032">← Faster · Response time (ms)</text>
+<text x="523" y="103" text-anchor="start" font-size="16" font-weight="700" fill="#0c3032">Geocoder</text>
+<text x="766" y="103" text-anchor="end" font-size="16" font-weight="700" fill="#0c3032">Accuracy</text>
+<text x="870" y="103" text-anchor="end" font-size="16" font-weight="700" fill="#0c3032">Time</text>
+<circle cx="122.44" cy="168.70" r="8" fill="#d94a12" stroke="#fffbef" stroke-width="2"/>
+<text x="122.438" y="195.695" text-anchor="middle" font-size="16" font-weight="700" fill="#8f300b">geocodelm</text>
+<path d="M510 115h360" stroke="#c2d3c5"/>
+<circle cx="527.00" cy="139.00" r="8" fill="#d94a12" stroke="#fffbef" stroke-width="2"/>
+<text x="543" y="145" text-anchor="start" font-size="17" font-weight="700" fill="#0c3032">geocodelm</text>
+<text x="766" y="145" text-anchor="end" font-size="17" font-weight="700" fill="#0c3032">99.29%</text>
+<text x="870" y="145" text-anchor="end" font-size="17" font-weight="700" fill="#0c3032">3.23 ms</text>
+<circle cx="406.09" cy="205.25" r="8" fill="#8451a1" stroke="#fffbef" stroke-width="2"/>
+<path d="M510 164h360" stroke="#c2d3c5"/>
+<circle cx="527.00" cy="188.00" r="8" fill="#8451a1" stroke="#fffbef" stroke-width="2"/>
+<text x="543" y="194" text-anchor="start" font-size="17" font-weight="400" fill="#0c3032">Capillary</text>
+<text x="766" y="194" text-anchor="end" font-size="17" font-weight="400" fill="#0c3032">98.96%</text>
+<text x="870" y="194" text-anchor="end" font-size="17" font-weight="400" fill="#0c3032">68.58 ms</text>
+<circle cx="206.45" cy="281.57" r="8" fill="#1766ae" stroke="#fffbef" stroke-width="2"/>
+<path d="M510 213h360" stroke="#c2d3c5"/>
+<circle cx="527.00" cy="237.00" r="8" fill="#1766ae" stroke="#fffbef" stroke-width="2"/>
+<text x="543" y="243" text-anchor="start" font-size="17" font-weight="400" fill="#0c3032">Tachyon</text>
+<text x="766" y="243" text-anchor="end" font-size="17" font-weight="400" fill="#0c3032">98.27%</text>
+<text x="870" y="243" text-anchor="end" font-size="17" font-weight="400" fill="#0c3032">7.98 ms</text>
+<circle cx="280.47" cy="304.15" r="8" fill="#9a6800" stroke="#fffbef" stroke-width="2"/>
+<path d="M510 262h360" stroke="#c2d3c5"/>
+<circle cx="527.00" cy="286.00" r="8" fill="#9a6800" stroke="#fffbef" stroke-width="2"/>
+<text x="543" y="292" text-anchor="start" font-size="17" font-weight="400" fill="#0c3032">Photon</text>
+<text x="766" y="292" text-anchor="end" font-size="17" font-weight="400" fill="#0c3032">98.06%</text>
+<text x="870" y="292" text-anchor="end" font-size="17" font-weight="400" fill="#0c3032">17.72 ms</text>
+</g>
+</svg>

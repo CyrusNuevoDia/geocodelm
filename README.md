@@ -1,14 +1,42 @@
+<a href="https://cyrusnuevodia.github.io/geocodelm/"><img align="right" width="150" src="apps/web/mascot.svg" alt="Pip the geocodelm fox reading a trail map"></a>
+
 # geocodelm
 
-[![geocodelm — Geocoding, even offline. Pip the fox reads a trail map in the mountains.](https://cyrusnuevodia.github.io/geocodelm/share.png)](https://cyrusnuevodia.github.io/geocodelm/)
+## Geocoding without an API key.
 
-**geocodelm is an open-source JavaScript SDK for offline geocoding.** Turn a GPS point into a place and time zone, find coordinates for a town or postcode, or suggest places as someone types. Once the data is on the device, lookups run locally without an API key.
+**Fast, accurate, and free.** Turn GPS coordinates into cities, enrich CRM contacts with time zones, and put places on a map. All on your device, with no per-lookup fees.
 
-[Try it offline](https://cyrusnuevodia.github.io/geocodelm/#try) · [Watch the 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) · [Open the playground](https://cyrusnuevodia.github.io/geocodelm/playground.html) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html) · [Benchmarks](#benchmarks) · [Development](#development)
+[Try it live](https://cyrusnuevodia.github.io/geocodelm/#try) · [Watch the 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
+
+| Fast | Accurate | Free |
+| :---: | :---: | :---: |
+| **0.008 ms** | **99.7%** | **$0** |
+| Reverse lookup at p95 | Reverse accuracy | Per million local lookups |
+
+Accuracy averages country, region and town scores weighted by population. [See the package benchmarks](#benchmarks).
 
 ## Get started
 
-To label a photo from its GPS coordinates, install the reverse geocoder. The package includes the world map, so Bun and Node can run this example offline after installation.
+[Try a lookup](https://cyrusnuevodia.github.io/geocodelm/#try) or [drop a photo or contact list into the playground](https://cyrusnuevodia.github.io/geocodelm/playground.html). The examples below run locally in Bun or Node.
+
+### Address → GPS
+
+If you’re reaching for Google Maps to put a town on a map, start with the forward package. When you enter a street address, the coordinates mark the surrounding city, district or postcode. For delivery points, [configure an external fallback](#smart-hybrid).
+
+```sh
+bun add @geocodelm/forward
+```
+
+```ts
+import { geocode } from "@geocodelm/forward"
+
+const place = await geocode("1-1 Chiyoda, Tokyo, Japan")
+console.log(place?.lat, place?.lng, place?.timezone)
+```
+
+### GPS → Place
+
+Use the reverse package to label a photo from its GPS coordinates. The npm package includes a 5 MB map. The browser demo uses a smaller 2 MB map.
 
 ```sh
 bun add @geocodelm/reverse
@@ -21,22 +49,39 @@ const place = await reverseGeocode(48.8566, 2.3522)
 console.log(place?.name, place?.timezone) // Paris Europe/Paris
 ```
 
-Try the same lookup [in your browser](https://cyrusnuevodia.github.io/geocodelm/#try). Wait for **Ready offline**, disconnect, select **GPS → Place**, then enter `48.8566, 2.3522`. The page uses a smaller 2 MB map. The npm package ships the 5 MB map.
-
 ## Packages
 
-Install only what you need. The forward geocoder works on its own for major places and automatically uses the optional data package in Bun and Node.
+Each package installs separately. Sizes are compressed downloads for v0.0.2.
 
-| Package | Approx. tarball | Use it for |
+| Package | Download | Use it for |
 | --- | ---: | --- |
-| [`@geocodelm/forward`](packages/forward/) | 4.94 MB | Search free text and structured addresses, process batches, or run the CLI. The bundled world model covers major places in pure JavaScript. |
-| [`@geocodelm/data`](packages/data/) | 46.7 MB | Add smaller towns, postcodes and landmarks to forward search. Includes 250 country files and separate landmark files for India, Russia and the US. |
-| [`@geocodelm/reverse`](packages/reverse/) | 5.04 MB | Look up the place and IANA timezone for GPS coordinates using an offline WASM map. |
-| [`@geocodelm/autocomplete`](packages/autocomplete/) | 660 KB | Search 35,153 places and landmarks as you type, with typo tolerance and MapLibre and Leaflet adapters. |
+| [`@geocodelm/forward`](packages/forward/) | 4.95 MB | Find coordinates for cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
+| [`@geocodelm/reverse`](packages/reverse/) | 5.05 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with places and time zones. |
+| [`@geocodelm/autocomplete`](packages/autocomplete/) | 664 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
+| [`@geocodelm/data`](packages/data/) | 46.7 MB | Add [postcodes](#addresses-and-postcodes), small towns and landmarks to forward search with 250 country files. |
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
-Street addresses resolve to a locality, district or postcode. If you need rooftop coordinates, [Smart Hybrid](#smart-hybrid) can send selected queries to an external provider.
+## Street geocoding preview
+
+We’re testing a separate index that can find individual houses. The npm packages return places and time zones. They don’t include this street index.
+
+[![Speed and accuracy of geocodelm, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
+
+A match needs the right house number within 100 metres, even if the street name differs. The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
+
+We preloaded geocodelm’s index. On this Mac only one of Capillary’s four workers received requests, so its timing reflects that limitation.
+
+<details>
+<summary>Compare text and GPS separately</summary>
+
+![First-result accuracy and p95 response times for typed addresses and GPS coordinates](evals/streets/directions.svg)
+
+We scored 4,363 complete addresses and 6,000 GPS points. The timing runs used 36,000 mixed text searches at 200 per second and 6,000 GPS lookups at 100 per second. We configured each server with four workers on the same Mac with an M3 Max chip.
+
+</details>
+
+[Explore the interactive charts](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) · [Read the measurements and methodology](evals/streets/RESULTS.md#native-macos-over-http)
 
 ## GPS points, photos, and telemetry
 
@@ -253,6 +298,8 @@ If you want to self-host zero-R2 geocoding endpoints on Cloudflare Workers Paid,
 See [`apps/README.md`](apps/README.md) for HTTP routes, binary restoration, and `wrangler deploy` instructions.
 
 ## Benchmarks
+
+These tests cover the JavaScript packages. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
 
 The accuracy tables report previous held and sealed evaluations. [The checksum manifest](evals/product-evals.sha256) pins the four product evaluation scripts. Use [the tuning splits](evals/README.md) during development. A forward answer counts as correct within 25 km of the true place, or within the place's own extent if larger.
 
