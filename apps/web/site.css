@@ -88,7 +88,7 @@ tr:first-child .bar i{background:var(--orange)}
 .data th,.data td{text-align:right;padding:12px 0 12px 8px;border-bottom:1px solid var(--rule)}
 .data th:first-child{text-align:left;padding-left:0}
 .data th{font-weight:650}
-#overview{padding-block:clamp(32px,4vw,68px);border-bottom:1px solid var(--rule)}
+#overview{padding-block:clamp(32px,4vw,68px)}
 .plot-header,.plot-body{display:flex;justify-content:space-between;gap:26px;align-items:center}
 .plot-header h2,.disk h2{font-size:clamp(36px,4vw,62px)}
 .plot-header .switch button{padding-inline:14px;white-space:nowrap}
@@ -115,7 +115,7 @@ tr:first-child .bar i{background:var(--orange)}
 #series td{white-space:nowrap}
 #series tbody tr:hover{background:#efeedd}
 #overview .fine{max-width:93ch;font-size:16px;line-height:1.48;margin-top:10px}
-.disk{display:grid;grid-template-columns:39% 55%;gap:6%;align-items:center;border-top:1px solid var(--rule);margin-top:clamp(32px,4vw,60px);padding-top:clamp(32px,4vw,60px)}
+.disk{display:grid;grid-template-columns:39% 55%;gap:6%;align-items:center;border-bottom:1px solid var(--rule);margin-bottom:clamp(32px,4vw,60px);padding-bottom:clamp(32px,4vw,60px)}
 .disk h2{text-wrap:balance}
 .disk p{margin:16px 0;font-size:clamp(17px,1.35vw,21px);max-width:36ch}
 .disk a{font-weight:700}

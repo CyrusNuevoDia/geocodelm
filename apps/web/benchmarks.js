@@ -93,6 +93,20 @@
       ["Photon", 106907115315],
     ]
     document.getElementById("overview").insertAdjacentHTML("afterbegin", `
+    <figure id="disk-space" class="disk" aria-labelledby="disk-title">
+      <figcaption>
+        <h2 id="disk-title">9–90× smaller</h2>
+        <p>Our worldwide street index uses <strong>1.17 GB</strong> on disk. The other three use 10.79 to 106.91 GB for the same addresses.</p>
+        <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">Use the street index ↗</a>
+      </figcaption>
+      <ul aria-label="Worldwide street indexes on disk">
+        ${sizes.map(([name, bytes]) => `<li>
+          <span>${name}</span>
+          <i aria-hidden="true" style="width:${100 * bytes / sizes.at(-1)[1]}%"></i>
+          <strong>${(bytes / 1e9).toFixed(2)} GB</strong>
+        </li>`).join("")}
+      </ul>
+    </figure>
     <div class="plot-header">
       <h2 id="plot-title">Speed vs. accuracy</h2>
       <div class="switch" role="group" aria-label="Benchmark metric">
@@ -114,20 +128,6 @@
     </div>
     <p id="plot-note" class="fine" aria-live="polite"></p>
     <p class="fine">A match needs the correct house number within 100 metres, even if the street name differs. Faster, more accurate results sit in the green upper left. Response time doubles at each tick.</p>
-    <figure id="disk-space" class="disk" aria-labelledby="disk-title">
-      <figcaption>
-        <h2 id="disk-title">9–90× smaller</h2>
-        <p>Our worldwide street index uses <strong>1.17 GB</strong> on disk. The other three use 10.79 to 106.91 GB for the same addresses.</p>
-        <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">Use the street index ↗</a>
-      </figcaption>
-      <ul aria-label="Worldwide street indexes on disk">
-        ${sizes.map(([name, bytes]) => `<li>
-          <span>${name}</span>
-          <i aria-hidden="true" style="width:${100 * bytes / sizes.at(-1)[1]}%"></i>
-          <strong>${(bytes / 1e9).toFixed(2)} GB</strong>
-        </li>`).join("")}
-      </ul>
-    </figure>
     `)
     // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
     const [geo, capillary, tachyon, photon] = tests.matched.rows

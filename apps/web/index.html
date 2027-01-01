@@ -44,7 +44,7 @@ video:fullscreen{border:0;border-radius:0;background:black}
 .pip{position:absolute;bottom:3%;right:17%;width:min(12%,195px);transform-origin:50% 95%}
 .pip img{width:100%;display:block}
 .pip:hover{transform:rotate(-3deg)}
-#try h2{margin-bottom:20px}
+#try{max-width:760px;padding-block:clamp(32px,4vw,64px)}
 .lookup{background:#fffef9;border:2px solid;border-radius:22px;box-shadow:0 5px 0 var(--ink);padding:clamp(18px,2.2vw,42px)}
 .base{font-weight:700;gap:10px;letter-spacing:.012em}
 .status{display:flex;align-items:center;gap:8px;font-weight:550;font-size:.87em}
@@ -66,12 +66,11 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #proof dt{color:#11624c;font-size:clamp(16px,1.45vw,22px);font-weight:700}
 #proof dd{margin:0;line-height:1.28;text-wrap:balance}
 #proof strong{display:block;font-size:clamp(38px,4vw,62px);font-weight:800;letter-spacing:-.025em;margin:2px 0 6px;line-height:1.12}
-#proof p{font-size:15px;color:#3b6059;margin:24px auto 0;text-wrap:balance}
 @media(max-width:740px){
   #proof dd{font-size:14px;padding:0 4px}
   #proof strong{font-size:5.9vw;white-space:nowrap}
-  #proof p{font-size:14px;margin-top:18px}
 }
+#benchmarks{border-top:1px solid var(--rule)}
 #see-results{display:inline-block;margin-top:18px;font-weight:700}
 .install{background:var(--ink);color:var(--paper)}
 .install .split{align-items:start}
@@ -165,12 +164,8 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       <div><dt>Accurate</dt><dd><strong>99.7%</strong>Reverse accuracy</dd></div>
       <div><dt>Free</dt><dd><strong>$0</strong>Per million local lookups</dd></div>
     </dl>
-    <p>We tested the 5 MB reverse map. Accuracy averages country, region and town matches weighted by population. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the tests →</a></p>
   </section>
-  <section class="wrap split" id="try">
-    <div class="intro">
-      <h2>Try a lookup.</h2>
-    </div>
+  <section class="wrap" id="try" aria-label="Place and GPS lookup">
     <form class="lookup">
       <div class="switch" role="group" aria-label="Lookup direction">
         <button type="button" value="place" aria-pressed="true">Address → GPS</button>
@@ -190,6 +185,11 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       <div id="result" role="status"><img src="pin.svg" alt=""><div><strong></strong><small></small></div></div>
     </form>
   </section>
+  <section class="wrap" id="benchmarks" aria-label="Street index benchmarks">
+    <div id="overview">
+      <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
+    </div>
+  </section>
   <section class="install" id="install">
     <div class="wrap split">
       <div class="intro"><h2>Add it to your app.</h2>
@@ -203,11 +203,6 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
         <div class="shell"><code id="command"></code><button id="copy" aria-label="Copy install command"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></svg><span>Copy</span></button></div>
         <pre id="example"></pre><p id="detail"></p>
       </div>
-    </div>
-  </section>
-  <section class="wrap" id="benchmarks" aria-labelledby="plot-title">
-    <div id="overview">
-      <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
     </div>
   </section>
 </main>

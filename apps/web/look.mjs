@@ -44,7 +44,7 @@ async function verifyOverview(page, width) {
   const overview = page.locator("#overview")
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
   assert.doesNotMatch(await overview.innerText(), /experimental street geocoding|We tested four servers/i)
-  assert.equal(await overview.locator("#disk-title").innerText(), "9–90× smaller")
+  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["9–90× smaller", "Speed vs. accuracy"])
   assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["1.17 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
   const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
   for (const [i, size] of [1.17, 10.79, 15.72, 106.91].entries()) {
@@ -99,6 +99,9 @@ async function verifyLaunch(origin, width) {
     await page.getByText("Asia/Tokyo").waitFor({ timeout: 8000 })
     assert.equal(await page.locator(".status").innerText(), "Ready offline")
     assert.deepEqual(await page.locator("#proof strong").allTextContents(), ["0.008 ms", "99.7%", "$0"])
+    assert.doesNotMatch(await page.locator("#proof").innerText(), /We tested the 5 MB reverse map|See the tests/)
+    assert.equal(await page.getByRole("heading", { name: /Try a lookup/ }).count(), 0)
+    assert.equal(await page.locator("#benchmarks + #install:last-child h2").innerText(), "Add it to your app.")
     assert.match(await page.locator("#example").innerText(), /geocode\("1-1 Chiyoda, Tokyo, Japan"\)/)
     assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), "https://cyrusnuevodia.github.io/geocodelm/share.png")
     assert.equal((await page.request.get(origin + "/share.png")).headers()["content-type"], "image/png")
@@ -124,6 +127,7 @@ async function verifyLaunch(origin, width) {
     assert.match(await page.locator("#result").innerText(), /Area centre/)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
     await page.locator(".primary").click()
+    assert.equal(new URL(page.url()).hash, "#try")
     await page.context().setOffline(true)
     const before = requests.length
     await verifyOverview(page, width)
