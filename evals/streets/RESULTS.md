@@ -976,21 +976,30 @@ Both hit the cgroup limit during the concurrency test (`arm-matched/supplement/m
 
 ### Native macOS over HTTP
 
-On the same M3 Max, each server had four workers. macOS could schedule the client, servers and background threads across the whole machine. Photon used Java 21 with an active processor count of eight and a 22 GiB maximum heap. The other services ran first, rotating their order between phases. Each cell below comes from one run, with a new process per phase and OS file caches retained. Keep comparisons within this table.
+On the same M3 Max, each server had four workers. macOS could schedule the client, servers and background threads across the whole machine. Photon used Java 21 with an active processor count of eight and a 22 GiB maximum heap. Geocodelm and Tachyon ran first, rotating their order between phases. Photon ran next and Capillary ran separately on the same machine. Each timing below comes from one run, with a new process per phase and OS file caches retained. Keep comparisons within this table.
 
 | Server | Successful/s at peak | Peak attempts | Forward p50 / p95 / p99, ms | GPS p95, ms |
 | --- | ---: | ---: | ---: | ---: |
 | Geocodelm, preloaded | 33,896 | 1,016,931 | 1.72 / 2.95 / 4.46 | 3.51 |
 | Geocodelm, on demand | 2,905 | 87,258 | 1.76 / 7.11 / 33.17 | 5.72 |
 | Tachyon 0.2.22 | 2,746 | 83,372 | 1.56 / 9.91 / 24.69 | 6.05 |
+| Capillary 0.14.0 | 393 | 11,834 | 3.04 / 131.90 / 393.55 | 5.27 |
 | Photon 1.3.0 | 342 | 10,269 | 4.34 / 28.38 / 45.22 | 7.06 |
 | Geocodelm, alternate preload | 33,915 | 1,017,488 | 1.70 / 2.92 / 4.40 | 3.53 |
 | Core, preloaded | 35,090 | 1,052,714 | 1.67 / 2.90 / 4.90 | 3.34 |
 | Core, on demand | 3,585 | 107,604 | 1.80 / 5.95 / 27.56 | 6.22 |
 | Core, alternate preload | 36,635 | 1,099,093 | 1.77 / 3.09 / 4.88 | 3.56 |
 
-The first four rows compare the services from the shared address export. The preloaded reader matches the Linux implementation. The alternate preload uses more memory. The final three rows use the older 861,238,708-byte core from the published-query replay. Geocodelm and Tachyon receipts (`tachyon/measurements.json`) · Photon receipts (`photon-match/native-timing/summary.json`)
+The first five rows compare the services from the shared address export. The preloaded reader matches the Linux implementation. The alternate preload uses more memory. The final three rows use the older 861,238,708-byte core from the published-query replay. Geocodelm and Tachyon receipts (`tachyon/measurements.json`) · Photon receipts (`photon-match/native-timing/summary.json`)
 
 Peak used 16 concurrent requests for 30 seconds. Tachyon returned 947 HTTP 503s, which we excluded from successful throughput. All other peak requests completed. We measured latency separately from the scheduled arrival time of each request, including delays in the client. Every server completed all 36,000 forward searches at 200/s and 6,000 GPS searches at 100/s.
 
 The Photon audit (`arm-matched/verify-photon.py`) sorted the original concurrent replies by request ID in memory because the sealed checker expected rows in dispatch order. Every ID appeared once, and every phase matched its log. All 18,000 first results matched the original local replay. Query 31396 changed at ranks four and five. Every per-query score stayed the same.
+
+#### Capillary on Apple Silicon
+
+Capillary started four event loops. In each phase, **one loop handled every request** according to the per-loop counters in `planet.counters`, including warmups. Treat these as observations of this macOS server configuration. They don’t establish how fast Capillary can run with traffic balanced across four cores. The Linux VM results above measure a different setup.
+
+We used [Capillary 0.14.0](https://github.com/IchoTolotos/capillary/tree/465404fc5d2526605c274a747388d5d0e9b80d72) with Blood 0.0.23 for macOS arm64. In a copy of `server.blood`, we replaced both Linux `/proc/self/exe` references with the local binary path `./capillary-local` and bound the listener to loopback (IPv4 address 2130706433). No search or ranking code changed. We built `capillary.server.main` in release mode and used the same 15,720,372,880-byte world index as on Linux (SHA-256 `0eedd80026209909f3d5d00445cb88bdb868b1e0a3d63b7201c41bae058ce55f`).
+
+Each phase started `./capillary-local WORLD 18745 4 STATE planet --no-warm` with a fresh state directory. We used the same native Go load client as Photon, `GOMAXPROCS=4`, seed 701 and the phases `quality`, `houses`, `peak16`, `sustained 200 180`. Across 12,000 text queries and 6,000 GPS points, all ordered coordinate and house-number triples matched the original Capillary replay. Timing, status, response hashes and score receipts are under `datasets/streets/scratch/cap-mac/<phase>/receipt.json` in the local benchmark archive.

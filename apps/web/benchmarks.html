@@ -159,7 +159,7 @@ footer{border-top:1px solid var(--rule)}
       <summary>Lookup speed on macOS</summary>
       <div class="split">
         <div>
-          <p class="fine">We replayed Capillary’s queries on an Apple M3 Max with four workers per server. We preloaded geocodelm’s map. We left Capillary out of the timing chart because we only ran it on Linux.</p>
+          <p class="fine">We replayed Capillary’s queries on an Apple M3 Max with four workers per server. We preloaded geocodelm’s map. Capillary started four workers, but its counters showed that one handled every request in each run. <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#native-macos-over-http">Read the test notes ↗</a></p>
           <p class="fine">Peak counts successful searches per second with 16 requests in flight for 30 seconds. We measured p95 separately at 200 searches per second. It’s how long 95% of requests took, including queue time. Each server answered all 36,000 scheduled requests.</p>
           <p class="fine">Each server ran once. We excluded 947 busy responses from Tachyon’s peak throughput.</p>
         </div>
@@ -170,10 +170,11 @@ footer{border-top:1px solid var(--rule)}
             <tbody>
               <tr><th scope="row">geocodelm</th><td>33,896</td><td>2.95 ms</td></tr>
               <tr><th scope="row">Tachyon</th><td>2,746</td><td>9.91 ms</td></tr>
+              <tr><th scope="row">Capillary</th><td>393</td><td>131.90 ms</td></tr>
               <tr><th scope="row">Photon</th><td>342</td><td>28.38 ms</td></tr>
             </tbody>
           </table>
-          <p class="fine">We also sent 6,000 GPS lookups at 100 per second. The p95 was 3.51 ms for geocodelm, 6.05 ms for Tachyon and 7.06 ms for Photon.</p>
+          <p class="fine">We also sent 6,000 GPS lookups at 100 per second. The p95 was 3.51 ms for geocodelm, 5.27 ms for Capillary, 6.05 ms for Tachyon and 7.06 ms for Photon.</p>
         </div>
       </div>
     </details>

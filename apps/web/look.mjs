@@ -136,17 +136,26 @@ async function verifyOverview(page, width) {
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
   const first = overview.locator("tbody tr").first()
   assert.match(await first.innerText(), /99\.29%\s+3\.23 ms/)
-  for (const [name, score] of [["Text", "99.04%"], ["GPS", "99.55%"], ["Composite", "99.29%"]]) {
+  for (const [name, score, lastTick, capillaryTime] of [
+    ["Text", "99.04%", 256, "131.90 ms"],
+    ["GPS", "99.55%", 8, "5.27 ms"],
+    ["Composite", "99.29%", 128, "68.58 ms"],
+  ]) {
     await overview.getByRole("button", { name, exact: true }).click()
     assert.equal(await first.locator("td").first().innerText(), score)
     const ticks = await overview.locator(".grid-x").allTextContents()
-    assert.deepEqual(ticks.map(Number), name === "GPS" ? [2, 4, 8] : [2, 4, 8, 16, 32])
+    assert.equal(Number(ticks.at(-1)), lastTick)
+    assert.deepEqual(ticks.map(Number), ticks.map((_, i) => 2 ** (i + 1)))
     const markers = overview.locator(".plane .marker")
-    assert.equal(await markers.count(), 3)
-    assert.deepEqual(await overview.locator("tbody th").allTextContents(), ["geocodelm", "Tachyon", "Photon"])
+    assert.equal(await markers.count(), 4)
+    assert.deepEqual(await overview.locator("tbody th").allTextContents(), ["geocodelm", "Capillary", "Tachyon", "Photon"])
     assert.equal(await markers.locator("b").innerText(), "geocodelm")
+    const capillary = overview.locator("tbody tr").filter({ hasText: "Capillary" })
+    assert.equal(await capillary.locator("td").last().innerText(), capillaryTime)
     const positions = await markers.evaluateAll(points => points.map(point => point.getBoundingClientRect().x))
-    assert(positions[0] < positions[1] && positions[1] < positions[2])
+    const times = (await overview.locator("tbody td:last-child").allTextContents()).map(parseFloat)
+    const order = values => values.map((_, i) => i).sort((a, b) => values[a] - values[b])
+    assert.deepEqual(order(positions), order(times))
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   }
 }

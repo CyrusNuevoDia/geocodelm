@@ -96,7 +96,7 @@
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
-    <p class="fine">We tested an experimental street index against Tachyon and Photon on the same M3 Max Mac. We loaded geocodelm’s index into memory first. The <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">npm packages</a> return places and time zones.</p>
+    <p class="fine">We tested an experimental street index against Capillary, Tachyon and Photon on the same M3 Max Mac. We preloaded geocodelm’s index. Only one of Capillary’s four workers received requests on macOS. The <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">npm packages</a> return places and time zones.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -112,23 +112,26 @@
     <p class="fine">A match needs the correct house number within 100 metres, even if the street name differs. Faster, more accurate results sit in the green upper left. Response time doubles at each tick.</p>
     `)
     // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
-    const [geo, , tachyon, photon] = tests.matched.rows
+    const [geo, capillary, tachyon, photon] = tests.matched.rows
     const series = [
       [geo, "#d94a12", [2.949, 3.507458]],
+      [capillary, "#8451a1", [131.899209, 5.268]],
       [tachyon, "#1766ae", [9.911875, 6.050333]],
       [photon, "#9a6800", [28.379333, 7.058916]],
     ]
     const notes = {
       both: "Composite gives text and GPS equal weight. We average their accuracy scores and their p95 response times separately.",
       address: "Accuracy covers 4,363 full addresses. We measured p95 response time separately with a mix of 36,000 text searches at 200 per second.",
-      gps: "We tested 6,000 GPS points at 100 requests per second. The p95 time includes queueing. Geocodelm returned the correct house number within 100 metres for 5,973 points.",
+      gps: "We ran 6,000 GPS lookups at 100 per second. Geocodelm and Capillary tied with 5,973 correct first results.",
     }
     const controls = document.querySelectorAll("#overview button")
     function render(mode) {
       for (const button of controls) button.setAttribute("aria-pressed", String(button.value === mode))
       document.getElementById("plot-note").textContent = notes[mode]
       const combine = ([text, gps]) => mode === "both" ? (text + gps) / 2 : mode === "gps" ? gps : text
-      const ticks = mode === "gps" ? [2, 4, 8] : [2, 4, 8, 16, 32]
+      const slowest = Math.max(...series.map(([, , times]) => combine(times)))
+      const ticks = [2]
+      while (ticks.at(-1) < slowest) ticks.push(ticks.at(-1) * 2)
       const x = ms => 100 * Math.log2(ms / ticks[0]) / (ticks.length - 1)
       const floor = mode === "gps" ? 98.5 : mode === "both" ? 98 : 97
       const y = score => 100 * (score - floor) / (100 - floor)
