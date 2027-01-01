@@ -999,52 +999,52 @@ Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked
 
 ### Reading house data on demand
 
-The [v3 reader](../../scripts/datasets.md#read-houses-on-demand) opens a 3.79 MB directory in one GET, up from 3.68 MB in v2. GPS alone still needs 2.94 MB. Both versions use the same [offline house archive](https://data.geocodelm.cyrusnewday.com/v1/houses/manifest.json).
-
-In v2, the first town search or ambiguous address could trigger a 9.98 MB download because all the names shared one compressed stream. The [v3 index](https://data.geocodelm.cyrusnewday.com/v3/manifest.json) stores names and aliases in independently compressed pages. Additional entries for the beginning and end of a name preserve typo matching. This takes 51.88 MB on R2. The client reads byte ranges and keeps the last 256 town pages in memory.
+The installed [v4 reader](../../scripts/datasets.md#read-houses-on-demand) makes zero requests when it opens. In v3, opening the reader fetched a 3.79 MB directory, or 2.94 MB for GPS alone. The first search now loads a directory specific to its input. Town search starts with 108,098 bytes, GPS with 113,677 bytes and addresses with 540,824 bytes including the first group of city names.
 
 **Live HTTPS results**
 
-We ran v1 and v3 on the same Cloudflare hostname using Node 24.22.1 on an M3 Max. All 150 lookups matched the offline reader’s ordered results, including empty results. This measures agreement with disk. A shared result can still be wrong.
+We ran 50 public queries of each type on an M3 Max with Node 24.22.1 against [the public R2 files](https://data.geocodelm.cyrusnewday.com/v4/manifest.json). Each cold query used a fresh reader with disk caching disabled. Each shared run reused one reader for all 50 queries of that type, including the first directory read. The table counts every map GET and response body byte, including directories. It excludes the one-time reader installation and HTTP headers.
 
-| Lookup | Reader | Median / p95 GETs | At most 3 GETs | Median payload | Median / p95 latency |
+| Input | Reader | Median / p95 GETs | At most 3 GETs | Median / p95 payload | Median / p95 latency |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Town → GPS | v1 | 0 / 0 | 50 of 50 | 0 B | 0.24 / 0.91 ms |
-| Town → GPS | v3 | 2 / 3 | 50 of 50 | 13,622 B | 32 / 128 ms |
-| Address → GPS | v1 | 6 / 10 | 0 of 50 | 26,404 B | 84 / 211 ms |
-| Address → GPS | v3 | 2 / 5 | 46 of 50 | 15,647 B | 64 / 195 ms |
-| GPS → address | v1 | 2 / 4 | 42 of 50 | 11,508 B | 63 / 146 ms |
-| GPS → address | v3 | 2 / 4 | 42 of 50 | 11,508 B | 62 / 146 ms |
+| Address → GPS | cold | 3 / 6 | 34 of 50 | 591,226 / 707,877 B | 131 / 427 ms |
+| Address → GPS | shared | 3 / 6 | 39 of 50 | 56,313 / 181,949 B | 114 / 377 ms |
+| GPS → address | cold | 2 / 4 | 47 of 50 | 161,911 / 202,834 B | 152 / 233 ms |
+| GPS → address | shared | 1 / 3 | 50 of 50 | 48,465 / 108,132 B | 57 / 150 ms |
+| Town → GPS | cold | 3 / 4 | 27 of 50 | 121,720 / 153,265 B | 153 / 267 ms |
+| Town → GPS | shared | 2 / 3 | 49 of 50 | 13,622 / 66,584 B | 35 / 126 ms |
 
-The table excludes startup and HTTP headers. The v1 reader already had the towns in its 21.99 MB startup download, so it could answer town queries locally. GPS alone took 4.72 MB to open in v1. In v3 the largest live town lookup transferred 109,208 bytes. Every immediate repeat across all three panels took zero GETs.
+Every response matched the offline reader’s ordered results, including empty results. Every immediate repeat on the shared reader took zero GETs. Agreement with disk measures consistency. A shared result can still be wrong.
 
-The 313.5 MB street index on R2 groups each street’s name, house numbers and pointers to coordinate pages together. City boundaries in the directory rule out distant pages. GPS uses the original coordinate pages. Broad street prefixes can still fetch a separate 2.93 MB number index, which the reader caches on disk.
+The tradeoff is larger individual responses. A tile includes eight original coordinate pages and their street names, house numbers, cities and postcodes. That lets a single GPS read return the full address. On the same shared panel v3 transferred a median of 11,508 bytes per GPS query and 15,647 bytes per address after opening. For repeated or bulk searches, the [offline map](../../scripts/datasets.md#download-the-house-index-for-offline-use) still takes 1.17 GB on disk.
+
+R2 holds an extra 1.22 GB for v4 delivery, including 1.15 GB of tiles and a 69 MB address lookup file. Each fixed-size range in that file pairs the same street directory with four city buckets. A cold address lookup can fetch both together. Later searches only read additional city buckets when needed. The benchmark servers and offline reader use the original archive.
 
 **Larger local replay**
 
-We served the same ranges from local files and kept each reader open in corpus order. The default reader matched disk for every complete address and GPS point. Of the 4,363 addresses, 89 needed uncached town pages. Those additional reads transferred a median of 10,699 bytes and a maximum of 85,054 bytes per address.
+We served the same ranges from local files and reused one reader per panel in corpus order. The default reader matched disk for every complete address and GPS point.
 
 | Input | Median / p95 GETs | At most 3 GETs | Median / p95 payload | Largest GET count |
 | --- | ---: | ---: | ---: | ---: |
-| 4,363 complete addresses | 2 / 4 | 4,045 (92.7%) | 14,377 / 37,775 B | 21 |
-| 6,000 GPS points | 2 / 3 | 5,774 (96.2%) | 10,713 / 20,199 B | 7 |
+| 4,363 complete addresses | 3 / 5 | 3,684 (84.4%) | 55,315 / 118,049 B | 22 |
+| 6,000 GPS points | 1 / 2 | 5,949 (99.2%) | 43,724 / 94,528 B | 6 |
 
-With `maxRequests: 3`, 4,036 addresses and 5,769 GPS lookups completed and matched disk. The other 327 addresses and 231 GPS lookups raised `REQUEST_LIMIT`. Skipping reads changes which pages are available for later lookups, so the counts differ slightly from the uncapped run.
+With `maxRequests: 3`, 3,679 address and 5,949 GPS lookups completed and matched disk. The remaining 684 addresses and 51 GPS queries raised `REQUEST_LIMIT`. Skipping requests changes which pages are cached for later queries.
 
-The separate 12,000-query mixed panel includes 2,908 town searches. All matched disk, and 2,907 took at most three GETs. Across the entire mixed panel, 11,999 matched disk and one broad prefix exceeded the page limit. One successful search used 395 GETs. Use a request limit or the offline download for broad searches.
+All 12,000 results in the separate mixed panel matched disk. That panel includes short prefixes. One search used 416 GETs, so use a request limit or the offline download for broad searches.
 
 **Reproduce the live comparison**
 
-We sorted public Capillary queries by a fixed hash and selected positions 101–150 for each input type. We opened a fresh reader for each panel and retained its page cache within that panel. We alternated which HTTP reader ran first, ran one query at a time and compared each response and repeat with disk. The table uses the first attempt for each input and nearest-rank percentiles. Network and Cloudflare cache state affect the timings.
+We sorted public Capillary queries by a fixed hash and selected positions 101–150 for each input type. We alternated which reader ran first and compared each response and repeat with disk. Percentiles use nearest rank. Network connections and Cloudflare’s edge cache were shared, so a cold reader could still get an edge cache hit.
 
-Start with an empty `datasets/v2/cache/` for cold startup. Run these commands from the repository root using the [pinned replay inputs](README.md#blind-replays).
+Run these commands from the repository root using the [pinned replay inputs](README.md#blind-replays).
 
 ```sh
 bash scripts/restore-dataset.sh reader
 bash scripts/restore-dataset.sh houses
 uv run --no-project --with orjson --with zstandard python evals/streets/rivals.py prepare
-uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v3/panel.jsonl
-node evals/streets/on-demand/bench.mjs datasets/v3/panel.jsonl > datasets/v3/timings.jsonl
+uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v4/panel.jsonl
+node evals/streets/on-demand/bench.mjs datasets/v4/panel.jsonl > datasets/v4/timings.jsonl
 ```
 
 ### Native macOS over HTTP

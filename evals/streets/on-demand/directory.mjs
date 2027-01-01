@@ -18,23 +18,20 @@ function unpackIndex(data) {
   return out
 }
 
-// Adjacent city names and postcodes share a prefix. Decode once into a
-// contiguous buffer so a lookup only allocates the strings it returns.
-function dictionary(data) {
-  const count = data.readUInt32LE(0)
-  const flat = Buffer.alloc(data.readUInt32LE(4))
-  const offsets = new Uint32Array(count + 1)
-  let size = 0, cursor = 8 + count * 2
-  for (let i = 0; i < count; i++) {
-    const prefix = (i ? size - offsets[i - 1] : 0) - data[8 + i]
-    const tail = data[8 + count + i]
-    if (prefix) flat.copy(flat, size, offsets[i - 1], offsets[i - 1] + prefix)
-    data.copy(flat, size + prefix, cursor, cursor + tail)
-    cursor += tail
-    size += prefix + tail
-    offsets[i + 1] = size
-  }
-  return { value: i => flat.toString("utf8", offsets[i], offsets[i + 1]), close() {} }
+// Consecutive differences are stored one byte column at a time.
+export function columns(data, widths) {
+  const rows = data.length / widths.reduce((a, b) => a + b)
+  let start = 0
+  return widths.map(width => {
+    const values = new Uint32Array(rows)
+    for (let i = 0; i < rows; i++) {
+      let delta = 0
+      for (let j = width - 1; j >= 0; j--) delta = delta * 256 + data[start + j * rows + i]
+      values[i] = (i ? values[i - 1] : 0) + delta
+    }
+    start += width * rows
+    return values
+  })
 }
 
 export function directory(bytes) {
@@ -47,8 +44,7 @@ export function directory(bytes) {
     cursor += length
     if (start === "patterns") labels.patterns = new Set(JSON.parse(data))
     else if (typeof start === "string") labels[start] = data
-    else if (typeof encoding === "string") labels[encoding.slice(0, -4)] = dictionary(data)
-    else spans.push({ start, data: encoding ? unpackIndex(data) : data })
+    else if (typeof encoding !== "string") spans.push({ start, data: encoding ? unpackIndex(data) : data })
   }
   return { labels, spans }
 }
