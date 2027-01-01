@@ -17,7 +17,7 @@ Accuracy averages country, region and town scores weighted by population. [See t
 
 ## Get started
 
-[Try a lookup](https://cyrusnuevodia.github.io/geocodelm/#try) or [drop a photo or contact list into the playground](https://cyrusnuevodia.github.io/geocodelm/playground.html). The examples below run locally in Bun or Node.
+[Try a lookup in your browser](https://cyrusnuevodia.github.io/geocodelm/#try). The examples below run locally in Bun or Node.
 
 ### Address → GPS
 
@@ -376,7 +376,7 @@ just build
 ```text
 packages/     Public Bun workspaces and the private core they share
 models/       Country matching, routing, landmarks, autocomplete and world maps
-apps/         Launch site, film renderer, playground and two standalone Cloudflare Workers
+apps/         Launch site, film renderer and two standalone Cloudflare Workers
 evals/        Accuracy suites, country tests and runtime measurements
 scripts/      Build, packaging, input restoration, smoke tests and CDN export
 datasets/     Local inputs and intermediate files ignored by Git
@@ -391,7 +391,7 @@ just site
 node apps/web/serve.ts
 ```
 
-Open the [launch site](http://localhost:8790/) or the [playground](http://localhost:8790/playground.html). The [apps guide](apps/README.md) covers browser checks, the film renderer and standalone Worker templates.
+Open the [launch site](http://localhost:8790/). The [apps guide](apps/README.md) covers browser checks, the film renderer and standalone Worker templates.
 
 ### Verify changes
 

@@ -16,7 +16,7 @@ for (const key of ["router", "cities", "suggest", "index", "words", "rare"]) {
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/files`, { recursive: true })
 for (const name of [
-  "playground.html", "how-it-works.html", "world.png", "mascot.svg", "pin.svg",
+  "how-it-works.html", "mascot.svg", "pin.svg",
   "alps.webp", "launch.mp4", "share.png", "site.css", "benchmarks.js",
 ]) copyFileSync(`${import.meta.dirname}/${name}`, `${out}/${name}`)
 for (const page of ["index.html", "benchmarks.html"]) {
