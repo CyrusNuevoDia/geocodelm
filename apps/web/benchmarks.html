@@ -135,12 +135,32 @@ footer{border-top:1px solid var(--rule)}
         </table>
       </div>
     </details>
+    <details id="house-street">
+      <summary>Did the street and house number both match?</summary>
+      <div class="split">
+        <div class="fine">
+          <p>We checked the first result against the street name, house number and a tighter 25 metre radius. Missing labels and empty results count as misses.</p>
+          <p>The same 4,363 complete addresses and 6,000 GPS points appear in the public benchmark. This measures how well each engine finds known map entries. It can’t tell you whether a new house is on the map.</p>
+          <p><a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#house-numbers-and-streets-within-25-metres">Scoring rules and counts</a></p>
+        </div>
+        <table class="data">
+          <caption>Street and number within 25 m</caption>
+          <thead><tr><th scope="col">Geocoder</th><th scope="col">Address</th><th scope="col">GPS</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">geocodelm</th><td>97.48%</td><td>99.52%</td></tr>
+            <tr><th scope="row">Capillary</th><td>96.91%</td><td>99.33%</td></tr>
+            <tr><th scope="row">Tachyon</th><td>96.26%</td><td>98.65%</td></tr>
+            <tr><th scope="row">Photon</th><td>95.83%</td><td>98.70%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
     <details id="resources">
       <summary>Index sizes on disk</summary>
       <div class="split">
         <div class="fine">
           <p>We counted files on disk for the same address export. Geocodelm’s 1.17 GB includes a 10 MB town dictionary. Photon’s total includes OpenSearch.</p>
-          <p>Our separate <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#one-file-for-offline-street-lookup">2.00 GB offline map</a> uses a different format. Neither street index ships in the 46.7 MB <code>@geocodelm/data</code> package.</p>
+          <p>With the network blocked, one Node process read the same index from disk and peaked at <strong>320 MiB</strong> across 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>. The experimental house index is separate from the 46.7 MB country files.</p>
           <p>Each engine keeps different fields and supports different searches. These sizes exclude the original export, application code and working memory.</p>
         </div>
         <table class="data">

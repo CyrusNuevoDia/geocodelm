@@ -106,8 +106,6 @@ figcaption strong{font-size:18px;letter-spacing:-.03em}
 .packages{display:grid;grid-auto-flow:row dense;grid-template-columns:222px 1fr 88px;gap:16px 20px;align-items:center;font:14px var(--mono)}
 .packages .track{margin:0}
 .packages b{grid-column:3;text-align:right;font-weight:550}
-.packages .optional{background:var(--green)}
-.packages small{font:12px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
 .path{display:grid;grid-template-columns:repeat(5,1fr);padding:28px var(--pad) 18px;list-style:none;margin:0}
 .path li{position:relative;display:grid;gap:5px;align-content:start;justify-items:center;text-align:center}
 .path li:not(:last-child)::before{content:"";position:absolute;left:50%;top:15px;width:100%;border-top:2px solid var(--blue)}
@@ -238,14 +236,13 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <figure class="chart">
     <figcaption>Compressed npm downloads · v0.0.2</figcaption>
     <div class="packages">
-      <code>@geocodelm/autocomplete</code><b>664 KB</b><div class="track"><i style="--size:1.42%"></i></div>
-      <code>@geocodelm/reverse</code><b>5.05 MB</b><div class="track"><i style="--size:10.8%"></i></div>
-      <code>@geocodelm/forward</code><b>4.95 MB</b><div class="track"><i style="--size:10.6%"></i></div>
-      <code>@geocodelm/data <small>optional</small></code><b>46.7 MB</b><div class="track"><i class="optional" style="--size:100%"></i></div>
+      <code>@geocodelm/autocomplete</code><b>664 KB</b><div class="track"><i style="--size:13.15%"></i></div>
+      <code>@geocodelm/reverse</code><b>5.05 MB</b><div class="track"><i style="--size:100%"></i></div>
+      <code>@geocodelm/forward</code><b>4.95 MB</b><div class="track"><i style="--size:98%"></i></div>
     </div>
   </figure>
-  <p>To label photos, install <code>@geocodelm/reverse</code>. To put “Paris” on a map, use <code>@geocodelm/forward</code>. The optional data package adds postcodes, smaller towns and landmarks.</p>
-  <p>Finding a house takes more data. We built two experimental indexes, a <a href="benchmarks.html#resources">1.17 GB server index</a> and a <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#one-file-for-offline-street-lookup">2.00 GB offline file</a>. Neither ships on npm.</p>
+  <p>To label photos, install <code>@geocodelm/reverse</code>. To put “Paris” on a map, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks use a separate 46.7 MB set of country files.</p>
+  <p>To find a house, we tested an experimental <a href="benchmarks.html#resources">1.17 GB index</a>. It works offline and peaked at 320 MiB of RAM in a single Node process. The index is private and doesn’t ship on npm.</p>
 </section>
 
 <section id="forward">
@@ -389,7 +386,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <span class="kicker">06 / Running it anywhere</span>
   <h2>Where does the lookup run?</h2>
   <p><strong>In a browser,</strong> load the package for your task. Autocomplete and reverse lookups work from their own indexes. Forward search can fetch extra country files as needed and keep them in the browser’s cache.</p>
-  <p><strong>In Node or Bun,</strong> install <code>@geocodelm/data</code> alongside the forward package to search all 250 country files offline. That adds 46.7 MB to the download.</p>
+  <p><strong>In Node or Bun,</strong> the bundled world model works on its own. The <a href="https://github.com/CyrusNuevoDia/geocodelm#addresses-and-postcodes">source build</a> can also read all 250 country files from disk.</p>
   <p><strong>On a Cloudflare Worker,</strong> read country files from R2 through <code>env.GEOCODELM_R2</code> or bundle a standalone model. Our standalone Workers measured 9.40 MB for forward and 5.10 MB for reverse after gzip compression.</p>
   <p>In a separate test, a Worker with the forward package and access to country files peaked at <strong>61.8 MB</strong> across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
 </section>

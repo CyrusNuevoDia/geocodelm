@@ -198,7 +198,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       </div>
       <div>
         <div class="commands" role="group" aria-label="Choose an example">
-          <button aria-pressed="true">Forward</button><button>Reverse</button><button>Autocomplete</button><button>Postcodes</button>
+          <button aria-pressed="true">Forward</button><button>Reverse</button><button>Autocomplete</button>
         </div>
         <div class="shell"><code id="command"></code><button id="copy" aria-label="Copy install command"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></svg><span>Copy</span></button></div>
         <pre id="example"></pre><p id="detail"></p>
@@ -302,7 +302,6 @@ const examples = [
   ['forward', 'geocode', '"Tokyo"', 'Find a city, region or country. The coordinates mark the surrounding area when you enter a street address.'],
   ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Get a place and time zone from GPS. This package uses the 5 MB map. The demo above uses the smaller 2 MB map.'],
   ['autocomplete', 'suggest', '"Tokoy"', 'Search 35,153 places and landmarks, even with a typo.'],
-  ['forward', 'geocode', '"75008", { country: "FR" }', 'The optional 46.7 MB download adds postcodes, small towns and landmarks. It won’t pinpoint a front door. Give bare postcodes a country hint.'],
 ]
 const commands = document.querySelectorAll('.commands button')
 const copy = $('#copy')
@@ -316,7 +315,7 @@ function showExample(i) {
   resetCopy()
   commands.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)))
   const [pkg, fn, args, detail] = examples[i]
-  $('#command').textContent = 'bun add @geocodelm/' + pkg + (i === 3 ? ' @geocodelm/data' : '')
+  $('#command').textContent = 'bun add @geocodelm/' + pkg
   $('#example').textContent = 'import { ' + fn + ' } from "@geocodelm/' + pkg + '"\n\nconst result = await ' + fn + '(' + args + ')\nconsole.log(result)'
   $('#detail').textContent = detail
 }

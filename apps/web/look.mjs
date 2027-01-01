@@ -147,7 +147,7 @@ async function verifyLaunch(origin, width) {
     await page.locator("#point").press("Enter")
     assert.match(await page.locator("#result").innerText(), /Check your coordinates/)
     assert.deepEqual(requests.slice(before), [], "Offline lookup attempted a request")
-    for (const [label, pkg] of [["Forward","forward"],["Autocomplete","autocomplete"],["Postcodes","forward @geocodelm/data"],["Reverse","reverse"]]) {
+    for (const [label, pkg] of [["Forward","forward"],["Autocomplete","autocomplete"],["Reverse","reverse"]]) {
       await page.getByRole("button", { name: label, exact: true }).click()
       assert.equal(await page.locator("#command").innerText(), "bun add @geocodelm/" + pkg)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
@@ -191,6 +191,8 @@ async function verifyBenchmarks(origin, width) {
     assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "34")
     for (const summary of await page.locator("#comparison summary").all()) await summary.click()
     assert.equal(await page.locator("#resources tbody tr").count(), 4)
+    assert.deepEqual(await page.locator("#house-street tbody tr:first-child td").allTextContents(), ["97.48%", "99.52%"])
+    assert.match(await page.locator("#resources").textContent(), /320 MiB.*4\.79 GiB/s)
     assert.match(await page.locator("#macos tbody tr:first-child").innerText(), /33,896\s+2\.95 ms/)
     assert.match(await page.locator("#macos tbody tr:last-child").innerText(), /Photon\s+342\s+28\.38 ms/)
     assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /4,329\s+4,358/)
@@ -393,8 +395,8 @@ async function verifyHow(base, width, colorScheme, source) {
     assert.equal(await page.locator("#theme").getAttribute("aria-pressed"), String(colorScheme === "dark"))
     if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
     await verifyMascot(page)
-    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["664 KB", "5.05 MB", "4.95 MB", "46.7 MB"])
-    assert.match(await text("#size"), /1\.17 GB.*2\.00 GB.*Neither ships on npm/s)
+    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["664 KB", "5.05 MB", "4.95 MB"])
+    assert.match(await text("#size"), /1\.17 GB.*320 MiB.*doesn’t ship on npm/s)
     for (const [query, place, zone] of [
       ["75008 (FR)", "Paris", "Europe/Paris"], ["Eiffel Tower", "Eiffel Tower", "Europe/Paris"],
       ["Audi 80331", "No place", "No time zone"], ["Springfield, MI", "Michigan", "America/Detroit"],
