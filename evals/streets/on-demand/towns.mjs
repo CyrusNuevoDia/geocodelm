@@ -1,4 +1,17 @@
 import { zstdDecompressSync } from "node:zlib"
+import { hash } from "./keys.mjs"
+import { pages } from "./tiles.mjs"
+
+export function primaryNames(download, context) {
+  const stride = 6256
+  const load = pages(16, context, async id => {
+    const range = { offset: stride * id, length: stride }
+    const block = Buffer.from(await download("v6/houses/names-5f97377d8a1bc8ad.bin", range))
+    const raw = zstdDecompressSync(block.subarray(2, 2 + block.readUInt16LE()), { maxOutputLength: 1 << 20 })
+    return new Map(JSON.parse(raw))
+  })
+  return input => load(hash(input) % 8192).get(input)
+}
 
 export class TownMiss extends Error {
   constructor(ranges) {

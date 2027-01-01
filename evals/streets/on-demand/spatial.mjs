@@ -1,6 +1,7 @@
 import { zstdDecompressSync } from "node:zlib"
-import { openSpatial, plain } from "../../../datasets/v5/reader/street.mjs"
+import { openSpatial, plain } from "../../../datasets/v6/reader/street.mjs"
 import { decode, pages } from "./tiles.mjs"
+import { forward } from "./forward.mjs"
 import { hash } from "./keys.mjs"
 
 const files = [
@@ -10,51 +11,22 @@ const files = [
   [0, 0, "8616c023de394bbd"],
 ]
 const routes = ["routes0-f52ecc2ff1422325", "routes1-9bd5c9af6a64bf75"]
-const bandSize = 4096
 const bucketSize = 10240
 
 export function spatial(download, context) {
   const read = async (file, offset, length) =>
     Buffer.from(await download("v5/houses/" + file + ".bin", { offset, length }))
 
-  // Both the street table and latitude bands identify the same tiles.
+  // The v5 route table supplies tile offsets when the direct block misses.
   const locations = () => context.getStore().locations ??= new Map()
   const tile = pages(48, context, async id => {
     const [, base, name] = files.find(([first]) => first <= id)
     const [offset, length] = locations().get(id)
     return decode(await read("tiles-" + name, offset - base, length))
   })
-  const band = pages(32, context, id => read("bands-fe7a5862b1631bb6", id * bandSize, bandSize))
-  function boundary(key, inclusive) {
-    const row = band(Math.floor(key / (72001 * 4)))
-    const first = row.readUInt32LE(0)
-    const count = row.readUInt32LE(4)
-    const before = k => inclusive ? k <= key : k < key
-    let lo = 0, hi = count
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1
-      if (before(row.readUInt32LE(8 + mid * 8))) lo = mid + 1
-      else hi = mid
-    }
-    const state = context.getStore()
-    const id = first + lo - 1
-    if (!inclusive) state.startTile = Math.max(0, id)
-    if (!lo) return 0
-    const start = inclusive ? state.startTile ?? id : id
-    for (let i = start; i <= id; i++) {
-      const at = 12 + 8 * (i - first)
-      const offset = row.readUInt32LE(at)
-      locations().set(i, [offset, row.readUInt32LE(at + 8) - offset])
-    }
-    const block = tile(id)
-    let j = 0
-    while (j < block.count && before(block.key(j))) j++
-    return 2 * id + j
-  }
+  const direct = forward(download, context)
   const world = openSpatial({
     count: 273101121,
-    begin: key => Math.max(0, boundary(key, false) - 1),
-    end: key => boundary(key, true),
     read: page => tile(page >>> 1).read(page % 2),
     names(page, ...ids) {
       const { names } = tile(page >>> 1)
@@ -110,9 +82,15 @@ export function spatial(download, context) {
     },
   }
 
-  function* matches(parts) {
+  function* matches(parts, rows) {
     const { city, street, number } = parts
     if (!plain(city) || !plain(street) || !plain(number)) return
+    if (rows) {
+      for (const row of rows) {
+        if ((row.street || row.place) === street && row.city === city && row.number === number) yield { ...row }
+      }
+      return
+    }
     for (const id of candidates(parts)) {
       const block = tile(id)
       const [streets, numbers, cities] = block.names
@@ -130,11 +108,11 @@ export function spatial(download, context) {
 
   // A literal city, street and number outrank any partial match. Check every
   // possible word split and use the ordinary tie-breaker.
-  function exact(input) {
+  function best(input, rows) {
     let score = -Infinity, first
     const hits = []
     for (const parts of world.parse(input.trim())) {
-      for (const hit of matches(parts)) {
+      for (const hit of matches(parts, rows)) {
         const rank = world.rank(hit, parts, false)
         if (rank > score) {
           score = rank
@@ -145,6 +123,16 @@ export function spatial(download, context) {
       }
     }
     if (hits.length) return [world.preferred(hits, first, towns) ?? hits[0]]
+  }
+
+  function exact(input) {
+    const fields = input.split(/[,，]/)
+    if (fields.length === 2 && fields[1].trim()) {
+      const hit = best(input, direct(fields[0], fields[1].trim()))
+      if (hit) return hit
+    }
+    const hit = best(input)
+    if (hit) return hit
 
     // Number lists must share the same street, point, postcode and city.
     // Let the full search resolve ambiguous anchors and partial matches.
@@ -161,5 +149,5 @@ export function spatial(download, context) {
     }
   }
 
-  return { exact, reverse: (lat, lon, limit = 1) => world.reverse(lon, lat, limit) }
+  return exact
 }

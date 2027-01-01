@@ -1,25 +1,9 @@
 import { createHash } from "node:crypto"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { brotliCompressSync, constants, zstdCompressSync, zstdDecompressSync } from "node:zlib"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { brotliCompressSync, constants, zstdCompressSync } from "node:zlib"
+import { townData } from "./atlas.mjs"
 
-// The offline archive stores columns followed by display names and search keys.
-// A negative reference encodes an alias for the same place as its primary name.
-const raw = zstdDecompressSync(readFileSync("datasets/v1/houses/towns/towns.zst"))
-let cursor = 0
-function column(Type, length) {
-  const values = new Type(raw.buffer, raw.byteOffset + cursor, length)
-  cursor += values.byteLength
-  return values
-}
-const [count, keys, headerBytes] = column(Uint32Array, 3)
-const refs = column(Int32Array, keys)
-const lat = column(Int32Array, count)
-const lon = column(Int32Array, count)
-const population = column(Uint32Array, count)
-const region = column(Uint16Array, count)
-const rank = column(Int8Array, count)
-const header = JSON.parse(raw.toString("utf8", cursor, cursor + headerBytes))
-const names = raw.toString("utf8", cursor + headerBytes).split("\n")
+const { count, keys, refs, lat, lon, population, region, rank, header, names } = townData()
 const word = i => names[count + i]
 
 const blocks = []

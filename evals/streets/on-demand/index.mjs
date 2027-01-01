@@ -2,11 +2,12 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createHash, randomUUID } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { openHouses, openRemote, openTownSearch, plain } from "../../../datasets/v5/reader/street.mjs"
+import { openHouses, openRemote, openTownSearch, plain } from "../../../datasets/v6/reader/street.mjs"
 import { PageMiss, addressDirectory, cities, tiles } from "./tiles.mjs"
+import { gps } from "./gps.mjs"
 import { spatial } from "./spatial.mjs"
 import { columns, directory } from "./directory.mjs"
-import { townPages, TownMiss } from "./towns.mjs"
+import { primaryNames, townPages, TownMiss } from "./towns.mjs"
 import { httpBucket } from "./http.mjs"
 
 const cacheDir = new URL("../../../datasets/v2/cache/", import.meta.url)
@@ -96,7 +97,7 @@ export async function open({
     return directory(await verified(digest, cache, () => download(key, undefined, mode === "wide" ? 2931436 : 66621)))
   }
 
-  let local, towns, townReader, townLoad, address
+  let exact, reverse, names, towns, townReader, townLoad, address
   function loadTowns() {
     townLoad ??= load("town").then(({ labels }) => {
       towns = townPages(JSON.parse(labels.towns), download, context)
@@ -151,18 +152,24 @@ export async function open({
   }
 
   async function lookup(mode, args) {
-    if (mode === "gps" || mode === "exact") local ??= spatial(download, context)
+    if (mode === "gps") reverse ??= gps(download, context)
+    if (mode === "exact") exact ??= spatial(download, context)
     while (true) {
       try {
-        if (mode === "gps") return local.reverse(...args)
+        if (mode === "gps") return reverse(...args)
         if (mode === "exact") {
-          const hit = local.exact(args[0])
+          const hit = exact(args[0])
           if (hit) return hit
           mode = "address"
         }
         if (mode === "town") {
-          if (!towns) await loadTowns()
           const [input, limit = 1] = args
+          if (limit === 1) {
+            names ??= primaryNames(download, context)
+            const hit = names(input)
+            if (hit) return [{ ...hit }]
+          }
+          if (!towns) await loadTowns()
           if (!input.includes(",") || townReader.country(input.split(",").at(-1).trim())) {
             return townReader.search(input, limit)
           }
@@ -191,7 +198,7 @@ export async function open({
     close() {
       for (const db of readers.values()) db.then(value => value.close(), () => {})
       readers.clear()
-      local = address = towns = townReader = undefined
+      exact = reverse = names = address = towns = townReader = undefined
     },
   }
 }

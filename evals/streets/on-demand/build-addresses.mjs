@@ -1,29 +1,18 @@
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
-import { zstdDecompressSync } from "node:zlib"
-import { openAtlas } from "../../../datasets/v5/reader/street.mjs"
+import { atlas, dictionary } from "./atlas.mjs"
 import { hash } from "./keys.mjs"
 
-const dir = "datasets/v1/houses/photon-261220-e7-atlas"
-const { points } = openAtlas(dir)
+const { points } = atlas()
 const output = "datasets/v5/build"
 const bounds = JSON.parse(readFileSync(output + "/bounds.json"))
-function dictionary(name, convert) {
-  const index = readFileSync(dir + "/" + name + ".idx")
-  const data = readFileSync(dir + "/" + name + ".bin")
-  const keys = []
-  for (let i = 8; i < index.length - 16; i += 16) {
-    const bytes = data.subarray(index.readUInt32LE(i), index.readUInt32LE(i + 16))
-    for (const key of JSON.parse(zstdDecompressSync(bytes))) keys.push(convert(key))
-  }
-  return Uint32Array.from(keys)
-}
 
 function collectRoutes() {
-  const cities = dictionary("city", key => hash(key, 377))
-  const streets = dictionary("street", key => hash(key))
-  const heads = dictionary("street", key => hash(key.split(" ", 1)[0]))
-  const numbers = dictionary("number", key => hash(key))
+  const cities = Uint32Array.from(dictionary("city"), key => hash(key, 377))
+  const names = dictionary("street")
+  const streets = Uint32Array.from(names, key => hash(key))
+  const heads = Uint32Array.from(names, key => hash(key.split(" ", 1)[0]))
+  const numbers = Uint32Array.from(dictionary("number"), key => hash(key))
   const rows = Buffer.alloc(600000000)
   let cursor = 0
   for (let tile = 0; tile < bounds.length - 1; tile++) {

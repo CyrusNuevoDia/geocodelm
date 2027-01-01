@@ -1,28 +1,15 @@
 import { createHash } from "node:crypto"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { zstdCompressSync, zstdDecompressSync } from "node:zlib"
-import { openAtlas } from "../../../datasets/v5/reader/street.mjs"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { zstdCompressSync } from "node:zlib"
+import { atlas, dictionary, read } from "./atlas.mjs"
 
-const dir = "datasets/v1/houses/photon-261220-e7-atlas"
 const output = "datasets/v5/build"
 mkdirSync(output, { recursive: true })
 const json = value => Buffer.from(JSON.stringify(value))
-const read = name => readFileSync(dir + "/" + name)
 const group = 2
 
 // Keep page IDs in the original order so the street postings still apply.
-const { points } = openAtlas(dir)
-function dictionary(name) {
-  const index = read(name + ".idx")
-  const data = read(name + ".bin")
-  const names = []
-  for (let i = 8; i < index.length - 16; i += 16) {
-    const page = data.subarray(index.readUInt32LE(i), index.readUInt32LE(i + 16))
-    names.push(...JSON.parse(zstdDecompressSync(page)))
-  }
-  return names
-}
-
+const { points } = atlas()
 const dictionaries = ["street", "number", "city", "postcode"].map(dictionary)
 const index = read("points.idx")
 const data = read("points.bin")

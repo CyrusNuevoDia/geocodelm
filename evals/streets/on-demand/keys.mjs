@@ -6,3 +6,13 @@ export function hash(text, seed = 0) {
   seed = Math.imul(seed ^ seed >>> 15, 0x846ca68b)
   return (seed ^ seed >>> 16) >>> 0
 }
+
+// Reordering the house number or moving the split between it and the
+// street must leave the address in the same bucket.
+export function words(text) {
+  let key = 0
+  for (const word of text.split(/\s+/)) {
+    if (word && !/\p{N}/u.test(word)) key += hash(word)
+  }
+  return key >>> 0
+}
