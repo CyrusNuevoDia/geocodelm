@@ -62,10 +62,7 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #result strong{display:block;font-size:clamp(23px,2vw,32px);letter-spacing:.012em}
 #result small{font:14px var(--mono);overflow-wrap:anywhere}
 #benchmarks{border-top:1px solid var(--rule)}
-@media(min-width:901px){
-  #benchmarks{grid-template-columns:51% 42%}
-  #house-chart{grid-area:1/1}
-}
+#see-results{display:inline-block;margin-top:18px;font-weight:700}
 .install{background:var(--ink);color:var(--paper)}
 .install .split{align-items:start}
 .commands{gap:12px 22px;flex-wrap:wrap;font-size:.95em;border-bottom:1px solid #52716e}
@@ -189,15 +186,10 @@ video{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit}
       <div id="result" role="status"><img src="pin.svg" alt=""><div><strong></strong><small></small></div></div>
     </form>
   </section>
-  <section class="wrap split" id="benchmarks" aria-labelledby="bench-title">
-    <div class="intro">
-      <h2 id="bench-title">Can it find the right house?</h2>
-      <p>Our npm packages find towns. We tested an experimental street index on Capillary’s world benchmark. All four engines used the same address data. A match needs the right house number within 100 metres, regardless of street name.</p>
+  <section class="wrap" id="benchmarks" aria-labelledby="plot-title">
+    <div id="overview">
       <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
     </div>
-    <figure id="house-chart" aria-label="First-result accuracy">
-      <p>On the same map, geocodelm matched 4,321 of 4,363 addresses and 5,973 of 6,000 GPS points.</p>
-    </figure>
   </section>
   <section class="install" id="install">
     <div class="wrap split">

@@ -131,6 +131,19 @@ async function verifyPreview() {
   }
 }
 
+async function verifyOverview(page, width) {
+  const overview = page.locator("#overview")
+  assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
+  const first = overview.locator("tbody tr").first()
+  assert.match(await first.innerText(), /99\.29%\s+4\.97 ms\s+3\.23 ms/)
+  for (const [name, score] of [["Text", "99.04%"], ["GPS", "99.55%"], ["Composite", "99.29%"]]) {
+    await overview.getByRole("button", { name, exact: true }).click()
+    assert.equal(await first.locator("td").first().innerText(), score)
+    assert.equal(await overview.locator(".plane .marker").count(), 8)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+}
+
 async function verifyLaunch(origin, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } })
   const requests = [], errors = []
@@ -150,9 +163,6 @@ async function verifyLaunch(origin, width) {
       return faces.length > 0 && document.querySelector(".pip img").naturalWidth > 0
     }))
     assert(!requests.some(url => url.endsWith(".mp4")), "Film should load only on demand")
-    const chart = page.locator("#house-chart")
-    assert.equal(await chart.locator("tbody tr").count(), 4)
-    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "42")
     const demo = page.locator(".lookup")
     assert.equal(await demo.locator("[aria-pressed=true]").innerText(), "Address → GPS")
     assert.match(await demo.innerText(), /Chiyoda[\s\S]*35\.\d+, 139\.\d+/)
@@ -165,9 +175,8 @@ async function verifyLaunch(origin, width) {
     await page.locator(".primary").click()
     await page.context().setOffline(true)
     const before = requests.length
-    await chart.getByRole("button", { name: "GPS → Address" }).click()
-    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "27")
-    assert.equal(await page.locator("#see-results").getAttribute("href"), "benchmarks.html#gps")
+    await verifyOverview(page, width)
+    assert.equal(await page.locator("#see-results").getAttribute("href"), "benchmarks.html")
     await demo.getByRole("button", { name: "GPS → Place" }).click()
     await page.getByText("Asia/Tokyo", { exact: true }).waitFor({ timeout: 3000 })
     await page.locator("#point").fill("48.8566, 2.3522")
@@ -225,6 +234,7 @@ async function verifyBenchmarks(origin, width) {
     assert(!requests.some(url => /\/(?:files\/|geocodelm\.js|launch\.mp4)/.test(url)))
     await page.context().setOffline(true)
     const before = requests.length
+    await verifyOverview(page, width)
     await chart.getByRole("button", { name: "Address → GPS" }).click()
     assert.equal(await chart.locator("caption").textContent(), "First result · 4,363 addresses")
     assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "99.04%")

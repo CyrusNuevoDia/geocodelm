@@ -6,7 +6,7 @@ Run [the site](web/) locally with `just site` followed by `node apps/web/serve.t
 
 The [landing page](web/index.html) loads the global forward model and the 2 MB reverse map. Once both are ready, it blocks SDK downloads so place and GPS searches work offline. The [playground](web/playground.html) adds country data, autocomplete and batch jobs. Both pages and [the explainer](web/how-it-works.html) use [Pip](web/mascot.svg). The landing page loads [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts.
 
-The [benchmarks page](web/benchmarks.html) and homepage plot the same [saved counts](web/benchmarks.js) without downloading street data. Keep the same-map replay separate from archived results and check both query directions when refreshing the counts. The npm packages don’t include the experimental street index.
+The [benchmarks page](web/benchmarks.html) and homepage plot the same [saved counts](web/benchmarks.js) without downloading street data. The composite chart gives text and GPS equal weight for both accuracy and p95 response time. Keep the same-map replay separate from archived results and check both query directions when refreshing the counts. The npm packages don’t include the experimental street index.
 
 ## Launch film
 

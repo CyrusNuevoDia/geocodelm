@@ -83,10 +83,79 @@
   }
   const format = n => n.toLocaleString("en-US")
   const percent = (hits, total) => (100 * hits / total).toFixed(2) + "%"
+  drawOverview()
+
+  function drawOverview() {
+    document.getElementById("overview").insertAdjacentHTML("afterbegin", `
+    <div class="plot-header">
+      <h2 id="plot-title">Speed vs. accuracy</h2>
+      <div class="switch" role="group" aria-label="Benchmark metric">
+        <button value="both" aria-pressed="true">Composite</button>
+        <button value="address" aria-pressed="false">Text</button>
+        <button value="gps" aria-pressed="false">GPS</button>
+      </div>
+    </div>
+    <p class="fine">We tested our experimental street index against three other geocoders on the same map. A match needs the correct house number within 100 metres. The npm packages cover towns and districts.</p>
+    <div class="plot-body">
+      <div id="scatter" aria-hidden="true">
+        <div class="axis">First result correct ↑</div>
+        <div class="plane"></div>
+        <div class="axis">Response time (ms) · Faster →</div>
+      </div>
+      <table id="series" class="data">
+        <thead><tr><th scope="col">Geocoder</th><th scope="col">Accuracy</th><th scope="col"><i class="marker"></i>Linux</th><th scope="col"><i class="marker mac"></i>Mac</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="plot-note" class="fine" aria-live="polite"></p>
+    <p class="fine">Faster, more accurate results sit toward the upper right. Each step to the right halves the response time. Compare circles with circles and squares with squares because <a href="benchmarks.html#linux">server limits differed</a>. A dash means we didn’t run that combination.</p>
+    `)
+    // Scheduled p95 in milliseconds, text at 200/s and GPS at 100/s.
+    const [geo, capillary, tachyon, photon] = tests.matched.rows
+    const series = [
+      [geo, "Preloaded", "#d94a12", [5.438802, 4.49161], [2.949, 3.507458]],
+      [geo, "On demand", "#007969", [8.615218, 12.858138], [7.105833, 5.723333]],
+      [capillary, "", "#8451a1", [59.929782, 7.103765], null],
+      [tachyon, "", "#1766ae", [19.356343, 7.969529], [9.911875, 6.050333]],
+      [photon, "", "#9a6800", null, [28.379333, 7.058916]],
+    ]
+    const notes = {
+      both: "The composite averages text and GPS accuracy equally. For each server, it also averages the two p95 response times. We used the same December 20 address export for all four engines.",
+      address: "Accuracy covers 4,363 full addresses. We measured p95 response time separately with a mix of 36,000 text searches at 200 per second.",
+      gps: "We tested 6,000 GPS points at 100 requests per second. The p95 time includes queueing. Geocodelm and Capillary tied on accuracy with 5,973 correct answers.",
+    }
+    const controls = document.querySelectorAll("#overview button")
+    function render(mode) {
+      for (const button of controls) button.setAttribute("aria-pressed", String(button.value === mode))
+      document.getElementById("plot-note").textContent = notes[mode]
+      const combine = ([text, gps]) => mode === "both" ? (text + gps) / 2 : mode === "gps" ? gps : text
+      const ticks = mode === "gps" ? [16, 8, 4, 2] : [64, 32, 16, 8, 4, 2]
+      const x = ms => 100 * Math.log2(ticks[0] / ms) / (ticks.length - 1)
+      const floor = mode === "gps" ? 98.5 : mode === "both" ? 98 : 97
+      const y = score => 100 * (score - floor) / (100 - floor)
+      let plot = ticks.map(ms => `<div class="grid-x" style="left:${x(ms)}%"><span>${ms}</span></div>`).join("")
+      for (let score = floor; score <= 100; score += 0.5)
+        plot += `<div class="grid-y" style="bottom:${y(score)}%"><span>${score}%</span></div>`
+      document.querySelector("#series tbody").innerHTML = series.map(([row, variant, color, linux, mac]) => {
+        const score = combine([row.address[0] / publicQueries.address, row.gps[0] / publicQueries.gps]) * 100
+        const cells = [linux, mac].map((sample, i) => {
+          if (!sample) return "<td>—</td>"
+          const ms = combine(sample)
+          const label = [row.name, variant, i ? "Mac" : "Linux", score.toFixed(2) + "%", ms.toFixed(2) + " ms"].filter(Boolean).join(" · ")
+          plot += `<i class="marker ${i ? "mac" : ""}" title="${label}" style="--series:${color};left:${x(ms)}%;bottom:${y(score)}%"></i>`
+          return `<td>${ms.toFixed(2)} ms</td>`
+        })
+        return `<tr style="--series:${color}"><th scope="row"><i class="marker"></i>${row.name}<small>${variant}</small></th><td>${score.toFixed(2)}%</td>${cells.join("")}</tr>`
+      }).join("")
+      document.querySelector(".plane").innerHTML = plot
+    }
+    for (const button of controls) button.onclick = () => render(button.value)
+    render("both")
+  }
   const chart = document.getElementById("house-chart")
+  if (!chart) return
   const snapshot = document.getElementById("snapshot")
   const details = document.getElementById("house-counts")
-  const link = document.getElementById("see-results")
   chart.innerHTML = `
     <div class="switch" role="group" aria-label="Query direction">
       <button value="address">Address → GPS</button>
@@ -118,7 +187,6 @@
         <td>${percent(hits, total)}</td>
       </tr>`
     }).join("")
-    if (link) link.href = gps ? "benchmarks.html#gps" : "benchmarks.html"
     if (details) {
       details.querySelector("caption").textContent = "Correct results out of " + count
       details.querySelector("tbody").innerHTML = rows.map(row => {

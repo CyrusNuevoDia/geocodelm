@@ -50,7 +50,7 @@ footer p{display:flex;gap:20px;flex-wrap:wrap}
 @media(max-width:365px){.links{font-size:13px;gap:10px}.brand{font-size:18px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
 
-/* Both pages plot the number of missed houses from zero. */
+
 #house-chart{min-width:0;font-variant-numeric:tabular-nums}
 .switch{display:inline-flex;padding:4px;border:2px solid;border-radius:40px;background:#fffef9}
 .switch button{font-weight:700;font-size:16px;min-height:40px;border-radius:32px;padding:5px 19px}
@@ -81,4 +81,52 @@ tr:first-child .bar i{background:var(--orange)}
   #house-chart caption{font-size:18px}
   #house-chart tbody :is(td,th){font-size:15px}
   .switch button{font-size:14px}
+}
+
+.data{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;line-height:1.3}
+.data caption{text-align:left;font-size:20px;font-weight:700;margin-bottom:12px}
+.data th,.data td{text-align:right;padding:12px 0 12px 8px;border-bottom:1px solid var(--rule)}
+.data th:first-child{text-align:left;padding-left:0}
+.data th{font-weight:650}
+.data small{font-weight:500;margin-left:.3em}
+#overview{padding-block:clamp(32px,4vw,68px);border-bottom:1px solid var(--rule)}
+.plot-header,.plot-body{display:flex;justify-content:space-between;gap:26px;align-items:center}
+.plot-header h2{font-size:clamp(36px,4vw,62px)}
+.plot-header .switch button{padding-inline:14px;white-space:nowrap}
+.plot-body{margin:32px 0 20px;gap:6%}
+#scatter{flex:1;min-width:0;font-variant-numeric:tabular-nums;font-size:14px}
+.axis{font-size:15px;font-weight:700}
+.axis:last-child{text-align:right}
+.plane{position:relative;margin:18px 15px 38px 58px;height:clamp(228px,21vw,340px)}
+.plane span{position:absolute;white-space:nowrap;color:#436661}
+.grid-y,.grid-x{position:absolute;background:#ced6c8}
+.grid-y{height:1px;left:0;right:0}
+.grid-x{width:1px;top:0;bottom:0}
+.grid-y span{right:calc(100% + 9px);transform:translateY(-50%)}
+.grid-x span{top:calc(100% + 7px);transform:translateX(-50%)}
+.marker{background:var(--series);border-radius:50%;display:inline-block;width:12px;height:12px}
+.mac{border-radius:2px}
+.plane .marker{position:absolute;transform:translate(-50%,50%);width:16px;height:16px;border:2px solid var(--paper);box-shadow:0 0 0 1px var(--series)}
+.plane .marker:hover{scale:1.15}
+#series{width:44%;font-size:16px;--series:var(--ink)}
+#series .marker{margin-right:7px}
+#series th:first-child{padding-right:5px}
+#series td{white-space:nowrap}
+#series tbody tr:hover{background:#efeedd}
+#series th small{display:block;margin:0;font-size:14px}
+#overview .fine{max-width:93ch;font-size:16px;line-height:1.48;margin-top:10px}
+@media(max-width:1000px){
+  .plot-header,.plot-body{align-items:stretch;flex-direction:column;gap:20px}
+  .plot-header .switch{align-self:start}
+  #series{width:100%}
+}
+@media(max-width:540px){
+  #overview .switch{width:100%}
+  #overview .switch button{padding-inline:6px;font-size:14px}
+  #scatter,#series{font-size:13px}
+  #series .marker{width:9px;height:9px;margin-right:4px}
+  #series th,#series td{padding-left:3px}
+  #series th small{font-size:12px}
+  .plane{margin-left:48px}
+  .plane .marker{width:12px;height:12px}
 }
