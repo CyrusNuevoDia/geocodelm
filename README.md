@@ -67,7 +67,7 @@ Bun and Node read installed files from disk. For browsers and Cloudflare Workers
 
 Our [worldwide street index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) is **9–90× smaller** than the other three indexes we tested. It uses **1.17 GB** on disk for the same addresses that take 10.79 GB in Tachyon, 15.72 GB in Capillary and 106.91 GB in Photon.
 
-The [Node reader](scripts/datasets.md#read-houses-on-demand) loads **zero map bytes at startup**. Across [150 live lookups](evals/streets/RESULTS.md#reading-house-data-on-demand), a fresh reader downloaded a median of **22 KB** for an address, **24 KB** for GPS and **86 KB** for a town. Ambiguous searches can read more. Set `maxBytes: 128_000` to stop before a lookup exceeds 128 KB.
+The [Node reader](scripts/datasets.md#read-houses-on-demand) installs in **98 KB**, including the GPS directory. Opening it makes no network requests. Across [150 live lookups](evals/streets/RESULTS.md#reading-house-data-on-demand), the median cold search took **one request** and downloaded **20 KB** for an address, **20 KB** for GPS or **6 KB** for a town. Ambiguous searches can read more. Set `maxBytes: 128_000` to stop before a lookup exceeds 128 KB.
 
 You can also download the index for offline use. One Node process reading from disk peaked at **320 MiB** of RAM. The preloaded four-worker server peaked at **4.79 GiB**. The street index and reader are separate from the npm packages.
 

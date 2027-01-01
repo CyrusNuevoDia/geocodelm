@@ -999,52 +999,67 @@ Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked
 
 ### Reading house data on demand
 
-The installed [v5 reader](../../scripts/datasets.md#read-houses-on-demand) makes zero requests when it opens. Across 150 live queries, the median cold address lookup fell from 591 KB in v4 to **22 KB** in v5. All 150 cold queries stayed below 128,000 bytes and 126 finished in at most three GETs.
+The [v6 reader](../../scripts/datasets.md#read-houses-on-demand) downloads a median of one range for a street address, GPS point or town name. The 97,644-byte installation includes the engine, license and a 52,591-byte GPS directory. Opening the reader makes no network requests.
 
 **Live HTTPS results**
 
-We used Node 24.22.1 on an M3 Max to query the [public R2 files](https://data.geocodelm.cyrusnewday.com/v5/manifest.json). Each cold lookup started with a fresh reader. Warm lookups used the same reader for a different query, excluding the first of 50 per type. Disk caching was off. Connections and Cloudflare’s edge cache could be warm in both cases. Payload includes every map response body, including directory reads. It excludes HTTP headers and the one-time reader installation.
+We ran the same 150 public queries against [Cloudflare R2](https://data.geocodelm.cyrusnewday.com/v6/manifest.json) on an M3 Max with Node 24.22.1. Every lookup finished with `maxBytes: 128_000` and returned the same ordered results as the offline reader. Each payload includes all map response bodies, excluding HTTP headers and the one-time install.
 
-| Input | Reader | Median / p95 GETs | At most 3 GETs | Median / p95 payload | Median / p95 latency |
+| Input | New connection | Cold reader | Warm reader | Immediate repeat | Cold payload |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Address → GPS | 172 ms | 34 ms | 33 ms | 0.17 ms | 20,480 B |
+| GPS → address | 173 ms | 36 ms | 35 ms | 0.10 ms | 20,480 B |
+| Town → GPS | 133 ms | 30 ms | 29 ms | 0.09 ms | 6,256 B |
+
+The table shows medians. A new connection starts a separate Node process per query and times the lookup after opening the reader. This includes connection setup. Cold readers have an empty page cache but can reuse connections. A warm reader handles a different query, so it only saves work if the two lookups share data. An immediate repeat reuses the exact pages and made zero GETs in both rounds.
+
+| Input | State | Median / p95 latency | Under 50 ms | One GET | Median / p95 payload |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Address → GPS | cold | 2 / 5 | 43 of 50 | 22,209 / 40,006 B | 89 / 314 ms |
-| Address → GPS | warm | 2 / 5 | 42 of 49 | 22,209 / 40,006 B | 96 / 278 ms |
-| GPS → address | cold | 3 / 5 | 33 of 50 | 23,751 / 40,283 B | 103 / 306 ms |
-| GPS → address | warm | 3 / 5 | 32 of 49 | 23,789 / 40,283 B | 104 / 175 ms |
-| Town → GPS | cold | 3 / 3 | 50 of 50 | 85,565 / 98,621 B | 124 / 220 ms |
-| Town → GPS | warm | 2 / 2 | 49 of 49 | 18,176 / 32,000 B | 29 / 63 ms |
+| Address → GPS | New connection | 172 / 408 ms | 0 of 50 | 47 of 50 | 20,480 / 22,829 B |
+| Address → GPS | Cold reader | 34 / 147 ms | 74 of 100 | 94 of 100 | 20,480 / 22,829 B |
+| Address → GPS | Warm reader | 33 / 192 ms | 68 of 98 | 92 of 98 | 20,480 / 22,829 B |
+| GPS → address | New connection | 173 / 258 ms | 0 of 50 | 50 of 50 | 20,480 / 32,768 B |
+| GPS → address | Cold reader | 36 / 125 ms | 83 of 100 | 100 of 100 | 20,480 / 32,768 B |
+| GPS → address | Warm reader | 35 / 115 ms | 87 of 98 | 98 of 98 | 20,480 / 32,768 B |
+| Town → GPS | New connection | 133 / 574 ms | 0 of 50 | 45 of 50 | 6,256 / 91,053 B |
+| Town → GPS | Cold reader | 30 / 299 ms | 84 of 100 | 90 of 100 | 6,256 / 91,053 B |
+| Town → GPS | Warm reader | 29 / 118 ms | 82 of 98 | 88 of 98 | 6,256 / 24,432 B |
 
-Repeating the same query immediately took zero GETs in every case. Median repeat times were 0.11 ms for addresses, 0.05 ms for GPS and 0.25 ms for towns. All ordered results matched the offline reader, including in a second run with `maxBytes: 128_000`. That checks consistency with disk. Both readers can still return the wrong address.
+Cold and warm medians can swap order because the network varies between requests. In v5, all 50 address pairs and all 50 GPS pairs transferred the same number of bytes either way. The warm GPS query was faster in 27 of the 50 pairs, even though its overall median was a millisecond higher.
 
-The reader hashes the city and street to locate a 10 KB range, filters by house number, then compares the original labels in each candidate tile. GPS starts with 4 KB of offsets for the relevant latitude band. Each tile carries up to two coordinate pages and their labels. Smaller tiles save bytes, but a new GPS point often requires more reads. The shared GPS panel including the first lookup went from a median of one GET and 57 ms in v4 to three GETs and 100 ms in v5. Town queries reuse the same 67 KB directory across locations.
+**How the reader saves a round trip**
 
-R2 stores an additional 1.77 GB for v5 delivery. Partial and ambiguous searches can still read the v4 files. The [offline index](../../scripts/datasets.md#download-the-house-index-for-offline-use) and the benchmark servers still use the original 1.17 GB map.
+A complete address selects a 20,480-byte block containing the labels and coordinates. Different ways to split the house number from the street select the same block. The scorer checks the full strings and breaks ties in the original map order. GPS uses the installed directory to select a rectangle with a 100 m overlap, so points near a boundary still need only one range. For primary town names, the reader fetches a 6,256-byte block of first results computed by the offline scorer.
+
+If a query needs more data, the reader can use the broader indexes. R2 stores 3.88 GB of additional delivery files for v6. The [offline index](../../scripts/datasets.md#download-the-house-index-for-offline-use) and the servers used in the other benchmarks still use the original 1.17 GB map.
 
 **Larger local replay**
 
-We served the same ranges from local files with a fresh reader per query. All 13,271 results matched disk. Of these, **13,221 (99.6%)** used less than 128,000 bytes. These panels include the public queries used to tune the reader.
+We served the same ranges from local files with a fresh reader per query and no byte limit. All 13,271 results matched disk, including empty results. **13,229 (99.7%)** were below 128,000 bytes. This tests consistency with the offline reader. Both can return an incorrect address. These panels include the public queries used to tune the reader.
 
-| Input | Below 128 KB | At most 3 GETs | Median / p95 payload | Largest payload |
+| Input | One GET | Below 128 KB | Median / p95 payload | Largest payload |
 | --- | ---: | ---: | ---: | ---: |
-| 4,363 complete addresses | 4,325 | 3,406 | 23,144 / 59,323 B | 945,667 B |
-| 6,000 GPS points | 6,000 | 4,764 | 19,652 / 39,300 B | 99,560 B |
-| 2,908 towns | 2,896 | 2,866 | 85,565 / 98,877 B | 670,664 B |
+| 4,363 addresses | 4,000 | 4,323 | 20,480 / 52,129 B | 966,147 B |
+| 6,000 GPS points | 6,000 | 6,000 | 20,480 / 34,816 B | 73,728 B |
+| 2,908 towns | 2,667 | 2,906 | 6,256 / 91,053 B | 691,144 B |
 
-With one shared reader, all 12,000 results in the mixed forward panel also matched disk. That panel includes short prefixes. The largest lookup used 416 GETs and 9.79 MB. Set [per-query limits](../../scripts/datasets.md#read-houses-on-demand) or use the offline map if a broad search would be too expensive.
+The separate mixed forward panel includes short prefixes. All 12,000 results matched disk with one shared reader. The largest lookup used 416 GETs and 9.79 MB. Use [per-query limits](../../scripts/datasets.md#read-houses-on-demand) or the offline map if broad searches would cost too much.
 
 **Reproduce the live comparison**
 
-We sorted public Capillary queries by a fixed hash and selected positions 101–150 for each input type. We alternated which reader ran first and compared each response and repeat with disk. Percentiles use nearest rank. Network connections and Cloudflare’s edge cache were shared, so a cold reader could still get an edge cache hit.
+We sorted public Capillary queries by a fixed hash and selected positions 101–150 per direction. Each of the two normal runs alternates which reader goes first. We pooled the two runs, excluding the first shared lookup of each direction per run from warm timings. The connection test ran once, between the two normal runs. Percentiles use nearest rank. We disabled the reader’s disk cache. Cloudflare’s edge cache and the operating system’s DNS cache could be warm throughout.
 
-Run these commands from the repository root using the [pinned replay inputs](README.md#blind-replays).
+Run these commands from the repository root with the [pinned replay inputs](README.md#blind-replays).
 
 ```sh
 bash scripts/restore-dataset.sh reader
 bash scripts/restore-dataset.sh houses
 uv run --no-project --with orjson --with zstandard python evals/streets/rivals.py prepare
-uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v5/panel.jsonl
-node evals/streets/on-demand/bench.mjs datasets/v5/panel.jsonl > datasets/v5/timings.jsonl
-MAX_BYTES=128000 node evals/streets/on-demand/bench.mjs datasets/v5/panel.jsonl > datasets/v5/capped.jsonl
+uv run --no-project --with orjson --with zstandard python evals/streets/on-demand/panel.py > datasets/v6/panel.jsonl
+runner=evals/streets/on-demand/bench.mjs
+MAX_BYTES=128000 node "$runner" datasets/v6/panel.jsonl > datasets/v6/first.jsonl
+FRESH_CONNECTION=1 MAX_BYTES=128000 node "$runner" datasets/v6/panel.jsonl > datasets/v6/connect.jsonl
+MAX_BYTES=128000 node "$runner" datasets/v6/panel.jsonl > datasets/v6/second.jsonl
 ```
 
 ### Native macOS over HTTP

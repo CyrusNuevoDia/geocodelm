@@ -1,6 +1,6 @@
 # Public map downloads
 
-The [v5 reader](https://data.geocodelm.cyrusnewday.com/v5/manifest.json) reads small ranges for addresses, GPS coordinates and towns. The [v1 house archive](https://data.geocodelm.cyrusnewday.com/v1/manifest.json) still works offline. Country files also stay under `v1/`.
+The [v6 reader](https://data.geocodelm.cyrusnewday.com/v6/manifest.json) reads small ranges for street addresses, GPS coordinates and towns. The [v1 house archive](https://data.geocodelm.cyrusnewday.com/v1/manifest.json) still works offline. Country files also stay under `v1/`.
 
 Cloudflare serves the files directly from R2 through its cache. You don’t need a Worker, a Cloudflare account or an API key.
 
@@ -14,15 +14,15 @@ node evals/streets/on-demand/lookup.mjs "10 Downing Street, London"
 node evals/streets/on-demand/lookup.mjs 51.5034937 -0.1276938
 ```
 
-Opening the installed reader makes **zero map requests**. These medians include the directory and result pages for a complete lookup with an empty cache. See [the live benchmark](../evals/streets/RESULTS.md#reading-house-data-on-demand) for latency and larger searches.
+The one-time 97,644-byte install includes the JavaScript engine, its license and a 52,591-byte GPS directory. Opening the installed reader makes **zero network requests**. These medians cover all map response bodies for a complete lookup with an empty cache. See [the live benchmark](../evals/streets/RESULTS.md#reading-house-data-on-demand) for cold connections, repeat queries and larger searches.
 
-| Input | First read | Median total | Median GETs |
+| Input | What the reader fetches first | Median total | Median GETs |
 | --- | --- | ---: | ---: |
-| Address with a house number and city | 10 KB of street and house number entries | 22 KB | 2 |
-| GPS | 4 KB of tile offsets for a latitude band | 24 KB | 3 |
-| Town name | 67 KB of name, alias and typo search offsets | 86 KB | 3 |
+| Address with a house number and city | A block of addresses, coordinates and postcodes | 20 KB | 1 |
+| GPS | A rectangle with the surrounding 100 metres of addresses | 20 KB | 1 |
+| Town name | Top results for primary spellings | 6 KB | 1 |
 
-For a single result, use a complete address with a comma before the city. If the reader can’t confirm an exact match, it loads the broader v4 street directory. Multiple results and partial inputs can also take this path. A broad prefix can require a further 2.93 MB number index. The reader verifies whole directories by SHA-256 and caches them under `datasets/v2/cache/`.
+For a single result, use a complete address with a comma before the city. If a block lacks a complete match, the reader searches the v5 street or town index. Partial inputs and requests for multiple results can also use the broader v4 street directory. A broad prefix can require a further 2.93 MB number index. The reader verifies whole directories by SHA-256 and caches them under `datasets/v2/cache/`.
 
 Reuse one reader to keep decoded pages in memory. Pass `{ reverseOnly: true }` to expose only the GPS method. A query returns an array ordered by rank. Coordinates use latitude followed by longitude.
 
@@ -54,7 +54,18 @@ node evals/streets/on-demand/lookup.mjs --offline "10 Downing Street, London"
 
 In JavaScript, use `await open({ offline: true })` and omit `db.stats()`. This opens the 1,170,439,598 bytes of index files under `datasets/v1/houses/` without making network calls. The npm packages still cover place-level geocoding.
 
-To rebuild the v5 delivery files from the offline archive and pinned reader, run the following in order. The address builder uses the tile offsets from the first step. Compare the digests printed for files under `datasets/v5/build/` with the [v5 manifest](https://data.geocodelm.cyrusnewday.com/v5/manifest.json).
+### Rebuild the delivery files
+
+The v6 builders read the offline archive using the installed engine. Run them from the repository root on a machine with enough memory for the full atlas. The GPS builder also starts six compression workers. Match the files under `datasets/v6/build/` with the [v6 manifest](https://data.geocodelm.cyrusnewday.com/v6/manifest.json). Compare the generated `gps.br` with the installed copy. Its offsets and the GPS range files must come from the same build.
+
+```sh
+node evals/streets/on-demand/build-forward.mjs
+node evals/streets/on-demand/build-gps.mjs
+node evals/streets/on-demand/build-names.mjs
+cmp datasets/v6/build/gps.br datasets/v6/reader/gps.br
+```
+
+To rebuild the v5 files used for broader searches, run the following in order. The address builder uses the tile offsets from the first step. Compare the digests printed for files under `datasets/v5/build/` with the [v5 manifest](https://data.geocodelm.cyrusnewday.com/v5/manifest.json).
 
 ```sh
 node evals/streets/on-demand/build-tiles.mjs
