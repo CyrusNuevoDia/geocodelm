@@ -7,7 +7,6 @@
       "devDependencies": {
         "@changesets/cli": "3.2.0",
         "@geocodelm/autocomplete": "workspace:*",
-        "@geocodelm/data": "workspace:*",
         "@geocodelm/forward": "workspace:*",
         "@geocodelm/reverse": "workspace:*",
         "@types/node": "24.19.5",
@@ -30,10 +29,6 @@
       "name": "@geocodelm/core",
       "version": "0.0.0",
     },
-    "packages/data": {
-      "name": "@geocodelm/data",
-      "version": "0.0.2",
-    },
     "packages/forward": {
       "name": "@geocodelm/forward",
       "version": "0.0.2",
@@ -41,13 +36,11 @@
         "geocodelm": "dist/cli.js",
       },
       "peerDependencies": {
-        "@geocodelm/data": "*",
         "@geocodelm/reverse": "*",
         "@maplibre/maplibre-gl-geocoder": "*",
         "leaflet": "*",
       },
       "optionalPeers": [
-        "@geocodelm/data",
         "@geocodelm/reverse",
         "@maplibre/maplibre-gl-geocoder",
         "leaflet",
@@ -96,8 +89,6 @@
     "@geocodelm/autocomplete": ["@geocodelm/autocomplete@workspace:packages/autocomplete"],
 
     "@geocodelm/core": ["@geocodelm/core@workspace:packages/core"],
-
-    "@geocodelm/data": ["@geocodelm/data@workspace:packages/data"],
 
     "@geocodelm/forward": ["@geocodelm/forward@workspace:packages/forward"],
 

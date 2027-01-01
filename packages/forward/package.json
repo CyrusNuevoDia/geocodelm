@@ -36,15 +36,11 @@
     "geocodelm": "dist/cli.js"
   },
   "peerDependencies": {
-    "@geocodelm/data": "*",
     "@geocodelm/reverse": "*",
     "@maplibre/maplibre-gl-geocoder": "*",
     "leaflet": "*"
   },
   "peerDependenciesMeta": {
-    "@geocodelm/data": {
-      "optional": true
-    },
     "@geocodelm/reverse": {
       "optional": true
     },

@@ -2,7 +2,7 @@
   "baseBranch": "main",
   "access": "public",
   "fixed": [
-    ["@geocodelm/autocomplete", "@geocodelm/data", "@geocodelm/forward", "@geocodelm/reverse"]
+    ["@geocodelm/autocomplete", "@geocodelm/forward", "@geocodelm/reverse"]
   ],
   "privatePackages": { "version": false, "tag": false }
 }

@@ -38,7 +38,7 @@ test:
     bun models/landmarks/sights.test.ts
     node .github/scripts/r2-sync.test.mjs
 
-# Pack all four @geocodelm/* tarballs with bun pm pack and run consumer smoke tests across Node, Bun, TypeScript, and workerd.
+# Pack all three @geocodelm/* tarballs with bun pm pack and run consumer smoke tests across Node, Bun, TypeScript, and workerd.
 smoke:
     node scripts/smoke.ts
 

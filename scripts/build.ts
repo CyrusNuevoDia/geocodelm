@@ -14,7 +14,7 @@ const out = resolve(option("out", "dist")), stage = `${out}.tmp-${process.pid}`
 const sights = resolve(option("sights", "models/landmarks/dist"))
 const world = resolve(option("world", "models/world/ribbon-2mb"), "dist")
 const reverse = resolve(option("reverse", "models/reverse/5mb"), "dist")
-const publicPackages = ["autocomplete", "forward", "reverse", "data"]
+const publicPackages = ["autocomplete", "forward", "reverse"]
 const version: string = JSON.parse(readFileSync(join(here, "packages/forward/package.json"), "utf8")).version
 const worldData = ["model.bin"]
 const worldWasm: string[] = []
@@ -267,19 +267,6 @@ ${engine}
 const countries = ${JSON.stringify(packs)}
 const apart = ${JSON.stringify(apart)}
 const sizes = ${sizes(names.filter(n => !scoped || !n.startsWith("reverse-")))}
-${localData ? `
-let data
-function dataURL() {
-  if (data !== undefined) return data
-  try {
-    const pkg = import.meta.url.startsWith("file:") && import.meta.resolve?.("@geocodelm/data/manifest.json")
-    return data = pkg ? new URL("./files/", pkg) : null
-  } catch {
-    return data = null
-  }
-}
-const fallbackLocate = path => dataURL() && new URL(path, dataURL())
-` : ""}
 ${scoped ? `
 async function peerMap(config) {
   const { openMap } = await import("@geocodelm/reverse").catch(cause => {
@@ -290,9 +277,15 @@ async function peerMap(config) {
 ` : ""}
 function instance(config) {
   ${isWorker ? 'config = workerConfig(config); if (env.WORLD && !config.r2) config = { transport: "http", ...config }' : ""}
+  ${localData ? `const directory = import.meta.url.startsWith("file:") && globalThis.process?.env?.GEOCODELM_DATA
+  async function fallbackLocate(path) {
+    if (!directory) return null
+    const { pathToFileURL } = await import("node:url")
+    return pathToFileURL(directory + "/" + path)
+  }` : ""}
   const reader = assetReader(config, "${buildId}", sizes, { ${host}, brotliOnly: ${scoped}${localData ? ", fallbackLocate" : ""} })
   return createSDK({
-    countries: ${localData ? "config.r2 || config.baseUrl || dataURL() ? countries : []" : "countries"},
+    countries: ${localData ? "config.r2 || config.baseUrl || directory ? countries : []" : "countries"},
     apart, sizes, clear: reader.clear, read: name => keep(reader.read(name)),
     ${isWorker ? "worldLookup: env.WORLD ? worldLookup : undefined," : ""}
     world: () => keep(engine(reader, import("geocodelm/world.js"), "world", ${JSON.stringify(worldData)}, ${JSON.stringify(worldWasm)})),

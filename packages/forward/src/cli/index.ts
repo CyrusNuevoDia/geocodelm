@@ -18,6 +18,7 @@ Lookup and suggestions
   --country=US  --countries=US,CA  --near=lat,lng  --bbox=west,south,east,north
   --kinds=country,area,town,postcode,sight  --limit=1..20 (lookup 1, suggest 5)
   Use --language=en and --json with lookup, suggest or reverse. Radius is in metres.
+  Set GEOCODELM_DATA to the directory containing br/ for optional country files.
 
 Batch reads stdin by default and writes the same format to stdout.
   CSV detects city, state, postcode and country headers. Use --column to select free text.
@@ -123,7 +124,7 @@ type Manifest = {
   buildId: string
   files: Record<string, { raw: number; br: number; gz: number }>
 }
-// The scoped CLI embeds the inventory so inspect works without the optional data package.
+// The scoped CLI embeds the inventory so inspect works without local country files.
 declare const BUILD_MANIFEST: Manifest | undefined
 function manifest(): Manifest {
   if (typeof BUILD_MANIFEST !== "undefined") return BUILD_MANIFEST

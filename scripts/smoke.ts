@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("../", import.meta.url))
 const dist = join(root, "dist")
 const consumer = mkdtempSync(join(tmpdir(), "geocodelm-consumer-"))
-const env = { ...process.env, DIST: dist }
+const env = { ...process.env, DIST: dist, GEOCODELM_DATA: "" }
 
-const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 4_960_000, data: 50_000_000 }
+const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 4_960_000 }
 type Name = keyof typeof budgets
 const shared = ["index.js", "index.d.ts", "README.md", "LICENSE", "NOTICE"]
 const adapters = ["maplibre", "leaflet"].flatMap(n => [n + ".js", n + ".d.ts"])
@@ -25,14 +25,12 @@ const expected = {
   forward: [...worker, ...adapters, "world-worker.js", "world.js", "cli.js", "compat.js", "compat.d.ts",
     ...br("router", "cities", "suggest", "words", "index", "rare", ...Object.keys(manifest.files).filter(n => n.startsWith("world-"))),
     ...manifest.wasm.filter((f: string) => f !== "map.wasm").map((f: string) => "files/wasm/" + f)],
-  data: ["manifest.json", ...br(...countries, "IN-sights", "RU-sights", "US-sights")],
 }
 
 const subpaths = {
   autocomplete: ["./leaflet", "./maplibre"],
   reverse: [],
   forward: ["./compat", "./leaflet", "./maplibre", "./world-worker"],
-  data: ["./files/*", "./manifest.json", "./package.json"],
 }
 
 // Accept only chunks reachable from an entry point, so stale chunks fail the inventory check.
@@ -129,11 +127,10 @@ function checkRelease(dir: string) {
 
 function smoke() {
   writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true, type: "module" }))
-  const autocomplete = pack("autocomplete"), reverse = pack("reverse"), forward = pack("forward"), data = pack("data")
+  const autocomplete = pack("autocomplete"), reverse = pack("reverse"), forward = pack("forward")
   unpack(forward)
   check("world-only", `
 import { geocode, createGeocoder } from "@geocodelm/forward"
-assert.throws(() => import.meta.resolve("@geocodelm/data/package.json"))
 assert.equal((await geocode("Tokyo"))?.timezone, "Asia/Tokyo")
 assert.equal((await geocode("Tokyo"))?.name, "Tokyo")
 assert.equal((await geocode("California"))?.kind, "area")
@@ -319,16 +316,18 @@ const override = worker.createGeocoder({ baseUrl: "https://example.test/", trans
 assert.equal((await override.suggest("Tokyo"))[0].name, "Tokyo")
 assert.equal(keys.length, before)
 `, [process.execPath], ["--conditions=workerd"])
-  unpack(data)
+  env.GEOCODELM_DATA = join(consumer, "country data #1")
+  mkdirSync(join(env.GEOCODELM_DATA, "br"), { recursive: true })
+  for (const name of [...countries, "IN-sights", "RU-sights", "US-sights"]) {
+    const file = "br/" + name + ".bin"
+    assert.equal(statSync(join(dist, "files", file)).size, manifest.files[name].br)
+    symlinkSync(join(dist, "files", file), join(env.GEOCODELM_DATA, file))
+  }
   check("country-packs", `
-import { countries, manifest, filesUrl } from "@geocodelm/data"
 import { createGeocoder, geocode, geocodeBatch, reverseGeocode, suggest } from "@geocodelm/forward"
 import { createGoogleCompat, createMapboxCompat } from "@geocodelm/forward/compat"
 import { createMapLibreGeocoder } from "@geocodelm/forward/maplibre"
 import { createLeafletGeocoder } from "@geocodelm/forward/leaflet"
-assert.equal(countries.length, 250)
-assert.equal(Object.keys(manifest.files).length, 253)
-assert.ok(filesUrl.href.endsWith("/files/"))
 const [sf] = await suggest("San Fr", { near: { lat: 37.8, lng: -122.4 }, radiusKm: 50 })
 assert.deepEqual(sf.highlights, [[0, 6]])
 assert.ok(sf.distanceKm < 50)
@@ -384,7 +383,6 @@ import { createGeocoder, type QueryInput, type StructuredQuery, type MatchCode, 
 import { createGoogleCompat, createMapboxCompat } from "@geocodelm/forward/compat"
 import { createMapLibreGeocoder as createForwardMap } from "@geocodelm/forward/maplibre"
 import { createLeafletGeocoder as createForwardLeaflet } from "@geocodelm/forward/leaflet"
-import { countries, filesUrl, manifest } from "@geocodelm/data"
 const picker = createAutocomplete()
 createMapLibreGeocoder(picker)
 createLeafletGeocoder(undefined, picker)
@@ -410,7 +408,7 @@ const code: MatchCode = (await sdk.candidates(input))[0].matchCode
 const status: MatchStatus = code.locality
 const zone: string | null = (await createMapboxCompat(sdk).forward(input)).features[0].properties.timezone ?? null
 await createGoogleCompat(sdk).geocode({ address: input })
-console.log(highlights, point?.timezone, results, status, zone, countries.length, filesUrl.href, manifest.buildId)
+console.log(highlights, point?.timezone, results, status, zone)
 `)
   const tsc = join(root, "node_modules/.bin/tsc")
   for (const flags of [[], ["--customConditions", "workerd"]]) {

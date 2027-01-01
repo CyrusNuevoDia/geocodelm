@@ -23,7 +23,7 @@ The first call loads what it needs and later calls reuse it. Calls at the same m
 
 **When a pack can't be loaded**, the package for the whole world answers instead (`models/world/ribbon-2mb`, 2 MB). It knows towns, so expect the town and not the district or postcode. With a country given, its answer only counts when it lies in that country. If nothing can be loaded, the call rejects.
 
-For local country files, install `@geocodelm/data`. For reverse lookups, install `@geocodelm/reverse`. See [the SDK guide](../../README.md) for browsers and Cloudflare Workers.
+For local country files in Node or Bun, set `GEOCODELM_DATA` to the directory containing `br/` before importing forward. For reverse lookups, install `@geocodelm/reverse`. See [the SDK guide](../../README.md) for browsers and Cloudflare Workers.
 
 ## Costs
 

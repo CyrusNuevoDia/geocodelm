@@ -119,14 +119,6 @@ function packages() {
     return dir
   }
 
-  const data = create("data", country, [], [])
-  const packs = Object.fromEntries(country.map(name => {
-    const { raw, br, sha256 } = files[name]
-    return [name, { raw, br, sha256 }]
-  }))
-  writeFileSync(join(data, "manifest.json"), JSON.stringify({ version, buildId, files: packs }, null, 2) + "\n")
-  for (const file of ["index.js", "index.d.ts"]) copyFileSync(join(repoRoot, "packages/data/src", file), join(data, file))
-
   const map = create("reverse", reverse, ["map.wasm"], ["reverse.js"])
   const mapTypes = reverseTypes + assetTypes + `
 export type ReverseGeocoder = {
