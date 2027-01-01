@@ -2,17 +2,17 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createHash, randomUUID } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { openHouses, openRemote } from "../../../datasets/v2/reader/street.mjs"
+import { openHouses, openRemote } from "../../../datasets/v3/reader/street.mjs"
 import { directory } from "./directory.mjs"
+import { townPages, TownMiss } from "./towns.mjs"
 import { httpBucket } from "./http.mjs"
 
 const cacheDir = new URL("../../../datasets/v2/cache/", import.meta.url)
 const startup = {
   gps: "264b0026640d8ea3784461fe33195b79a328777bf5ec44cb70f9bd59b5ae82aa",
-  both: "c5b80746ca400a4f846d934f6ad06d1ed22563254b2cb424d3b38a1a69111ec7",
+  both: "c2dbfb8633c63691173ce339cd106ea07204d59d52eb94be40d490b47ef5391c",
   wide: "f825340c5fce5e74c56bfc8b6ea9c06d24ee3b5619ccfd9611f7d572ff45b451",
 }
-const towns = "c2cb881e7c673949d8b3c258690a17dd397ce0ddf85509b47f3f781ac10be72f"
 
 async function verified(digest, cache, download) {
   const path = new URL(digest, cacheDir)
@@ -46,15 +46,14 @@ export async function open({
 
   // Count actual GETs per lookup, even when lookups and page reads overlap.
   // Opening the directory runs outside this context.
-  const budget = maxRequests === undefined ? null : new AsyncLocalStorage()
+  const context = new AsyncLocalStorage()
   function limited(lookup) {
-    if (!budget) return lookup
-    return (...args) => budget.run({ remaining: maxRequests }, lookup, ...args)
+    return (...args) => context.run({ remaining: maxRequests ?? Infinity }, lookup, ...args)
   }
 
   const stats = { gets: 0, bytes: 0 }
   async function download(key, range) {
-    const current = budget?.getStore()
+    const current = context.getStore()
     if (current) {
       if (current.remaining === 0) {
         throw Object.assign(Error("Lookup needs more than " + maxRequests + " GETs"), { code: "REQUEST_LIMIT" })
@@ -68,11 +67,14 @@ export async function open({
     return bytes
   }
   async function load(digest) {
-    const key = "v2/houses/start-" + digest.slice(0, 16) + ".br"
+    const version = digest === startup.both ? "v3" : "v2"
+    const key = version + "/houses/start-" + digest.slice(0, 16) + ".br"
     return directory(await verified(digest, cache, () => download(key)))
   }
 
   const { labels, spans } = await load(reverseOnly ? startup.gps : startup.both)
+  if (!reverseOnly) labels.towns = townPages(JSON.parse(labels.towns), download, context)
+
   async function get(key, { range }) {
     if (key.startsWith("v1/houses/")) {
       const start = Number(key.slice(-2)) * 128 * 1024 * 1024 + range.offset
@@ -80,10 +82,6 @@ export async function open({
       if (span) {
         const offset = start - span.start
         return { range, arrayBuffer: () => span.data.subarray(offset, offset + range.length) }
-      }
-      // The town dictionary is a single compressed file inside the v1 archive.
-      if (start === 1160475136 && range.length === 9977559) {
-        return { range, arrayBuffer: () => verified(towns, cache, () => download(key, range)) }
       }
     }
     return { range, arrayBuffer: () => download(key, range) }
@@ -99,15 +97,22 @@ export async function open({
     return openRemote({ get }, { wide: true, labels })
   }
   async function geocode(...args) {
-    try {
-      return await db.geocode(...args)
-    } catch (error) {
-      if (error.code !== "WIDE_PREFIX" && error.code !== "PAGE_LIMIT") throw error
-      fallback ??= byNumber().catch(error => {
-        fallback = undefined
-        throw error
-      })
-      return (await fallback).geocode(...args)
+    let reader = db
+    while (true) {
+      try {
+        return await reader.geocode(...args)
+      } catch (error) {
+        if (error instanceof TownMiss) {
+          await Promise.all(error.ranges.map(labels.towns.fill))
+          continue
+        }
+        if (reader !== db || (error.code !== "WIDE_PREFIX" && error.code !== "PAGE_LIMIT")) throw error
+        fallback ??= byNumber().catch(error => {
+          fallback = undefined
+          throw error
+        })
+        reader = await fallback
+      }
     }
   }
 

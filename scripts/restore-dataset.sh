@@ -6,7 +6,7 @@ version=v1
 case "${1:-}" in
   countries) digest=a06927d43ea03220aec476c7af4d2341eb6517326008602a3130718c42b52232 ;;
   houses) digest=e254660b92c41702542a5af4da253158b0bbf76b64f296264eaf3bd96b86a902 ;;
-  reader) version=v2 ;;
+  reader) version=v3 ;;
   *) echo "Usage: bash scripts/restore-dataset.sh countries|houses|reader" >&2; exit 2 ;;
 esac
 
@@ -25,12 +25,12 @@ download() {
 }
 
 if [[ $1 == reader ]]; then
-  download v2/reader/street-0f99439a5c10dca1.mjs "$stage/files/street.mjs"
+  download v3/reader/street-49885f851269daed.mjs "$stage/files/street.mjs"
   download v1/reader/LICENSE "$stage/files/LICENSE"
   # The benchmark compares against the previous reader on the same host.
   download v1/reader/parallel.mjs "$stage/files/parallel.mjs"
   (cd "$stage/files" && shasum -a 256 -c - <<'HASHES'
-0f99439a5c10dca15d6cd7e6527c45684c1144d38a5d57ea9064d97eff398547  street.mjs
+49885f851269daede2ac269b7d91ec0824a86a9f70dc3df2fb93bc8de8726ca1  street.mjs
 fc69a6cd8c6c1f883ee82a02c607aaf5c0f774c5af02dac77dcd473292b7c779  parallel.mjs
 8813f86306fe959a9e8a5286b37abcf1aeee767b2361189d9096e329d39127fc  LICENSE
 HASHES

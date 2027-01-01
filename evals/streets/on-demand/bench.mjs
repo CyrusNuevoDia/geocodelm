@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { openRemote } from "../../../datasets/v2/reader/parallel.mjs"
+import { openRemote } from "../../../datasets/v3/reader/parallel.mjs"
 import { open } from "./index.mjs"
 import { directory } from "./directory.mjs"
 import { httpBucket } from "./http.mjs"
@@ -33,10 +33,10 @@ async function baseline(reverseOnly) {
 }
 
 try {
-  for (const [i, direction] of ["forward", "reverse"].entries()) {
+  for (const [i, direction] of ["forward", "reverse", "town"].entries()) {
     const reverseOnly = direction === "reverse"
     const readers = { offline: disk }
-    for (const name of ["v1", "v2", "cached"]) {
+    for (const name of ["v1", "v3", "cached"]) {
       const start = performance.now()
       const reader = name === "v1" ? await baseline(reverseOnly) : await open({ bucket, reverseOnly })
       record({ direction, name, phase: "startup", ms: performance.now() - start, ...reader.stats() })
@@ -46,7 +46,7 @@ try {
     for (const [index, { id, lat, lon, q }] of panels[i].entries()) {
       const method = reverseOnly ? "reverseGeocode" : "geocode"
       const args = reverseOnly ? [lat, lon] : [q]
-      const order = index % 2 ? ["v1", "v2"] : ["v2", "v1"]
+      const order = index % 2 ? ["v1", "v3"] : ["v3", "v1"]
       let reference
       for (const name of ["offline", ...order]) {
         const db = readers[name]
@@ -63,7 +63,7 @@ try {
       }
     }
     readers.v1.close()
-    readers.v2.close()
+    readers.v3.close()
   }
 } finally {
   disk.close()
