@@ -286,12 +286,6 @@ async function verifyBenchmarks(origin, width) {
     assert.equal(await chart.locator("caption").textContent(), "First result · 91,163 addresses")
     assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /32,677\s+34,171/)
     await checkWidth()
-    for (const summary of await page.locator(".reads summary").all()) await summary.click()
-    for (const [name, n] of [["full", "24,698,240"], ["pilot", "7,478,284"], ["eligible", "63,933,438"], ["all", "66,785,580"]]) {
-      await page.locator("#areas").selectOption(name)
-      assert.equal(await page.locator("#map-scores caption").innerText(), n + " mapped addresses")
-      await checkWidth()
-    }
     assert.deepEqual(requests.slice(before), [], "Chart controls attempted a request")
     assert.deepEqual(errors, [])
     console.log(width, "benchmarks and disconnected chart controls PASS")

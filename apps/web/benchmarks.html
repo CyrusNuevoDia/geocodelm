@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geocoding benchmarks · geocodelm</title>
-<meta name="description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how map coverage, GPS noise and a 32 KB read limit affect accuracy.">
+<meta name="description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how fast each engine responds and how often its first result matches.">
 <meta property="og:title" content="Geocoding benchmarks · geocodelm">
-<meta property="og:description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how map coverage, GPS noise and a 32 KB read limit affect accuracy.">
+<meta property="og:description" content="Compare geocodelm, Capillary, Tachyon and Photon on public address queries. See how fast each engine responds and how often its first result matches.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -45,24 +45,8 @@ summary:hover{text-decoration:underline;text-underline-offset:4px}
 details .split{padding-top:6px}
 details p+p{margin-top:12px}
 
-.reads{background:var(--ink);color:var(--paper)}
-.reads select{color:#ffd186}
-.reads p.note{color:#c4dfd6}
-.reads h2{max-width:11em}
-.reads .data :is(th,td){border-color:#47706c}
-.reads .data td{font-weight:700;color:#ffd186}
-.reads .data th{font-weight:500}
-.reads .data th:last-child{white-space:nowrap}
-.reads .fine{margin-top:18px;color:#c4dfd6}
-.reads details{margin:10px 0 0;border-color:#47706c}
-.reads .fine + details{margin-top:20px}
-.reads summary{padding:12px 0 3px;font-size:16px}
-.reads :focus-visible{outline-color:#ffd186}
-#packages,footer{border-top:1px solid var(--rule)}
-#packages p+p,#packages p+a{margin-top:16px}
-#packages p+a{display:inline-block}
+footer{border-top:1px solid var(--rule)}
 .data + .fine{margin-top:16px}
-#packages a{font-weight:700}
 @media(max-width:1120px){
   .banner p{max-width:22em}
   .banner img{width:24%}
@@ -87,7 +71,6 @@ details p+p{margin-top:12px}
   .data{font-size:15px}
   .data caption{font-size:19px}
   .intro .note,.fine{font-size:15px}
-  .reads .data th:last-child{white-space:normal}
   .banner img{right:14%}
   select{padding-right:12px;font-size:15px}
 }
@@ -109,7 +92,7 @@ details p+p{margin-top:12px}
   </nav>
   <div class="wrap banner">
     <h1>Benchmarks.</h1>
-    <p>Using geocodelm today? <a href="#packages">Check the npm results.</a> The tests below explore how close we can get to a front door.</p>
+    <p>How close can we get to the right front door? Compare four geocoders on the same worldwide address data.</p>
     <img src="mascot.svg" alt="">
   </div>
 </header>
@@ -194,73 +177,6 @@ details p+p{margin-top:12px}
         </div>
       </div>
     </details>
-  </section>
-  <section class="reads" aria-labelledby="read-title">
-    <div class="wrap split">
-      <div class="intro">
-        <h2 id="read-title">How much map data does one lookup read?</h2>
-        <p>With the city known, we limited each lookup to 32 KB. We tested typed addresses, exact GPS points and the same points with simulated GPS noise.</p>
-        <p class="note">The 32,000-byte limit includes the directory and every map read. Downloading this whole set for offline use takes <strong id="map-size">150.8 MB</strong>.</p>
-        <label for="areas">Test areas</label>
-        <select id="areas">
-          <option value="pilot">First 100</option>
-          <option value="full" selected>First 1,000</option>
-          <option value="eligible">All 3,522 eligible</option>
-          <option value="all">6,929 with test cases</option>
-        </select>
-      </div>
-      <div aria-live="polite">
-        <table class="data" id="map-scores">
-          <caption>24,698,240 mapped addresses</caption>
-          <thead><tr><th scope="col">Query</th><th scope="col">Correct</th><th scope="col">Accuracy</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p id="area-count" class="fine"></p>
-        <details>
-          <summary>Which areas and addresses count?</summary>
-          <p class="fine">We set aside 125 areas for development. Among the remaining 7,444, 3,522 had at least 500 distinct addresses in OpenStreetMap and 3,000 in the registers. The 100-area pilot is part of the 1,000-area test across 37 countries.</p>
-          <p class="fine">The widest test adds 3,407 areas below those thresholds. The other 515 had no complete test addresses. Their files count toward the download size.</p>
-          <p class="fine">We combined OpenStreetMap and Overture addresses. A forward hit requires the right house number within 100 metres. A reverse hit also needs the right street. Street-only accuracy checks the name. For noisy GPS, we added independent Gaussian errors with a standard deviation of 10 metres per axis.</p>
-        </details>
-        <details>
-          <summary>What if I don’t know the city?</summary>
-          <p class="fine">On the 1,000-area test, a 613 MB regional index picked the area from GPS alone and matched the street and number 96.76% of the time. A worldwide index scored 94.55% on those same points.</p>
-          <p class="fine">Across 6,929 areas, the regional index scored 98.05% from a typed address and 97.95% from GPS. Most addresses were already on the map. For the 31,915 records whose OpenStreetMap IDs were missing from the earlier map, those scores fell to 70.19% and 65.47%.</p>
-          <p class="fine">A separate worldwide prototype looks up coordinates directly. It also accepts a street, number and city as text. Its map fits in one 1,995,169,457-byte file. We measured 1,011,399 requests, including repeated addresses and spelling variants. None read more than 32,000 bytes.</p>
-          <p class="fine">We sampled one mapped address near each of 147,159 GeoNames centres. A typical lookup read 4,155 bytes for text or 3,888 bytes for GPS. These medians count bytes read from a local file. Each lookup can involve many small reads.</p>
-        </details>
-      </div>
-    </div>
-  </section>
-  <section class="wrap split" aria-labelledby="limits">
-    <div class="intro">
-      <h2 id="limits">When does it miss?</h2>
-      <p>A phone can put you on the right street and still miss the house. With simulated GPS noise, the 1,000-area test found the street 91.74% of the time and the house 48.27% of the time.</p>
-    </div>
-    <div>
-      <p>We also tested 165,821 addresses added to OpenStreetMap on December 21–30, 2026. Here we started with a December 8 map updated through December 20. Adding address registers from 41 countries helped, but we still fell short of 95%.</p>
-      <table class="data">
-        <thead><tr><th scope="col">Later additions</th><th scope="col">Map only</th><th scope="col">With registers</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Address → GPS</th><td>8.44%</td><td>81.03%</td></tr>
-          <tr><th scope="row">GPS → Address</th><td>8.73%</td><td>85.24%</td></tr>
-        </tbody>
-      </table>
-      <p class="fine">This test uses the house number and 100-metre rule. Requiring the street name to match too lowers the reverse score with registers to 79.09%. Some newly mapped buildings already appeared in other sources.</p>
-    </div>
-  </section>
-  <section class="wrap split" id="packages" aria-labelledby="npm-title">
-    <div class="intro">
-      <h2 id="npm-title">Inside the npm packages.</h2>
-      <p>Use these results for city names, map pins and time zones. The street index above is a separate experiment.</p>
-      <a href="playground.html">Try the playground →</a>
-    </div>
-    <div>
-      <p><strong>GPS to place.</strong> With the 5 MB map loaded, 95% of individual reverse lookups took 0.008 ms or less. We averaged country, region and town accuracy on points sampled by population. The 5 MB map scored 99.7%. The browser demo uses a smaller 2 MB map.</p>
-      <p><strong>Place to GPS.</strong> We matched 7,372 of 7,979 real searches (92.4%). A match falls within 25 km or the place’s own extent, whichever is larger.</p>
-      <p><strong>Autocomplete.</strong> The first suggestion matched the intended place for 96.2% of 2,500 complete names.</p>
-      <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">Package results and evaluation code ↗</a>
-    </div>
   </section>
 </main>
 <footer class="wrap">

@@ -96,7 +96,7 @@
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
-    <p class="fine">We tested an experimental street index against Tachyon and Photon on the same M3 Max Mac. We loaded geocodelm’s index into memory first. The <a href="benchmarks.html#packages">npm packages</a> return places and time zones.</p>
+    <p class="fine">We tested an experimental street index against Tachyon and Photon on the same M3 Max Mac. We loaded geocodelm’s index into memory first. The <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">npm packages</a> return places and time zones.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -198,29 +198,4 @@
   }
   if (snapshot) snapshot.onchange = draw
   draw()
-
-  const areas = document.getElementById("areas")
-  if (!areas) return
-  const maps = {
-    pilot: { areas: 100, passed: 90, n: 7478284, forward: 7274277, reverse: 7199233, noisy: 3475931, street: 6880369, max: 31791, bytes: 52044206 },
-    full: { areas: 1000, passed: 926, n: 24698240, forward: 24162313, reverse: 23897158, noisy: 11921706, street: 22658163, max: 31990, bytes: 150838223 },
-    eligible: { areas: 3522, passed: 3270, n: 63933438, forward: 62861683, reverse: 62609523, noisy: 34374819, street: 59752180, max: 31990, bytes: 371555213 },
-    all: { areas: 6929, passed: 6224, n: 66785580, forward: 65645184, reverse: 65414348, noisy: 36082765, street: 62446557, max: 31999, bytes: 585533144 },
-  }
-  function showArea() {
-    const map = maps[areas.value]
-    document.getElementById("map-size").textContent = (map.bytes / 1e6).toFixed(1) + " MB"
-    const scores = document.getElementById("map-scores")
-    scores.caption.textContent = format(map.n) + " mapped addresses"
-    scores.tBodies[0].innerHTML = [
-      ["Address → GPS", map.forward],
-      ["GPS → Address", map.reverse],
-      ["Noisy GPS → Address", map.noisy],
-      ["Noisy GPS → Street", map.street],
-    ].map(([label, hits]) => `<tr><th scope="row">${label}</th><td>${format(hits)}</td><td>${percent(hits, map.n)}</td></tr>`).join("")
-    document.getElementById("area-count").textContent =
-      `${format(map.passed)} of ${format(map.areas)} areas reached 95% in both directions before adding noise. The largest lookup read ${format(map.max)} bytes.`
-  }
-  areas.onchange = showArea
-  showArea()
 })()
