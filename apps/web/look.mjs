@@ -43,7 +43,13 @@ async function verifyMascot(page) {
 async function verifyOverview(page, width) {
   const overview = page.locator("#overview")
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
-  assert.match(await overview.innerText(), /experimental street geocoding.*1\.17 GB.*npm packages/is)
+  assert.doesNotMatch(await overview.innerText(), /experimental street geocoding|We tested four servers/i)
+  assert.equal(await overview.locator("#disk-title").innerText(), "9–90× smaller")
+  assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["1.17 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
+  const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
+  for (const [i, size] of [1.17, 10.79, 15.72, 106.91].entries()) {
+    assert(Math.abs(bars[i] / bars[3] - size / 106.91) < 0.001)
+  }
   const first = overview.locator("tbody tr").first()
   assert.match(await first.innerText(), /99\.29%\s+3\.23 ms/)
   for (const [name, score, lastTick, capillaryTime] of [
@@ -190,7 +196,6 @@ async function verifyBenchmarks(origin, width) {
     assert.equal(await chart.locator("tbody tr").count(), 4)
     assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "34")
     for (const summary of await page.locator("#comparison summary").all()) await summary.click()
-    assert.equal(await page.locator("#resources tbody tr").count(), 4)
     assert.deepEqual(await page.locator("#house-street tbody tr:first-child td").allTextContents(), ["97.48%", "99.52%"])
     assert.match(await page.locator("#resources").textContent(), /320 MiB.*4\.79 GiB/s)
     assert.match(await page.locator("#macos tbody tr:first-child").innerText(), /33,896\s+2\.95 ms/)

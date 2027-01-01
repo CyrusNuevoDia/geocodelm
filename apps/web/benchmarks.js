@@ -39,7 +39,7 @@
     noise: {
       totals: { address: 146810, gps: 147159 },
       note: "We introduced one typo per street name or added 10 metres of GPS noise per axis. Geocodelm and Tachyon finished just 19 houses apart on GPS.",
-      method: "We sampled one address per town. We skipped 349 street names without two adjacent, different letters for the typo test. Geocodelm used an experimental spelling correction for text and its earlier reader for GPS. We checked distance from the original location.",
+      method: "We sampled one address per town. We skipped 349 street names without two adjacent, different letters for the typo test. Geocodelm used a spelling correction for text and its earlier reader for GPS. We checked distance from the original location.",
       rows: [
         { name: "geocodelm", version: "Prototype", address: [138295, 138295], gps: [116364, 142088] },
         { name: "Capillary", version: "0.14.0", address: [125234, 126688], gps: [112944, 141923] },
@@ -86,8 +86,13 @@
   drawOverview()
 
   function drawOverview() {
+    const sizes = [
+      ["geocodelm", 1170439598],
+      ["Tachyon", 10794213170],
+      ["Capillary", 15720372880],
+      ["Photon", 106907115315],
+    ]
     document.getElementById("overview").insertAdjacentHTML("afterbegin", `
-    <p class="preview-label">Experimental street geocoding</p>
     <div class="plot-header">
       <h2 id="plot-title">Speed vs. accuracy</h2>
       <div class="switch" role="group" aria-label="Benchmark metric">
@@ -96,7 +101,6 @@
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
-    <p class="fine">We tested four servers on the same M3 Max Mac with four workers each. We preloaded geocodelm’s <strong>1.17 GB street index</strong> and routed requests to all four Capillary workers. The <a href="https://github.com/CyrusNuevoDia/geocodelm#packages">npm packages</a> find places and time zones. They don’t include this index.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -110,6 +114,20 @@
     </div>
     <p id="plot-note" class="fine" aria-live="polite"></p>
     <p class="fine">A match needs the correct house number within 100 metres, even if the street name differs. Faster, more accurate results sit in the green upper left. Response time doubles at each tick.</p>
+    <figure id="disk-space" class="disk" aria-labelledby="disk-title">
+      <figcaption>
+        <h2 id="disk-title">9–90× smaller</h2>
+        <p>Our worldwide street index uses <strong>1.17 GB</strong> on disk. The other three use 10.79 to 106.91 GB for the same addresses.</p>
+        <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">Use the street index ↗</a>
+      </figcaption>
+      <ul aria-label="Worldwide street indexes on disk">
+        ${sizes.map(([name, bytes]) => `<li>
+          <span>${name}</span>
+          <i aria-hidden="true" style="width:${100 * bytes / sizes.at(-1)[1]}%"></i>
+          <strong>${(bytes / 1e9).toFixed(2)} GB</strong>
+        </li>`).join("")}
+      </ul>
+    </figure>
     `)
     // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
     const [geo, capillary, tachyon, photon] = tests.matched.rows

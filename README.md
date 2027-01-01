@@ -63,13 +63,15 @@ A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small tow
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
-## Experimental street geocoding
+## Street geocoding
 
-The [experimental Node reader](scripts/datasets.md#read-houses-on-demand) starts with 3.68 MB for address search or 2.94 MB for GPS alone. It reads additional pages over HTTPS. In a [local replay](evals/streets/RESULTS.md#reading-house-data-on-demand), the median lookup needed two GETs. Ambiguous searches can download a separate 9.98 MB town dictionary.
+Our [worldwide street index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) is **9–90× smaller** than the other three indexes we tested. It uses **1.17 GB** on disk for the same addresses that take 10.79 GB in Tachyon, 15.72 GB in Capillary and 106.91 GB in Photon.
 
-The [1.17 GB house index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) works offline and powers the server comparison below. It includes a 10 MB town dictionary. The experimental reader peaked at **320 MiB** in one Node process reading from disk. The preloaded four-worker server peaked at **4.79 GiB**. Neither the index nor its reader ships on npm.
+The [Node reader](scripts/datasets.md#read-houses-on-demand) opens a 3.79 MB directory for address and town search, or 2.94 MB for GPS alone. It fetches pages over HTTPS as you search. Across [50 live town searches](evals/streets/RESULTS.md#reading-house-data-on-demand), the median was 13.6 KB in two requests.
 
-[![Speed and accuracy of the experimental geocodelm street index, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
+You can also download the index for offline use. One Node process reading from disk peaked at **320 MiB** of RAM. The preloaded four-worker server peaked at **4.79 GiB**. The street index and reader are separate from the npm packages.
+
+[![Speed and accuracy of the geocodelm street index, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
 
 A match needs the right house number within 100 metres, even if the street name differs. The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
 

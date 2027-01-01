@@ -89,9 +89,8 @@ tr:first-child .bar i{background:var(--orange)}
 .data th:first-child{text-align:left;padding-left:0}
 .data th{font-weight:650}
 #overview{padding-block:clamp(32px,4vw,68px);border-bottom:1px solid var(--rule)}
-.preview-label{color:#11624c;font-weight:700;margin-bottom:10px}
 .plot-header,.plot-body{display:flex;justify-content:space-between;gap:26px;align-items:center}
-.plot-header h2{font-size:clamp(36px,4vw,62px)}
+.plot-header h2,.disk h2{font-size:clamp(36px,4vw,62px)}
 .plot-header .switch button{padding-inline:14px;white-space:nowrap}
 .plot-body{margin:32px 0 20px;gap:6%}
 #scatter{flex:1;min-width:0;font-variant-numeric:tabular-nums;font-size:14px}
@@ -116,12 +115,27 @@ tr:first-child .bar i{background:var(--orange)}
 #series td{white-space:nowrap}
 #series tbody tr:hover{background:#efeedd}
 #overview .fine{max-width:93ch;font-size:16px;line-height:1.48;margin-top:10px}
+.disk{display:grid;grid-template-columns:39% 55%;gap:6%;align-items:center;border-top:1px solid var(--rule);margin-top:clamp(32px,4vw,60px);padding-top:clamp(32px,4vw,60px)}
+.disk h2{text-wrap:balance}
+.disk p{margin:16px 0;font-size:clamp(17px,1.35vw,21px);max-width:36ch}
+.disk a{font-weight:700}
+.disk ul{list-style:none;padding:0;margin:0;font-variant-numeric:tabular-nums}
+.disk li{display:grid;grid-template-columns:6em 1fr 5.6em;gap:12px;align-items:center;padding:13px 0;font-weight:650}
+.disk li + li{border-top:1px solid var(--rule)}
+.disk strong{text-align:right}
+.disk li i{display:block;height:14px;background:#6b8e89;border-radius:3px}
+.disk li:first-child{color:#a33309;font-weight:800}
+.disk li:first-child i{background:#d94a12}
 @media(max-width:1000px){
+  .disk{grid-template-columns:1fr;gap:16px}
+  .disk p{max-width:52ch}
   .plot-header,.plot-body{align-items:stretch;flex-direction:column;gap:20px}
   .plot-header .switch{align-self:start}
   #series{width:100%}
 }
 @media(max-width:540px){
+  .disk li{font-size:14px;gap:6px;grid-template-columns:5.6em 1fr 5.2em}
+  .disk li i{height:11px}
   #overview .switch{width:100%}
   #overview .switch button{padding-inline:6px;font-size:14px}
   #scatter,#series{font-size:13px}

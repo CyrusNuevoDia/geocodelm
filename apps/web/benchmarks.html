@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geocoding benchmarks · geocodelm</title>
-<meta name="description" content="Compare geocodelm’s experimental 1.17 GB street index with Capillary, Tachyon and Photon on public address queries. The npm packages cover place-level lookups.">
+<meta name="description" content="Compare speed, accuracy and disk space for geocodelm, Tachyon, Capillary and Photon on the same worldwide address data.">
 <meta property="og:title" content="Geocoding benchmarks · geocodelm">
-<meta property="og:description" content="Compare geocodelm’s experimental 1.17 GB street index with Capillary, Tachyon and Photon on public address queries. The npm packages cover place-level lookups.">
+<meta property="og:description" content="Compare speed, accuracy and disk space for geocodelm, Tachyon, Capillary and Photon on the same worldwide address data.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -91,7 +91,7 @@ footer{border-top:1px solid var(--rule)}
   </nav>
   <div class="wrap banner">
     <h1>Benchmarks.</h1>
-    <p>How often does our experimental street index find the right house number within 100 metres?</p>
+    <p>How quickly can four geocoders find the right house, and how much space do they need?</p>
     <img src="mascot.svg" alt="">
   </div>
 </header>
@@ -156,23 +156,15 @@ footer{border-top:1px solid var(--rule)}
       </div>
     </details>
     <details id="resources">
-      <summary>Index sizes on disk</summary>
+      <summary>How we measured disk space and memory</summary>
       <div class="split">
         <div class="fine">
-          <p>We counted files on disk for the same address export. Geocodelm’s 1.17 GB includes a 10 MB town dictionary. Photon’s total includes OpenSearch.</p>
-          <p>With the network blocked, one Node process read the same index from disk and peaked at <strong>320 MiB</strong> across 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>. The <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">experimental reader</a> can fetch pages on demand or use the offline download. The 46.7 MB country files are separate.</p>
-          <p>Each engine keeps different fields and supports different searches. These sizes exclude the original export, application code and working memory.</p>
+          <p>We counted the files each server used for the same address export. Geocodelm’s 1.17 GB includes the 10 MB town dictionary. Photon’s 106.91 GB includes OpenSearch. Each engine stores different fields.</p>
+          <p>We excluded source files, application code and RAM. The extra files on R2 support on-demand lookups. The offline reader and benchmark servers don’t need them. <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export">See the file counts ↗</a></p>
         </div>
-        <table class="data">
-          <caption>Worldwide indexes on disk</caption>
-          <thead><tr><th scope="col">Geocoder</th><th scope="col">Size</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">geocodelm</th><td>1.17 GB</td></tr>
-            <tr><th scope="row">Tachyon</th><td>10.79 GB</td></tr>
-            <tr><th scope="row">Capillary</th><td>15.72 GB</td></tr>
-            <tr><th scope="row">Photon</th><td>106.91 GB</td></tr>
-          </tbody>
-        </table>
+        <div class="fine">
+          <p>Reading the index from disk with the network blocked, one Node process peaked at <strong>320 MiB</strong> of RAM over 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>.</p>
+        </div>
       </div>
     </details>
     <details id="speed">
