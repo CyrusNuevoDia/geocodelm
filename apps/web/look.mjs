@@ -457,10 +457,10 @@ async function verify(origin, config) {
     assert.deepEqual(await installs.allTextContents(),packages.map(pkg => "bun add " + pkg))
     assert.equal(await page.locator(".modes [role=tab]").count(),3)
     assert.equal(await el("scope").locator("option").count(),251)
-    assert.match(await text("accuracy"), /99\.7%.*IANA timezone\s+99\.98%.*237,941 GeoNames cities.*98\.2%/is)
+    assert.match(await text("accuracy"), /99\.7%.*Time zone\s+99\.98%.*237,941 cities.*92\.4%.*96\.2%/is)
     assert.equal(await page.locator("#compare tbody tr").count(),5)
     const comparison = await text("compare")
-    for (const word of [...packages,"Google Maps","Mapbox Geocoding v6","Smart Hybrid","Smarty","30 days","$5 per 1,000"]) {
+    for (const word of [...packages,"Google Maps","Mapbox","Configure a fallback","Address Validation","delivery point"]) {
       assert(comparison.includes(word),word)
     }
     assert.doesNotMatch(await page.content(),/photon|geocodeStructured|(?:bun add |bunx |npm install |npx |from ["'])geocodelm/i)

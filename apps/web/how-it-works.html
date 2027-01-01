@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>How it works · @geocodelm</title>
+<title>How geocodelm works</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Follow a search, fix a typo and drag a pin across borders to see how a world geocoder fits in a few megabytes.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -115,7 +115,7 @@ figcaption strong{font-size:18px;letter-spacing:-.03em}
 .packages .track{margin:0}
 .packages b{grid-column:3;text-align:right;font-weight:550}
 .packages .optional{background:var(--green)}
-.packages[data-zoom=false] i{width:calc(var(--size) / 10000)}
+.packages[data-zoom=false] i{width:calc(var(--size) / 2000)}
 .packages small{font:12px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
 .path{display:grid;grid-template-columns:repeat(5,1fr);padding:28px var(--pad) 18px;list-style:none;margin:0}
 .path li{position:relative;display:grid;gap:5px;align-content:start;justify-items:center;text-align:center}
@@ -239,51 +239,46 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
     <button id="mascot" type="button" aria-label="Make Pip the fox hop" data-mood="idle">
       <img class="hop tilt" src="mascot.svg" alt="">
     </button>
-    <h1>The world in <em>5 MB.</em></h1>
+    <h1>A world map in <em>5 MB.</em></h1>
   </div>
-  <p>You take a photo in airplane mode. Your phone saves two numbers. How can it put “Paris” under the picture before you’re back online?</p>
+  <p>Your phone saved a photo and its GPS coordinates. How can a 5 MB map put “Paris” under the picture while you’re still in airplane mode?</p>
 </header>
 
 <section id="size" aria-label="What fits">
   <span class="kicker">01 / What to leave out</span>
-  <p>Imagine delivering a package to the building where you took that photo. You’d need the street, the house number, maybe even the right driveway. A database that can do that worldwide can take up about <strong>500 GB</strong>. That’s why it usually lives on a server.</p>
-  <p>Now look at the caption again. Every front door in Paris has the same answer.</p>
-  <p>So keep the outline of Paris and write its name down once. Do that for towns across the world, simplify the borders, and a few hundred thousand places can stand in for billions of addresses. The map that labels your photo fits in <strong>5 MB</strong>.</p>
+  <p>To deliver a parcel in Paris, you need a street and a house number. For a photo caption, every front door in Paris has the same answer.</p>
+  <p>The reverse map stores a simplified boundary and a name for each place. A shared border takes up space only once. That’s how the map can cover the world in <strong>5 MB</strong>.</p>
+  <p>For scale, Photon’s worldwide street index took <a href="benchmarks.html#resources">106.91 GB in our test</a>. It supports a different job. The bars below compare that index on disk with the compressed npm downloads for geocodelm v0.0.2.</p>
   <figure class="chart" aria-label="Street database and compressed package sizes">
-    <div class="size-line"><b>Hosted street database</b><div class="track street"></div><span>~500 GB</span></div>
+    <div class="size-line"><b>Photon street index</b><div class="track street"></div><span>106.91 GB</span></div>
     <div class="scale">
-      <span id="scale-label" aria-live="polite">Package downloads · magnified 10,000×</span>
+      <span id="scale-label" aria-live="polite">Package downloads · magnified 2,000×</span>
       <button id="zoom">Show at the same scale</button>
     </div>
     <div class="packages" data-zoom="true">
-      <code>@geocodelm/autocomplete</code><b>659 KB</b><div class="track"><i style="--size:1.318%"></i></div>
-      <code>@geocodelm/reverse</code><b>5.0 MB</b><div class="track"><i style="--size:10%"></i></div>
-      <code>@geocodelm/forward</code><b>5.0 MB</b><div class="track"><i style="--size:10%"></i></div>
-      <code>@geocodelm/data <small>optional</small></code><b>46.7 MB</b><div class="track"><i class="optional" style="--size:93.4%"></i></div>
+      <code>@geocodelm/autocomplete</code><b>664 KB</b><div class="track"><i style="--size:1.24%"></i></div>
+      <code>@geocodelm/reverse</code><b>5.05 MB</b><div class="track"><i style="--size:9.44%"></i></div>
+      <code>@geocodelm/forward</code><b>4.95 MB</b><div class="track"><i style="--size:9.26%"></i></div>
+      <code>@geocodelm/data <small>optional</small></code><b>46.7 MB</b><div class="track"><i class="optional" style="--size:87.44%"></i></div>
     </div>
   </figure>
-  <p>The four bars are separate downloads. To label a photo, you only need <code>@geocodelm/reverse</code>. To find Paris by typing its name, you can leave the outlines behind.</p>
+  <p>For a camera roll, install <code>@geocodelm/reverse</code>. To turn “Paris” into coordinates, use <code>@geocodelm/forward</code>.</p>
 </section>
 
 <section id="forward">
   <span class="kicker">02 / From words to a pin</span>
   <h2>Which Springfield?</h2>
-  <p>Type <strong>Springfield, MI</strong>. You want a pair of numbers you can put on a map. Turning a name into coordinates is called <strong>forward geocoding</strong>.</p>
-  <h3>1. Read the two letters at the end.</h3>
-  <p>There are Springfields in several countries. But “MI” looks like a US state abbreviation. Just reading those two letters can save us from opening 250 country files in your browser.</p>
-  <p>The engine turns words and groups of letters into numbers called hashes. A small neural network learns which combinations point to which countries. A short list of exceptions handles tricky names. This is the <strong>router</strong>.</p>
-  <p>Its learned numbers are rounded to take up fewer bits. That’s called quantization, and it gets <code>router.bin</code> down to 972 KB with Brotli compression. It proposes one to three likely countries and also estimates <code>nothing</code>, the chance you didn’t type a place at all.</p>
-  <p>If you already know the country, give it to the search. A customer record with <code>{ city, region, postcode, country }</code> can skip the router entirely. That’s especially useful for a number like <strong>75008</strong>, which makes sense in more than one country.</p>
-  <h3>2. Open the files that could answer.</h3>
-  <p>Now we can open <code>US.bin</code> and look for a Springfield in Michigan. The file holds towns, regions and postcodes. Nearby coordinates take fewer digits if you store how far they moved from a reference point. That’s <strong>delta coding</strong>.</p>
-  <p>Each country file, or <strong>pack</strong>, is at most 976 KB compressed with Brotli. Most also hold landmarks called <em>sights</em>. The US, India and Russia keep theirs in a separate file. Once a pack is cached, the next lookup can reuse it.</p>
-  <h3>3. Make the answer explain the question.</h3>
-  <p>Try <strong>Audi 80331</strong>. A German postcode lookup would happily put a pin in Munich. But what did “Audi” have to do with the address?</p>
-  <p>A second, smaller network checks how much of the text the answer explains, whether only a postcode matched and how sure the router was. It ignores capitalization. Each of four units weighs the same 72 inputs a little differently. One more weight sets how much its vote counts, for 73 weights per unit.</p>
-  <p>If the score falls below the cutoff, the search returns nothing. This <strong>abstention gate</strong> helped cut false matches from <strong>18.8% to 10.5%</strong> across 512 held-out non-places (5.2% on the first set) while keeping <strong>95.1%</strong> real-place recall.</p>
-  <p>Some answers are clearer still. In a customer list, “Remote” could put someone in Remote, Oregon. The engine filters bare placeholders like “Remote” and “N/A” up front. In a test of customer records, it returned a place for <strong>0 of 500</strong> junk rows. It still finds <strong>Earth, TX 79031</strong> because the state and postcode back up the town.</p>
-  <h3>4. Keep a smaller world in reserve.</h3>
-  <p>What if the French pack never downloaded? A bundled <strong>2 MB</strong> index still knows major cities, regions and countries offline. It can find Paris even if it can’t narrow it down to a postcode. It can also suggest another country to check before the gate decides.</p>
+  <p>Type <strong>Springfield, MI</strong> and you expect a pin in Michigan. Turning a name into coordinates is called <strong>forward geocoding</strong>. Here’s how the search picks the right Springfield.</p>
+  <h3>1. Narrow down the country.</h3>
+  <p>“MI” looks like a US state abbreviation. A small neural network called the <strong>router</strong> uses clues like this to pick up to three countries to search. Rounding the model’s weights lets us store it in 972 KB compressed.</p>
+  <p>If your contact record already includes a country, pass it in. The search skips the router and can interpret a postcode like <strong>75008</strong> in the right country.</p>
+  <h3>2. Search the country file.</h3>
+  <p>The US file contains towns, regions and postcodes. By storing coordinates as offsets from nearby points, we keep each country file under 1 MB compressed. The next search can reuse the cached file.</p>
+  <h3>3. Check the whole query.</h3>
+  <p>In <strong>Audi 80331</strong>, the postcode points to Munich. But a postcode alone doesn’t explain the whole query. A second model checks how much of the text matched and how confident the router was. If the score is too low, the search returns no result.</p>
+  <p>For contact lists, the engine also filters out placeholders like “N/A” and “Remote” so a remote employee doesn’t end up in Remote, Oregon.</p>
+  <h3>4. Fall back to the world index.</h3>
+  <p>Even without the French file, the bundled <strong>2 MB</strong> index can find Paris. It covers major cities, regions and countries.</p>
   <figure id="trace">
     <figcaption><strong>Follow a search</strong>
       <div class="choices" role="group" aria-label="Search examples">
@@ -308,11 +303,8 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 <section id="autocomplete">
   <span class="kicker">03 / While you type</span>
   <h2>What can we tell from “San Fr”?</h2>
-  <p>By the time a country pack arrives, you might have typed the rest of “San Francisco.” So the suggestions under the search box come from a smaller list that’s already on your device.</p>
-  <p>Picture a phone book. Open it halfway. If the name on the page comes before “San Fr,” throw away the first half. Keep halving the remaining pages until you reach the first match. Now every name starting with those letters is right there in a row.</p>
-  <p>That’s <strong>binary search</strong>. It finds the start of a prefix in microseconds. We do it twice, once in a sorted list of primary names and once in a list of alternate spellings and translations.</p>
-  <p>Both <strong>Tokyo</strong> and <strong>東京</strong> point to record 31301. It holds one set of coordinates, stored as an offset from a reference place in the same region. Keeping just one result per record means you won’t see Tokyo twice. In 5,000 lists of suggestions there were zero duplicates.</p>
-  <p>The two lists and <strong>35,153 places</strong> fit in 612 KB compressed. That’s the file format called <code>SUG2</code> inside the 659 KB autocomplete package.</p>
+  <p>Autocomplete searches a small index on your device. With each keystroke it runs a <strong>binary search</strong> on two sorted lists, one for primary names and one for alternate spellings and translations. Each comparison rules out half the remaining names until the first prefix match comes into view.</p>
+  <p><strong>Tokyo</strong> and <strong>東京</strong> both point to the same record, so the city appears only once. The two lists and <strong>35,153 places</strong> take 612 KB compressed inside the 664 KB autocomplete package.</p>
   <figure id="prefix">
     <figcaption><strong>Inspect a prefix</strong>
       <div class="choices" role="group" aria-label="Prefix examples">
@@ -337,7 +329,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 
 <section id="reverse">
   <span class="kicker">04 / From a pin to a name</span>
-  <h2>Which side of the line are you on?</h2>
+  <h2>Which city is this photo in?</h2>
   <p>Back to the photo. Its coordinates are <strong>48.858, 2.294</strong>, the latitude and longitude of the Eiffel Tower. Now we know the point and want a name. That’s <strong>reverse geocoding</strong>.</p>
   <p>You could keep every bend in every coastline and town outline, at a cost of gigabytes. But Paris and the town next door share a border. Straighten out the small bends, keep the line once, and write down who lives on each side.</p>
   <h3>Start somewhere you know.</h3>
@@ -386,11 +378,9 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 
 <section id="timezones">
   <span class="kicker">05 / Local time</span>
-  <h2>Do we even need the pin?</h2>
-  <p>If the photo was taken in Japan, you already know its time zone. Every town has the same answer, <code>Asia/Tokyo</code>. A single lookup by country settles it for 219 country and territory codes.</p>
-  <p>For the remaining 31 codes, including the US, the country alone won’t do. But if you know San Francisco is in California, you can stop there. One entry for the state covers every city in it.</p>
-  <p>Texas is different. El Paso and Dallas set their clocks an hour apart. In split states like Texas, Indiana and Kentucky, or when we have no region to look up, we finally need the pin.</p>
-  <p>We keep <strong>2,285 points</strong> around the world whose time zones we know. Call them <strong>anchors</strong>. The nearest one in the country gets to name the zone.</p>
+  <h2>Which time zone is it?</h2>
+  <p>Two contacts in Texas can be an hour apart. To tell Dallas from El Paso, geocodelm needs coordinates. For a contact in Japan, the country alone gives you <code>Asia/Tokyo</code>.</p>
+  <p>First we check the country. That’s enough for 219 country and territory codes. Next we check whether the region has one time zone, as California does. If neither settles it, we compare the pin with nearby reference points called <strong>anchors</strong>.</p>
   <figure id="zones">
     <figcaption><strong>Where can we stop?</strong>
       <div class="choices" role="group" aria-label="Time zone examples">
@@ -414,17 +404,14 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 
 <section id="runtime">
   <span class="kicker">06 / Running it anywhere</span>
-  <h2>Who has to keep the files?</h2>
-  <p>A search box can ship just 669 KB of autocomplete. A photo app can ship the 5.05 MB reverse map. A form that turns an address into a pin can use the 4.95 MB forward package and get country packs as it goes.</p>
-  <p>For a computer that will never go online, take the optional 46.7 MB data package too. Bundling all four together would make everyone download 250 countries before suggesting “San Francisco.”</p>
-  <p>Online, the files can live in Cloudflare R2, which charges <a href="https://developers.cloudflare.com/r2/pricing/">$0 for data leaving storage</a>. A browser or Worker can keep a copy in the Web Cache API. A Worker can also read the bucket directly through <code>env.GEOCODELM_R2</code>. Only the file name needs to travel.</p>
-  <p>In Node, keep recently used packs in memory and evict the least recently used one when space runs low. That’s an <strong>LRU cache</strong>. None of these options assumes you can write to <code>~/.cache</code>.</p>
-  <p>How much memory does that 2 MB world index need once it’s open? The old engine used 91 MB. The new one checks a name against a compact table of fingerprints called a <strong>ribbon filter</strong>. It reads the table directly from the model bytes, so the engine uses <strong>9.9 MB</strong> and needs no WebAssembly.</p>
-  <p>That leaves room for country packs in the same Worker. Across 150 queries from 37 countries, one Worker peaked at <strong>61.8 MB</strong> of its <a href="https://developers.cloudflare.com/workers/platform/limits/">128 MiB allowance</a>. A second Worker behind <code>env.WORLD</code> is optional.</p>
-  <p>You can also skip R2 and bundle the model and time zones into a standalone Worker. On Cloudflare Workers Paid, the forward download is 9.40 MB gzipped and the reverse download is 5.10 MB.</p>
+  <h2>Where does the lookup run?</h2>
+  <p><strong>In a browser,</strong> load the package for your task. Autocomplete and reverse lookups work from their own indexes. Forward search can fetch extra country files as needed and keep them in the browser’s cache.</p>
+  <p><strong>In Node or Bun,</strong> install <code>@geocodelm/data</code> alongside the forward package to search all 250 country files offline. That adds 46.7 MB to the download.</p>
+  <p><strong>On a Cloudflare Worker,</strong> read country files from R2 through <code>env.GEOCODELM_R2</code> or bundle a standalone model. Our standalone Workers measured 9.40 MB for forward and 5.10 MB for reverse after gzip compression.</p>
+  <p>In a separate test, a Worker with the forward package and access to country files peaked at <strong>61.8 MB</strong> across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
 </section>
 <div class="landing">
-  <p>The world fits in a few megabytes because all the front doors in Paris can share one name and one outline. A lookup can take less than a millisecond because the letters you type or the square your photo lands in let you skip almost the whole map.</p>
+  <p>Try your own photo, place name or contact list. The playground shows which files it downloads and what each lookup returns.</p>
   <a class="primary" href="playground.html">Try the playground <span aria-hidden="true">→</span></a>
 </div>
 </main>
@@ -465,8 +452,8 @@ $('zoom').onclick = () => {
   const bars = document.querySelector('.packages')
   const zoom = bars.dataset.zoom !== 'true'
   bars.dataset.zoom = zoom
-  $('zoom').textContent = zoom ? 'Show at the same scale' : 'Magnify 10,000×'
-  $('scale-label').textContent = zoom ? 'Package downloads · magnified 10,000×' : 'At 500 GB across, even 46.7 MB is less than one pixel.'
+  $('zoom').textContent = zoom ? 'Show at the same scale' : 'Magnify 2,000×'
+  $('scale-label').textContent = zoom ? 'Package downloads · magnified 2,000×' : 'At this scale, even 46.7 MB is less than one pixel.'
 }
 
 function examples(id, render, initial = 0) {

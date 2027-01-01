@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>@geocodelm · Offline geocoding and autocomplete</title>
+<title>Geocoding playground · geocodelm</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Find places, drop a pin, or geocode a spreadsheet locally. Inspect every download, persist packs in Cache API, and verify offline.">
+<meta name="description" content="Find a place, tag a photo or add time zones to a spreadsheet. Try geocodelm in your browser and copy the JavaScript for your lookup.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
 <script>
@@ -371,15 +371,15 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
     <button id="mascot" type="button" aria-label="Make Pip the fox hop" data-mood="idle">
       <img class="hop tilt" src="mascot.svg" alt="">
     </button>
-    <h1>Geocoding, <em>offline.</em></h1>
+    <h1>Try your <em>own data.</em></h1>
   </div>
-  <p>Autocomplete, forward and reverse geocoding with IANA timezones. Keystrokes stay on your device. Every local lookup costs $0.</p>
+  <p>Find a place, tag a photo or add time zones to a contact list. Your searches and files stay in this browser.</p>
 </header>
 <section class="bench" aria-label="Live offline workbench">
   <div class="modes" role="tablist" aria-label="Workbench">
-    <button class="mode" id="pickerTab" role="tab" aria-selected="true" aria-controls="picker"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>Location<span class="long"> picker</span></span></button>
-    <button class="mode" id="gpsTab" role="tab" aria-selected="false" aria-controls="gps" tabindex="-1"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span><span class="long">Offline </span>Reverse</span></button>
-    <button class="mode" id="batchTab" role="tab" aria-selected="false" aria-controls="batch" tabindex="-1"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg><span>Batch<span class="long"> CRM enrich</span></span></button>
+    <button class="mode" id="pickerTab" role="tab" aria-selected="true" aria-controls="picker"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>Find<span class="long"> a place</span></span></button>
+    <button class="mode" id="gpsTab" role="tab" aria-selected="false" aria-controls="gps" tabindex="-1"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span>GPS<span class="long"> &amp; photos</span></span></button>
+    <button class="mode" id="batchTab" role="tab" aria-selected="false" aria-controls="batch" tabindex="-1"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg><span>Batch<span class="long"> lookup</span></span></button>
     <span class="privacy" role="status" title="Only static assets download. Queries stay on this device.">0 B sent</span>
   </div>
   <div class="workspace" id="workspace">
@@ -406,7 +406,7 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;margin-top:72px}
     </div>
     </div>
     <div id="gps" role="tabpanel" aria-labelledby="gpsTab" hidden>
-      <p>Click the map, drag the pin, or drop a photo or GPX track. 0.01 ms per lookup on a warm map.</p>
+      <p>Drop a photo with GPS data or a GPX track here. You can also click the map or drag the pin.</p>
       <div class="geo-tools">
         <label id="geoDrop" class="geo-drop">
           <span class="geo-drop-copy"><b>Drop JPEG or GPX</b><small>On device · 0 B uploaded</small></span>
@@ -497,67 +497,77 @@ Remote</textarea>
   </div>
 </div>
 </section>
+<section class="band" id="playground">
+  <span class="kicker">01 / Code</span>
+  <h2>Use this lookup in your app.</h2>
+  <p>Choose a package or map library to see the code for your last search. Copy the JSON to inspect the result.</p>
+  <div class="tabs" role="tablist" aria-label="Code examples"></div>
+  <div class="code">
+    <article><div class="row"><b id="example"></b><button id="copy">Copy code</button></div><pre id="snippet" role="tabpanel"></pre></article>
+    <article><div class="row"><b id="response">Response</b><button id="copyJSON">Copy JSON</button></div><pre id="json">null</pre></article>
+  </div>
+</section>
 <section class="band" id="compare">
-  <span class="kicker">01 / Compare</span>
-  <h2>When to reach for @geocodelm</h2>
+  <span class="kicker">02 / Compare</span>
+  <h2>When can you skip the API call?</h2>
   <div class="matrix">
     <table>
-      <thead><tr><th>Use case</th><th>@geocodelm · $0 locally</th><th>Google Maps Geocoding / Places</th><th>Mapbox Geocoding v6</th></tr></thead>
+      <thead><tr><th>What you need</th><th>geocodelm · local</th><th>Google Maps</th><th>Mapbox</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Telemetry, photos &amp; offline mobile apps</th>
-          <td><code>@geocodelm/reverse</code>5.01 MB for offline locality and timezone. 0.008 ms p95, 99.7% held accuracy.</td>
-          <td>Send coordinates for a street address. Time Zone is a separate API.</td>
-          <td>Send coordinates for address and street detail.</td></tr>
-        <tr><th scope="row">Location pickers &amp; “near me” filters</th>
-          <td><code>@geocodelm/autocomplete</code>659 KB, &lt;3 ms p95. Handles typos without sending keystrokes.</td>
-          <td>Places covers businesses. Place Details Pro starts at $17 per 1,000 paid calls. Session costs depend on the fields requested.</td>
-          <td>Autocomplete sends each prefix as a billable request.</td></tr>
-        <tr><th scope="row">Batch CRM, analytics &amp; ETL</th>
-          <td><code>@geocodelm/forward + @geocodelm/data</code>Keep results permanently. Process 1,000+ structured rows/sec with <code style="display:inline">matchCode</code> and timezone.</td>
-          <td>Standard geocoding terms generally limit coordinate caching to 30 days for batch use.</td>
-          <td>Permanent starts at $5 per 1,000. Temporary results can’t be stored.</td></tr>
-        <tr><th scope="row">Mixed map search</th>
-          <td><code>@geocodelm/forward</code>Smart Hybrid answered 185 of 200 searches locally (92.5%) in a country-hinted replay. It escalates street numbers, misses and low-confidence matches.</td>
-          <td>Escalate street numbers to Google Geocoding.</td>
-          <td>Escalate to v6 and keep the same GeoJSON response shape.</td></tr>
-        <tr><th scope="row">Courier verification &amp; restaurant search</th>
-          <td><b>Use a specialist.</b>A locality match can’t verify a delivery address or tell you which restaurants are open.</td>
-          <td>Use Google Address Validation or Smarty for delivery, and Places for restaurants.</td>
-          <td>Use v6 for address points and Mapbox Search Box for commercial POIs.</td></tr>
+        <tr><th scope="row">Tag a photo</th>
+          <td><code>@geocodelm/reverse</code>Find the city and time zone from the photo’s GPS coordinates.</td>
+          <td>Use reverse geocoding for a street address and the Time Zone API for local time.</td>
+          <td>Use reverse geocoding for a street or address.</td></tr>
+        <tr><th scope="row">Enrich a contact list</th>
+          <td><code>@geocodelm/forward</code>Turn city names and postcodes into coordinates and time zones. Add <code style="display:inline">@geocodelm/data</code> for smaller towns.</td>
+          <td>Geocode each address and look up its time zone separately.</td>
+          <td>Choose permanent geocoding if you need to store results.</td></tr>
+        <tr><th scope="row">Build a location picker</th>
+          <td><code>@geocodelm/autocomplete</code>Suggest towns and landmarks as people type. Keystrokes stay on the device.</td>
+          <td>Use Places for businesses and points of interest.</td>
+          <td>Use Search Box for businesses and addresses.</td></tr>
+        <tr><th scope="row">Search towns and streets</th>
+          <td><code>@geocodelm/forward</code>Search locally first. Configure a fallback for house numbers and uncertain matches.</td>
+          <td>Send the remaining addresses to the Geocoding API.</td>
+          <td>Send the remaining addresses to Geocoding v6.</td></tr>
+        <tr><th scope="row">Check a delivery address</th>
+          <td><b>Use a dedicated service.</b>A city or district centre can’t confirm a delivery point.</td>
+          <td>Use Address Validation to check the address.</td>
+          <td>Look up an address point and check the match quality.</td></tr>
       </tbody>
     </table>
   </div>
 </section>
 <section class="band" id="packages">
-  <span class="kicker">02 / Packages</span>
-  <h2>Install what you need.</h2>
+  <span class="kicker">03 / Packages</span>
+  <h2>Choose a package.</h2>
   <div class="bundles">
     <article class="bundle">
-      <h3>@geocodelm/autocomplete<span>669 KB</span></h3>
-      <p>35,000 places and landmarks. Standalone, multilingual suggestions with IANA timezones. MapLibre and Leaflet adapters. Zero network calls.</p>
+      <h3>@geocodelm/autocomplete<span>664 KB</span></h3>
+      <p>Suggest places and landmarks in multiple languages. Connect the search box to MapLibre or Leaflet.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/autocomplete"><span>bun add @geocodelm/autocomplete</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
       <h3>@geocodelm/reverse<span>5.05 MB</span></h3>
-      <p>Turn GPS coordinates into a locality and IANA timezone. Tag photos and telemetry offline with a standalone map. Zero network calls.</p>
+      <p>Turn GPS coordinates into a place and an IANA time zone, even offline.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/reverse"><span>bun add @geocodelm/reverse</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
       <h3>@geocodelm/forward<span>4.95 MB</span></h3>
-      <p>Cities, regions and countries work offline. Fetch country packs on demand for finer detail. Use <code>geocode(string | StructuredQuery)</code> for both input formats.</p>
+      <p>Find coordinates from a place name or a contact record. The bundled world index covers major cities, regions and countries.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/forward"><span>bun add @geocodelm/forward</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
     <article class="bundle">
       <h3>@geocodelm/data<span>46.7 MB · optional</span></h3>
-      <p>All 250 Brotli-only (.br) packs for air-gapped Node, Bun, Docker and CLI jobs. The forward package detects them automatically.</p>
+      <p>Install all 250 country files for offline postcode, town and landmark searches. The forward package finds them automatically in Node and Bun.</p>
       <button class="install" aria-label="Copy install command for @geocodelm/data"><span>bun add @geocodelm/data</span><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
     </article>
   </div>
-  <p class="architecture">Each country pack is at most 976 KB with Brotli. Workers can read packs directly from <code>env.GEOCODELM_R2</code>. To run without R2 on Cloudflare Workers Paid, deploy a standalone Worker with its model and time zones bundled in. The forward Worker is 9.40 MB gzipped and the reverse Worker is 5.10 MB.</p>
+  <p class="architecture">Sizes are compressed npm downloads for v0.0.2. <a href="how-it-works.html#size">See what each package includes →</a></p>
 </section>
 <section class="band" id="pricing">
-  <span class="kicker">03 / 2026 pricing</span>
-  <h2>What would your lookups cost?</h2>
+  <span class="kicker">04 / 2026 pricing</span>
+  <h2>Compare monthly lookup fees.</h2>
   <div class="split">
     <div class="calc-card">
       <div class="calc-head"><b>Monthly lookups</b><output id="volumeLabel">100k / mo</output></div>
@@ -585,29 +595,18 @@ Remote</textarea>
     </div>
   </div>
 
-  <p class="note architecture">Monthly USD estimates for geocoding, excluding hosting and hybrid requests. Compare <a href="https://developers.google.com/maps/billing-and-pricing/pricing">Google Essentials</a>, <a href="https://www.mapbox.com/pricing">Mapbox Permanent</a> and <a href="https://opencagedata.com/pricing">OpenCage</a> at evenly distributed daily volume. <a href="https://cloud.google.com/maps-platform/terms/maps-service-terms">Google’s caching terms</a> vary by use case.</p>
+  <p class="note architecture">These estimates use 2026 rates in USD and exclude hosting and fallback calls. Check current pricing for <a href="https://developers.google.com/maps/billing-and-pricing/pricing">Google Essentials</a>, <a href="https://www.mapbox.com/pricing">Mapbox Permanent</a> and <a href="https://opencagedata.com/pricing">OpenCage</a>. We assume steady daily traffic. <a href="https://cloud.google.com/maps-platform/terms/maps-service-terms">Google’s caching terms</a> vary by use case.</p>
 </section>
 <section class="band" id="accuracy">
-  <span class="kicker">04 / Benchmarks</span>
-  <h2>Accuracy on held-out data</h2>
+  <span class="kicker">05 / Benchmarks</span>
+  <h2>How often did we get it right?</h2>
   <div class="metrics">
-    <div class="metric"><span>Reverse · locality</span><b>99.7%</b><p>Population-weighted accuracy. This demo uses the lighter 2 MB map at 99.4%.</p></div>
-    <div class="metric"><span>IANA timezone</span><b>99.98%</b><p>Across 237,941 GeoNames cities in 13.1 KB Brotli (0.0005 ms p95, coordinates-only or with region).</p></div>
-    <div class="metric"><span>Forward · sealed</span><b>98.2%</b><p>Overture address localities with a country supplied.</p></div>
-    <div class="metric"><span>Ambiguous names</span><b>50 / 51</b><p>Namesake cases passed. Autocomplete returned 0% duplicate hits.</p></div>
+    <div class="metric"><span>GPS → place</span><b>99.7%</b><p>The 5 MB map’s population-weighted average across country, region and town. This demo uses a smaller 2 MB map.</p></div>
+    <div class="metric"><span>Time zone</span><b>99.98%</b><p>We checked the time zone for 237,941 cities in GeoNames.</p></div>
+    <div class="metric"><span>Place → GPS</span><b>92.4%</b><p>We matched 7,372 of 7,979 real searches within 25 km or the place’s own extent, whichever was larger.</p></div>
+    <div class="metric"><span>Autocomplete</span><b>96.2%</b><p>The first suggestion matched the intended place in a test of 2,500 complete names.</p></div>
   </div>
-  <p class="note">Against Nominatim, @geocodelm resolved 413 vs 422 of 500 Bing queries, 1,302 vs 1,015 of 1,393 real searches, and 55 vs 66 of 99 landmarks and stations. Locality tests allow 25 km or the place’s own size, whichever is larger.</p>
-  <p class="note">A single Cloudflare Worker running <code>@geocodelm/forward</code> peaked at <strong>61.8 MB</strong> across 150 queries from 37 countries. Its 2 MB world index uses 9.9 MB of memory and runs without WebAssembly.</p>
-</section>
-<section class="band" id="playground">
-  <span class="kicker">05 / Playground</span>
-  <h2>Take the code with you.</h2>
-  <p>Search or drop a pin in the workbench to update the examples and inspect the last response.</p>
-  <div class="tabs" role="tablist" aria-label="Code examples"></div>
-  <div class="code">
-    <article><div class="row"><b id="example"></b><button id="copy">Copy code</button></div><pre id="snippet" role="tabpanel"></pre></article>
-    <article><div class="row"><b id="response">Response</b><button id="copyJSON">Copy JSON</button></div><pre id="json">null</pre></article>
-  </div>
+  <p class="note"><a href="benchmarks.html#packages">See the package benchmarks and scoring rules →</a></p>
 </section>
 </main>
 <footer><p class="note">Place names from GeoNames (CC BY 4.0). Sights and other names from Wikidata (CC0). Borders from Overture Maps Foundation, including © OpenStreetMap contributors (ODbL).</p></footer>
@@ -627,7 +626,7 @@ const number = n => n.toLocaleString('en-US')
 const pretty = value => JSON.stringify(value, null, 2)
 for (const row of document.querySelectorAll('.matrix tbody tr')) {
   row.cells[2].prepend(element('span','Google Maps · ','provider'))
-  row.cells[3].prepend(element('span','Mapbox Geocoding v6 · ','provider'))
+  row.cells[3].prepend(element('span','Mapbox · ','provider'))
 }
 
 const input = $('text'), list = $('list'), pin = $('pin'), canvas = $('world'), pen = canvas.getContext('2d')
