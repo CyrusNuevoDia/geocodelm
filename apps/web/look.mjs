@@ -147,6 +147,7 @@ async function verifyLaunch(origin, width) {
     await page.getByRole("navigation").getByRole("link", { name: "Benchmarks" }).click()
     assert.equal(new URL(page.url()).hash, "#benchmarks")
     await verifyOverview(page, width)
+    assert.equal(await page.getByRole("navigation").getByText("Compare").getAttribute("href"), "comparison.html")
     assert.equal(await page.locator('a[href*="benchmarks.html"]').count(), 0)
     const waitFor = pattern => page.locator("#result").getByText(pattern).waitFor({ timeout: 30000 })
     const enter = async value => {
@@ -196,6 +197,26 @@ async function verifyLaunch(origin, width) {
   }
 }
 
+async function verifyComparison(page, origin, width) {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(origin + "/comparison.html")
+  await page.evaluate(() => document.fonts.ready)
+  assert.equal(await page.locator("nav [aria-current]").innerText(), "Compare")
+  assert.deepEqual(await page.locator(".guide tbody th").allTextContents(), ["geocodelm", "Tachyon", "Capillary", "Photon"])
+  const results = page.locator("#comparison")
+  for (const [direction, label, strict, time] of [
+    ["Address → GPS", "4,363 addresses", ["97.48%", "96.91%", "96.26%", "95.83%"], "2.95 ms"],
+    ["GPS → Address", "6,000 GPS points", ["99.52%", "99.33%", "98.65%", "98.70%"], "3.51 ms"],
+  ]) {
+    await results.getByRole("button", { name: direction }).click()
+    assert.equal(await results.locator("caption").innerText(), label)
+    assert.deepEqual(await results.locator("tbody td:nth-child(3)").allTextContents(), strict)
+    assert.equal(await results.locator("tbody td:last-child").first().innerText(), time)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  console.log(width, "comparison PASS")
+}
+
 async function verifyBuiltSite() {
   // serve.ts reads the HTML and map from apps/web/, which would mask missing build outputs.
   const site = join(import.meta.dirname, "../../datasets/page/site")
@@ -222,7 +243,9 @@ async function verifyBuiltSite() {
     const origin = "http://127.0.0.1:" + host.address().port
     for (const width of [320, 375, 768, 1440]) {
       await verifyLaunch(origin, width)
+      await verifyComparison(page, origin, width)
     }
+    await page.setViewportSize({ width: 1440, height: 900 })
     await verifyDemoCache(page, origin)
     await page.emulateMedia({ reducedMotion: "no-preference" })
     // Load the deployed asset as an independent SVG document without a tab favicon request.

@@ -1,5 +1,30 @@
 (() => {
   const publicQueries = { address: 4363, gps: 6000 }
+  // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
+  const series = [
+    { name: "geocodelm", color: "#d94a12", hits: [4321, 5973], strictHits: [4253, 5971], times: [2.949, 3.507458] },
+    { name: "Capillary", color: "#8451a1", hits: [4292, 5973], strictHits: [4228, 5960], times: [29.286292, 5.146167] },
+    { name: "Tachyon", color: "#1766ae", hits: [4262, 5931], strictHits: [4200, 5919], times: [9.911875, 6.050333] },
+    { name: "Photon", color: "#9a6800", hits: [4247, 5927], strictHits: [4181, 5922], times: [28.379333, 7.058916] },
+  ]
+  const comparison = document.getElementById("comparison")
+  if (comparison) {
+    const controls = comparison.querySelectorAll("button")
+    const render = direction => {
+      const i = direction === "address" ? 0 : 1
+      const total = publicQueries[direction]
+      const percent = hits => (hits[i] * 100 / total).toFixed(2) + "%"
+      for (const button of controls) button.setAttribute("aria-pressed", String(button.value === direction))
+      comparison.querySelector("caption").textContent = i === 0 ? "4,363 addresses" : "6,000 GPS points"
+      comparison.querySelector("tbody").innerHTML = series.map(({ name, color, hits, strictHits, times }) =>
+        `<tr><th scope="row"><i class="marker" style="--series:${color}"></i>${name}</th>
+        <td>${percent(hits)}</td><td>${percent(strictHits)}</td><td>${times[i].toFixed(2)} ms</td></tr>`
+      ).join("")
+    }
+    for (const button of controls) button.onclick = () => render(button.value)
+    render("address")
+    return
+  }
   const sizes = [
     ["geocodelm", 7231140781],
     ["Tachyon", 10794213170],
@@ -62,14 +87,8 @@
   </div>
   <p id="plot-note" class="fine" aria-live="polite"></p>
   <p class="fine">A match needs the correct house number within 100 metres, even if the street name differs. Faster, more accurate results sit in the green upper left. Response time doubles at each tick.</p>
+  <p><a href="comparison.html">Compare hosting, RAM and address accuracy →</a></p>
   `)
-  // Scheduled p95 in milliseconds on macOS, text at 200/s and GPS at 100/s.
-  const series = [
-    { name: "geocodelm", color: "#d94a12", hits: [4321, 5973], times: [2.949, 3.507458] },
-    { name: "Capillary", color: "#8451a1", hits: [4292, 5973], times: [29.286292, 5.146167] },
-    { name: "Tachyon", color: "#1766ae", hits: [4262, 5931], times: [9.911875, 6.050333] },
-    { name: "Photon", color: "#9a6800", hits: [4247, 5927], times: [28.379333, 7.058916] },
-  ]
   const notes = {
     both: "Composite weights text and GPS equally, averaging accuracy and p95 response time separately.",
     address: "Accuracy covers 4,363 full addresses. Response time at p95 comes from 36,000 mixed text lookups at 200 per second.",

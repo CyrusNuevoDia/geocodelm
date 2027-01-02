@@ -13,12 +13,15 @@ for (const name of [
   "how-it-works.html", "mascot.svg", "pin.svg",
   "alps.webp", "launch.mp4", "share.png", "site.css", "benchmarks.js",
 ]) copyFileSync(`${import.meta.dirname}/${name}`, `${site}/${name}`)
-let html = readFileSync(`${import.meta.dirname}/index.html`, "utf8")
-for (const asset of ["site.css", "benchmarks.js"]) {
-  const hash = createHash("sha256").update(readFileSync(`${site}/${asset}`)).digest("hex").slice(0, 12)
-  html = html.replace(`"${asset}"`, `"${asset}?v=${hash}"`)
+const versionedAssets = ["site.css", "benchmarks.js"].map(name => {
+  const hash = createHash("sha256").update(readFileSync(`${site}/${name}`)).digest("hex").slice(0, 12)
+  return [name, `${name}?v=${hash}`] as const
+})
+for (const page of ["index.html", "comparison.html"]) {
+  let html = readFileSync(`${import.meta.dirname}/${page}`, "utf8")
+  for (const [name, versioned] of versionedAssets) html = html.replace(`"${name}"`, `"${versioned}"`)
+  writeFileSync(`${site}/${page}`, html)
 }
-writeFileSync(`${site}/index.html`, html)
 writeFileSync(`${site}/.nojekyll`, "")
 
 // Pages uses the published packages. Local builds exercise the release
