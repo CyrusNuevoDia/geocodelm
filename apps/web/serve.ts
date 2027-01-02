@@ -13,9 +13,10 @@ export function serve(port: number) {
   return createServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname
     const page = path === "/" ? "/index.html" : path
-    const root = !page.startsWith("/files/") && page !== "/geocodelm.js"
-      ? import.meta.dirname : resolve(import.meta.dirname, "../../datasets/page/site")
-    const body = /^\/(?:files\/)?[\w.-]+$/.test(page) && types[extname(page)] ? await readFile(root + page).catch(() => null) : null
+    const root = page.startsWith("/files/") || page === "/geocodelm.js"
+      ? resolve(import.meta.dirname, "../../datasets/page/film")
+      : /^\/(forward|reverse)\//.test(page) ? resolve(import.meta.dirname, "../../datasets/page/site") : import.meta.dirname
+    const body = /^\/(?:(?:forward|reverse)\/)?(?:files\/(?:br\/|wasm\/)?)?[\w.-]+$/.test(page) && types[extname(page)] ? await readFile(root + page).catch(() => null) : null
     res.setHeader("Cache-Control", "no-cache")
     if (!body) return res.writeHead(404).end()
     res.writeHead(200, { "Content-Type": types[extname(page)], "Content-Length": body.length }).end(body)

@@ -8,20 +8,6 @@
   ]
   const smaller = bytes => Math.round(100 * (1 - sizes[0][1] / bytes))
   document.getElementById("overview").insertAdjacentHTML("afterbegin", `
-  <figure id="disk-space" class="disk" aria-labelledby="disk-title">
-    <figcaption>
-      <h2 id="disk-title">${smaller(sizes[1][1])}%–${smaller(sizes.at(-1)[1])}% smaller</h2>
-      <p>Our public R2 bucket holds <strong>${(sizes[0][1] / 1e9).toFixed(2)} GB</strong> in total, including the offline download. The other bars show local indexes built from the same worldwide address data.</p>
-      <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#deployed-geocoding">What’s included →</a>
-    </figcaption>
-    <ul aria-label="Total geocodelm storage on R2 and local index sizes for the other engines">
-      ${sizes.map(([name, bytes]) => `<li>
-        <span>${name}</span>
-        <i aria-hidden="true" style="width:${100 * bytes / sizes.at(-1)[1]}%"></i>
-        <strong>${(bytes / 1e9).toFixed(2)} GB</strong>
-      </li>`).join("")}
-    </ul>
-  </figure>
   <figure class="deployment" id="on-demand">
     <figcaption>
       <h2>On demand</h2>
@@ -39,6 +25,20 @@
       </table>
       <p class="fine">We reused HTTPS connections and checked the first result for the correct house number within 100 metres. A separate test measured 33 ms for a warm address search and 172 ms on a new connection.</p>
     </div>
+  </figure>
+  <figure id="disk-space" class="disk" aria-labelledby="disk-title">
+    <figcaption>
+      <h2 id="disk-title">${smaller(sizes[1][1])}%–${smaller(sizes.at(-1)[1])}% smaller</h2>
+      <p>Our public R2 bucket holds <strong>${(sizes[0][1] / 1e9).toFixed(2)} GB</strong> in total, including the offline download. The other bars show local indexes built from the same worldwide address data.</p>
+      <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#deployed-geocoding">What’s included →</a>
+    </figcaption>
+    <ul aria-label="Total geocodelm storage on R2 and local index sizes for the other engines">
+      ${sizes.map(([name, bytes]) => `<li>
+        <span>${name}</span>
+        <i aria-hidden="true" style="width:${100 * bytes / sizes.at(-1)[1]}%"></i>
+        <strong>${(bytes / 1e9).toFixed(2)} GB</strong>
+      </li>`).join("")}
+    </ul>
   </figure>
   <div class="plot-header">
     <h2 id="plot-title">Speed vs. accuracy</h2>

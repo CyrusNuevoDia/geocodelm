@@ -232,22 +232,22 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 <section id="size" aria-label="What fits">
   <span class="kicker">01 / What to download</span>
   <h2>One address, one request.</h2>
-  <p>Look up <strong>10 Downing Street, London</strong> with the <a href="https://github.com/CyrusNuevoDia/geocodelm#geocoding-on-demand">Node reader</a>. It maps the address to one block on Cloudflare R2, fetches that byte range and checks the address labels locally. That lookup pulled 20,480 bytes and returned <strong>51.5034937, −0.1276938</strong>.</p>
-  <p>Start from those coordinates instead and the reader checks a small directory inside its <strong>98 KB</strong> download, fetches a rectangle around the point and scans nearby addresses. Each rectangle overlaps its neighbours by 100 metres, so a building across a boundary stays in reach.</p>
+  <p>Look up <strong>10 Downing Street, London</strong> with the <a href="https://github.com/CyrusNuevoDia/geocodelm#geocoding-on-demand">forward package</a>. It maps the address to one block on Cloudflare R2, fetches that byte range and checks the address labels locally. That lookup pulled 20,480 bytes and returned <strong>51.5034937, −0.1276938</strong>.</p>
+  <p>Start from those coordinates instead and the reader checks a small directory in the reverse package, fetches a rectangle around the point and scans nearby addresses. Each rectangle overlaps its neighbours by 100 metres, so a building across a boundary stays in reach.</p>
   <p>In our <a href="index.html#on-demand">live test</a>, the median lookup took one request in either direction. An incomplete address can fetch several blocks, and keeping the reader open lets later lookups reuse blocks already in memory.</p>
   <p>Your search text stays on your device, but the requested ranges can reveal the area. For private or disconnected use, <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#download-the-offline-index">download the 1.17 GB index</a> and open it with <code>offline: true</code>. A single Node process reading from disk peaked at 320 MiB of RAM.</p>
   <h3>What if you only need the city?</h3>
-  <p>To put “Paris” under a photo, you can skip individual addresses and return an area centre instead. The browser demo and npm packages work this way.</p>
+  <p>To put “Paris” under a photo, you can skip individual addresses and return an area centre instead. Use <code>reverseGeocodeBatch</code> for a whole photo library.</p>
   <p>The reverse map stores a simplified boundary and name for each place, keeping every shared border once so the whole world fits in <strong>5 MB</strong>.</p>
   <figure class="chart">
-    <figcaption>Compressed npm downloads · v0.0.2</figcaption>
+    <figcaption>Compressed npm downloads · v0.0.3</figcaption>
     <div class="packages">
-      <code>@geocodelm/autocomplete</code><b>664 KB</b><div class="track"><i style="--size:13.15%"></i></div>
-      <code>@geocodelm/reverse</code><b>5.05 MB</b><div class="track"><i style="--size:100%"></i></div>
-      <code>@geocodelm/forward</code><b>4.95 MB</b><div class="track"><i style="--size:98%"></i></div>
+      <code>@geocodelm/autocomplete</code><b>746 KB</b><div class="track"><i style="--size:14.31%"></i></div>
+      <code>@geocodelm/reverse</code><b>5.21 MB</b><div class="track"><i style="--size:100%"></i></div>
+      <code>@geocodelm/forward</code><b>5.12 MB</b><div class="track"><i style="--size:98.22%"></i></div>
     </div>
   </figure>
-  <p>To label photos, install <code>@geocodelm/reverse</code>. To turn “Paris” into an area centre, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks live in a separate 46.7 MB set of country files.</p>
+  <p>To label photos, install <code>@geocodelm/reverse</code>. To turn an address into coordinates, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks live in a separate 46.7 MB set of country files.</p>
 </section>
 
 <section id="forward">
@@ -289,7 +289,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <span class="kicker">03 / While you type</span>
   <h2>What can we tell from “San Fr”?</h2>
   <p>Autocomplete searches a small local index on every keystroke. It runs a <strong>binary search</strong> over two sorted lists, one for primary names and one for other spellings and translations, cutting the remaining names in half on each step until the first matching prefix appears.</p>
-  <p><strong>Tokyo</strong> and <strong>東京</strong> point to the same record, so the city shows up once. Both lists and all <strong>35,153 places</strong> fit in 612 KB compressed inside the 664 KB autocomplete package.</p>
+  <p><strong>Tokyo</strong> and <strong>東京</strong> point to the same record, so the city shows up once. Both lists and all <strong>35,153 places</strong> fit in 612 KB compressed inside the 746 KB autocomplete package.</p>
   <figure id="prefix">
     <figcaption><strong>Inspect a prefix</strong>
       <div class="choices" role="group" aria-label="Prefix examples">
@@ -390,13 +390,13 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 <section id="runtime">
   <span class="kicker">06 / Running it anywhere</span>
   <h2>Where does the lookup run?</h2>
-  <p><strong>In a browser,</strong> load the package for your task. Autocomplete and reverse lookups run from their bundled indexes, while forward search fetches optional country files as needed and keeps them in the browser cache.</p>
-  <p><strong>In Node or Bun,</strong> the bundled world model works on its own, and a <a href="https://github.com/CyrusNuevoDia/geocodelm#addresses-and-postcodes">local checkout</a> can also read all 250 country files from disk or run the Node reader for addresses.</p>
+  <p><strong>In a browser,</strong> load the package for your task. The demo uses the same packages. They read map blocks directly from R2 and reuse them across searches.</p>
+  <p><strong>In Node or Bun,</strong> the same calls work without a key. The bundled world model also handles place names offline.</p>
   <p><strong>On a Cloudflare Worker,</strong> read country files from R2 through <code>env.GEOCODELM_R2</code> or bundle a standalone model. Those standalone Workers measure 9.40 MB for forward and 5.10 MB for reverse after gzip compression.</p>
   <p>In a separate Worker test, the forward package with access to country files peaked at <strong>61.8 MB</strong> of memory across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
 </section>
 <div class="landing">
-  <a class="primary" href="index.html#try">Try the city demo <span aria-hidden="true">→</span></a>
+  <a class="primary" href="index.html#try">Try the demo <span aria-hidden="true">→</span></a>
 </div>
 </main>
 <script>

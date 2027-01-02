@@ -48,7 +48,7 @@ async function verifyOverview(page, width) {
   assert.deepEqual(await overview.locator("#on-demand tbody td").allTextContents(), [
     "34 ms", "200 ms", "99.04%", "35 ms", "119 ms", "99.55%",
   ])
-  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["33%–93% smaller", "On demand", "Speed vs. accuracy"])
+  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["On demand", "33%–93% smaller", "Speed vs. accuracy"])
   assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["7.23 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
   const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
   for (const [i, size] of [7.23, 10.79, 15.72, 106.91].entries()) {
@@ -100,8 +100,8 @@ async function verifyLaunch(origin, width) {
   page.on("request", r => requests.push(r.url()))
   try {
     await page.goto(origin)
-    await page.getByText("Asia/Tokyo").waitFor({ timeout: 8000 })
-    assert.equal(await page.locator(".status").innerText(), "City demo · Ready offline")
+    await page.locator("#result").getByText(/Europe\/London/).waitFor({ timeout: 30000 })
+    assert.equal(await page.locator(".status").innerText(), "Ready")
     assert(await page.locator("#point").evaluate(input => input.scrollWidth <= input.clientWidth))
     assert(await page.locator("#proof strong").evaluateAll(stats => stats.every(s => s.scrollWidth <= s.clientWidth)))
     assert.deepEqual(await page.locator("#proof dd").allTextContents(), ["33 ms", "99.7%", "$0"])
@@ -110,8 +110,8 @@ async function verifyLaunch(origin, width) {
     assert.doesNotMatch(await page.locator("#proof").innerText(), /We tested the 5 MB reverse map|See the tests/)
     assert.equal(await page.getByRole("heading", { name: /Try a lookup/ }).count(), 0)
     assert.equal(await page.locator("#benchmarks + #install:last-child h2").innerText(), "Add it to your app.")
-    assert.equal(await page.locator("#command").innerText(), "bash scripts/restore-dataset.sh reader")
-    assert.match(await page.locator("#example").innerText(), /10 Downing Street, London.*reverseGeocode/s)
+    assert.equal(await page.locator("#command").innerText(), "npm install @geocodelm/forward")
+    assert.match(await page.locator("#example").innerText(), /geocode\("10 Downing Street, London"\)/)
     assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), "https://cyrusnuevodia.github.io/geocodelm/share.png")
     assert.equal((await page.request.get(origin + "/share.png")).headers()["content-type"], "image/png")
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
@@ -131,8 +131,8 @@ async function verifyLaunch(origin, width) {
     await film.evaluate(v => v.pause())
     const demo = page.locator(".lookup")
     assert.equal(await demo.locator("[aria-pressed=true]").innerText(), "Address → GPS")
-    assert.match(await demo.innerText(), /Chiyoda[\s\S]*35\.\d+, 139\.\d+/)
-    assert.match(await page.locator("#result").innerText(), /Area centre/)
+    assert.match(await demo.innerText(), /51\.5034937, -0\.1276938/)
+    assert.match(await page.locator("#result").innerText(), /10 Downing Street, London, SW1A 2AA/)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
     await page.locator(".primary").click()
     assert.equal(new URL(page.url()).hash, "#install")
@@ -143,50 +143,54 @@ async function verifyLaunch(origin, width) {
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator(target).textContent())
     }
     await page.getByRole("button", { name: "Forward", exact: true }).click()
-    assert.match(await page.locator("#example").innerText(), /geocode\("1-1 Chiyoda, Tokyo"\)/)
-    await page.context().setOffline(true)
-    const before = requests.length
+    assert.match(await page.locator("#example").innerText(), /geocode\("10 Downing Street, London"\)/)
     await page.getByRole("navigation").getByRole("link", { name: "Benchmarks" }).click()
     assert.equal(new URL(page.url()).hash, "#benchmarks")
     await verifyOverview(page, width)
     assert.equal(await page.locator('a[href*="benchmarks.html"]').count(), 0)
-    await demo.getByRole("button", { name: "GPS → Place" }).click()
-    await page.getByText("Asia/Tokyo", { exact: true }).waitFor({ timeout: 3000 })
-    await page.locator("#point").fill("48.8566, 2.3522")
-    await page.locator("#point").press("Enter")
-    await page.getByText("Europe/Paris").waitFor({ timeout: 2000 })
-    assert.match(await page.locator("#example").innerText(), /reverseGeocode\(48.8566, 2.3522\)/)
-    await page.locator('[data-point^="-33."]').click()
-    await page.getByText("Australia/Sydney").waitFor({ timeout: 2000 })
+    const waitFor = pattern => page.locator("#result").getByText(pattern).waitFor({ timeout: 30000 })
+    const enter = async value => {
+      await page.locator("#point").fill(value)
+      await page.locator("#point").press("Enter")
+    }
+    await demo.getByRole("button", { name: "GPS → Address" }).click()
+    await waitFor(/Nearest address · Europe\/London/)
+    assert.match(await page.locator("#result strong").innerText(), /^10 Downing Street, London/)
+    assert.equal(await page.locator("#point").inputValue(), "51.5034937, -0.1276938")
+    await enter("48.8706312, 2.3169312")
+    await waitFor(/55 Rue du Faubourg Saint-Honoré, Paris/)
+    assert.match(await page.locator("#example").innerText(), /reverseGeocode\(48.8706312, 2.3169312\)/)
     await demo.getByRole("button", { name: "Address → GPS" }).click()
-    await page.getByText(/-33\.\d+, 151\.\d+ · Australia\/Sydney/).waitFor({ timeout: 3000 })
-    await page.getByLabel("Address or place").fill("Vancouver")
-    await page.getByLabel("Address or place").press("Enter")
-    await page.getByText(/49\.\d+, -123\.\d+ · America\/Vancouver/).waitFor({ timeout: 3000 })
-    await page.locator("#point").fill("")
-    await page.locator("#point").press("Enter")
-    assert.match(await page.locator("#result").innerText(), /Enter an address or place/)
-    await demo.getByRole("button", { name: "Paris" }).click()
-    await page.getByText(/48\.\d+, 2\.\d+ · Europe\/Paris/).waitFor({ timeout: 3000 })
-    await demo.getByRole("button", { name: "GPS → Place" }).click()
-    await page.getByText("Europe/Paris", { exact: true }).waitFor({ timeout: 3000 })
-    assert.match(await page.locator("#point").inputValue(), /^48\.\d+, 2\.\d+$/)
-    await page.locator("#point").fill("91, 0")
-    await page.locator("#point").press("Enter")
-    assert.match(await page.locator("#result").innerText(), /Check your coordinates/)
-    assert.deepEqual(requests.slice(before), [], "Offline lookup attempted a request")
+    await waitFor(/48\.8706312, 2\.3169312/)
+    await demo.getByRole("button", { name: "Infinite Loop" }).click()
+    await waitFor(/37\.3316687, -122\.0300938/)
+    await enter("Vancouver")
+    await waitFor(/America\/Vancouver/)
+    await enter("")
+    await waitFor(/Enter an address or place/)
+    await demo.getByRole("button", { name: "Downing Street" }).click()
+    await waitFor(/51\.5034937, -0\.1276938/)
+    const ranges = requests.filter(url => url.startsWith("https://data.geocodelm.cyrusnewday.com/"))
+    assert(ranges.some(url => url.includes("/forward-")))
+    assert(ranges.some(url => url.includes("/gps-")))
+    await page.context().setOffline(true)
+    const before = requests.length
+    await demo.getByRole("button", { name: "GPS → Address" }).click()
+    await waitFor(/Nearest address · Europe\/London/)
+    await enter("91, 0")
+    await waitFor(/Check your coordinates/)
+    assert.deepEqual(requests.slice(before), [], "Cached lookup attempted a request")
     for (const [label, pkg] of [["Forward","forward"],["Autocomplete","autocomplete"],["Reverse","reverse"]]) {
       await page.getByRole("button", { name: label, exact: true }).click()
-      assert.equal(await page.locator("#command").innerText(), "bun add @geocodelm/" + pkg)
+      assert.equal(await page.locator("#command").innerText(), "npm install @geocodelm/" + pkg)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     }
-    await page.getByRole("button", { name: "On demand", exact: true }).click()
-    assert.equal(await page.locator("#command").innerText(), "bash scripts/restore-dataset.sh reader")
-    assert(requests.every(url => url.startsWith(origin + "/") ||
+    assert.equal(await page.locator(".commands button").count(), 3)
+    assert(requests.every(url => url.startsWith(origin + "/") || ranges.includes(url) ||
       url.startsWith("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque") ||
       url.startsWith("https://fonts.gstatic.com/s/bricolagegrotesque/")))
     assert.deepEqual(errors, [])
-    console.log(width, "launch and offline place and GPS searches PASS")
+    console.log(width, "live R2 addresses, GPS and cached lookups PASS")
   } finally {
     await page.close()
   }
@@ -201,7 +205,8 @@ async function verifyBuiltSite() {
   const types = { ".css":"text/css", ".webp":"image/webp", ".mp4":"video/mp4", ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
   const host = createServer(async (req, res) => {
     const path = req.url === "/" ? "/index.html" : req.url.split("?")[0]
-    const body = /^\/(?:files\/)?[\w.-]+$/.test(path) && await readFile(join(site, path)).catch(() => null)
+    const root = path.startsWith("/files/") || path === "/geocodelm.js" ? join(site, "../film") : site
+    const body = /^\/(?:(?:forward|reverse)\/)?(?:files\/(?:br\/|wasm\/)?)?[\w.-]+$/.test(path) && await readFile(join(root, path)).catch(() => null)
     if (!body) return res.writeHead(404).end()
     res.setHeader("Content-Type", types[extname(path)] ?? "application/octet-stream")
     res.end(body)
@@ -247,10 +252,12 @@ async function verifyDemoCache(page, origin) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(origin)
   await page.locator(".lookup[data-ready=true]").waitFor()
+  await page.evaluate(async () => { await (await import("./geocodelm.js")).loadDemo() })
   assert(files.length > 0)
   files.length = 0
   await page.reload()
-  await page.getByText("Asia/Tokyo").waitFor()
+  await page.locator(".lookup[data-ready=true]").waitFor()
+  await page.evaluate(async () => { await (await import("./geocodelm.js")).loadDemo() })
   assert.deepEqual(files, [], "Cached reload fetched map files")
   const cities = await page.evaluate(async () => {
     const api = await import("./geocodelm.js?concurrent")
@@ -324,7 +331,7 @@ async function verifyDemoCache(page, origin) {
     })
   })
   await page.reload()
-  await page.getByText("Asia/Tokyo").waitFor()
+  await page.locator(".lookup[data-ready=true]").waitFor()
   assert.equal(await page.evaluate(async () => (await import("./geocodelm.js")).hasPersistentCache), false)
 }
 
@@ -361,8 +368,8 @@ async function verifyHow(base, width, colorScheme, source) {
     assert.equal(await page.locator("#theme").getAttribute("aria-pressed"), String(colorScheme === "dark"))
     if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
     await verifyMascot(page)
-    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["664 KB", "5.05 MB", "4.95 MB"])
-    assert.match(await text("#size"), /10 Downing Street.*98 KB.*1\.17 GB.*320 MiB/s)
+    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["746 KB", "5.21 MB", "5.12 MB"])
+    assert.match(await text("#size"), /10 Downing Street.*reverse package.*1\.17 GB.*320 MiB/s)
     for (const [query, place, zone] of [
       ["75008 (FR)", "Paris", "Europe/Paris"], ["Eiffel Tower", "Eiffel Tower", "Europe/Paris"],
       ["Audi 80331", "No place", "No time zone"], ["Springfield, MI", "Michigan", "America/Detroit"],

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>geocodelm — Geocoding without an API key</title>
-<meta name="description" content="Turn addresses into GPS coordinates and find the nearest address to a point. Fetch map data on demand with the 98 KB Node reader or download the index to work offline.">
+<meta name="description" content="Turn addresses into GPS coordinates and find the nearest address to a point. Fetch map data on demand with the JavaScript packages or download the index to work offline.">
 <meta property="og:title" content="geocodelm — Geocoding without an API key.">
 <meta property="og:description" content="Find addresses, coordinates and time zones in JavaScript. Fetch map data on demand or work offline.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
@@ -15,8 +15,9 @@
 <meta property="og:url" content="https://cyrusnuevodia.github.io/geocodelm/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#b5e9fa">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://data.geocodelm.cyrusnewday.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://data.geocodelm.cyrusnewday.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@96,200..800&amp;display=swap" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="site.css">
@@ -27,7 +28,7 @@
 .base{justify-content:space-between;flex-wrap:wrap}
 .lookup .switch{margin-bottom:18px}
 .lookup .switch button{white-space:nowrap;padding-inline:12px}
-.lookup input{width:100%}
+.lookup textarea{width:100%;field-sizing:content;resize:none;overflow-wrap:anywhere;color:inherit}
 #result div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:530px){.lookup .switch button{padding-inline:2px}}
 .action{text-decoration:none}
@@ -51,7 +52,7 @@ video:fullscreen{border:0;border-radius:0;background:black}
 .status::before{content:"";background:#f6b226;border-radius:50%;width:9px;height:9px}
 [data-ready=true] .status::before{background:#169169;box-shadow:0 0 0 4px #dfefe1}
 .field{display:flex;align-items:stretch;margin:20px 0 14px;background:var(--paper);border:1.5px solid;border-radius:11px}
-input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px) var(--mono);padding:.84em}
+textarea{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px) var(--mono);padding:.84em}
 .field button{border-radius:0 8px 8px 0;color:white;background:var(--ink);display:grid;place-items:center;padding:0 19px}
 .examples{gap:8px 16px;flex-wrap:wrap;font-size:.94em}
 .examples button{text-decoration:underline;text-decoration-color:#76908a;text-underline-offset:3px}
@@ -59,7 +60,7 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #result{border-top:1px dashed var(--rule);padding-top:22px;margin-top:24px;display:flex;align-items:center;gap:15px;min-height:88px;line-height:1.25}
 #result img{width:38px}
 #result strong{display:block;font-size:clamp(23px,2vw,32px);letter-spacing:.012em}
-#result small{font:14px var(--mono);overflow-wrap:anywhere}
+#result small{display:block;margin-top:7px;font:14px/1.45 var(--mono);overflow-wrap:anywhere}
 #proof{padding-block:clamp(32px,3.4vw,54px);border-bottom:1px solid var(--rule);text-align:center}
 #proof dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
 #proof dl div+div{border-left:1px solid var(--rule)}
@@ -121,8 +122,14 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   .examples{gap:11px}
   .commands{justify-content:space-between;gap:8px}
   #example{font-size:clamp(12px,3.6vw,14px)}
-  .shell{margin:14px 0}
+  .shell{margin:14px 0;gap:4px}
+  .shell code{font-size:clamp(11px,3.15vw,14px)}
   .field button{padding:0 13px}
+  textarea{font-family:inherit}
+  #result strong{font-size:21px;overflow-wrap:normal}
+  #result small{font:inherit;font-size:16px;line-height:1.4}
+  #result{gap:10px}
+  #result img{width:28px}
   .lookup{padding:18px 15px}
   #copy{font-size:0}
   #copy.copied{font-size:14px}
@@ -132,9 +139,10 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   .actions{gap:14px}
   .action{font-size:15px;gap:7px}
   .commands{font-size:13px}
-  .examples{font-size:14px}
+  .examples{font-size:13px}
+  .lookup .switch button{font-size:13px}
   .examples span{display:none}
-  input{padding:.74em .45em}
+  textarea{padding:.74em .45em}
 }
 @media(prefers-reduced-motion:reduce){.action:hover,.pip:hover{transform:none}}
 </style>
@@ -173,22 +181,21 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       <div><dt>Free</dt><dd><strong>$0</strong></dd></div>
     </dl>
   </section>
-  <section class="wrap" id="try" aria-label="Place and GPS lookup">
+  <section class="wrap" id="try" aria-label="Address and GPS lookup">
     <form class="lookup">
       <div class="switch" role="group" aria-label="Lookup direction">
         <button type="button" value="place" aria-pressed="true">Address → GPS</button>
-        <button type="button" value="gps" aria-pressed="false">GPS → Place</button>
+        <button type="button" value="gps" aria-pressed="false">GPS → Address</button>
       </div>
       <div class="base"><label for="point">Address or place</label><span class="status" role="status">Loading map…</span></div>
       <div class="field">
-        <input id="point" placeholder="Address or place name" value="1-1 Chiyoda, Tokyo" autocomplete="off" spellcheck="false">
+        <textarea rows="1" id="point" placeholder="Address or place name" autocomplete="off" spellcheck="false">10 Downing Street, London</textarea>
         <button aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
       </div>
       <div class="examples"><span>Try</span>
-        <button type="button" data-point="35.6895, 139.6917">Tokyo</button>
-        <button type="button" data-point="48.8566, 2.3522">Paris</button>
-        <button type="button" data-point="-33.8688, 151.2093">Sydney</button>
-        <button type="button" data-point="37.7749, -122.4194">San Francisco</button>
+        <button type="button" data-point="51.5034937, -0.1276938" data-address="10 Downing Street, London">Downing Street</button>
+        <button type="button" data-point="48.8706312, 2.3169312" data-address="55 Rue du Faubourg Saint-Honoré, Paris">Élysée Palace</button>
+        <button type="button" data-point="37.3316687, -122.0300938" data-address="1 Infinite Loop, Cupertino">Infinite Loop</button>
       </div>
       <div id="result" role="status"><img src="pin.svg" alt=""><div><strong></strong><small></small></div></div>
     </form>
@@ -199,12 +206,11 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <section class="install" id="install">
     <div class="wrap split">
       <div class="intro"><h2>Add it to your app.</h2>
-        <p>Clone the repo to look up addresses and coordinates in Node. For cities, time zones and suggestions, install the npm package you need.</p>
         <a href="https://github.com/CyrusNuevoDia/geocodelm#get-started">Read the docs ↗</a>
       </div>
       <div>
         <div class="commands" role="group" aria-label="Choose an example">
-          <button aria-pressed="true">On demand</button><button>Forward</button><button>Reverse</button><button>Autocomplete</button>
+          <button aria-pressed="true">Forward</button><button>Reverse</button><button>Autocomplete</button>
         </div>
         <div class="shell"><code id="command"></code><button id="copy" aria-label="Copy install command"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></svg><span>Copy</span></button></div>
         <div class="snippet"><span>JavaScript</span><button id="copy-code">Copy code</button></div>
@@ -236,74 +242,89 @@ function display(name, zone = '') {
   $('#result small').textContent = zone
 }
 const directions = form.querySelectorAll('.switch button')
-const cities = form.querySelectorAll('[data-point]')
-let forward = true, client, lastHit
+const samples = form.querySelectorAll('[data-point]')
+let forward = true, lastHit, pending
+function resetSearch() {
+  pending?.abort()
+  pending = null
+  lastHit = null
+  form.dataset.ready = 'true'
+  $('.status').textContent = 'Ready'
+}
 function example(button) {
-  input.value = forward ? button.textContent : button.dataset.point
+  input.value = forward ? button.dataset.address : button.dataset.point
   lookup()
 }
 async function lookup() {
-  lastHit = null
+  resetSearch()
   const query = input.value.trim()
   const pair = query.split(',').map(s => s.trim())
   const [lat, lng] = pair.map(Number)
   if (forward && !query) return display('Enter an address or place', 'Try a city, region or country.')
   if (!forward && (pair.length !== 2 || pair.some(s => !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) || Math.abs(lat) > 90 || Math.abs(lng) > 180))
     return display('Check your coordinates', 'Use latitude (−90 to 90), then longitude (−180 to 180).')
-  const buttons = form.querySelectorAll('button')
-  buttons.forEach(button => button.disabled = true)
+  pending = new AbortController()
+  const { signal } = pending
+  form.dataset.ready = 'false'
+  $('.status').textContent = 'Searching…'
+  display('Looking up ' + (forward ? 'coordinates…' : 'the nearest address…'))
   try {
-    if (!client) {
-      $('.status').textContent = 'Loading maps…'
-      const sdk = await import('./geocodelm.js')
-      client = await sdk.loadDemo()
-      sdk.setOffline(true)
-      form.dataset.ready = 'true'
-      $('.status').textContent = 'City demo · Ready offline'
-    }
-    const hit = forward ? await client.geocode(query) : await client.reverseGeocode(lat, lng)
-    if (query !== input.value.trim()) return
-    if (!hit) return display('No place found', forward ? 'Try a larger city or add the country.' : 'Try a point on land.')
-    const exampleIndex = forward ? 0 : 1
-    examples[exampleIndex][2] = forward ? JSON.stringify(query) : [lat, lng].join(', ')
-    if (commands[0].getAttribute("aria-pressed") !== "true") showExample(exampleIndex + 1)
+    const hit = forward
+      ? await (await import('./forward/index.js')).geocode(query, { signal })
+      : await (await import('./reverse/index.js')).reverseGeocode(lat, lng, { signal })
+    if (signal.aborted) return
+    pending = null
+    form.dataset.ready = 'true'
+    $('.status').textContent = 'Ready'
+    if (!hit) return display('No match found', forward ? 'Try a street number, street and city.' : 'Try a point on land.')
+    if (forward && /\d/.test(query) && !hit.id.startsWith('address:') && hit.kind === 'town')
+      return display('No address match', 'Check the number and street, then add a comma before the city.')
+    const index = forward ? 0 : 1
+    examples[index][2] = forward ? JSON.stringify(query) : [lat, lng].join(', ')
+    showExample(index)
     lastHit = hit
-    const coordinates = 'Area centre · ' + hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4)
-    display(hit.formatted, [forward && coordinates, hit.timezone].filter(Boolean).join(' · '))
+    const coordinates = hit.lat + ', ' + hit.lng
+    const address = forward ? hit.id.startsWith('address:') : !hit.formatted.startsWith(hit.name)
+    const label = address ? (forward ? '' : 'Nearest address') : (forward ? 'Area centre' : 'Place')
+    display(forward ? coordinates : hit.formatted, [label, forward && hit.formatted, hit.timezone].filter(Boolean).join(' · '))
   } catch {
-    if (client) return display('Couldn’t find that place', 'Check your input and try again.')
-    $('.status').textContent = 'Map unavailable'
+    if (signal.aborted) return
+    $('.status').textContent = 'Unavailable'
     display('Couldn’t load the map', 'Reconnect and use the arrow to retry.')
-  } finally {
-    buttons.forEach(button => button.disabled = false)
   }
 }
 form.onsubmit = event => { event.preventDefault(); lookup() }
+input.onkeydown = event => {
+  if (event.key !== 'Enter' || event.isComposing) return
+  event.preventDefault()
+  form.requestSubmit()
+}
 input.oninput = () => {
-  lastHit = null
+  resetSearch()
   display('Press Enter to search')
 }
-for (const button of cities) button.onclick = () => example(button)
+for (const button of samples) button.onclick = () => example(button)
 for (const button of directions) button.onclick = () => {
   if (button.getAttribute('aria-pressed') === 'true') return
   forward = button.value === 'place'
   for (const option of directions) option.setAttribute('aria-pressed', String(option === button))
   form.querySelector('label').textContent = forward ? 'Address or place' : 'GPS coordinates'
   input.placeholder = forward ? 'Address or place name' : 'Latitude, longitude'
-  if (!lastHit) return example(cities[0])
-  input.value = forward ? lastHit.name : lastHit.lat.toFixed(4) + ', ' + lastHit.lng.toFixed(4)
+  if (!lastHit) return example(samples[0])
+  const address = lastHit.formatted.split(', ').slice(0, 2).join(', ')
+  input.value = forward ? (lastHit.formatted.startsWith(lastHit.name) ? lastHit.name : address) : lastHit.lat + ', ' + lastHit.lng
   lookup()
 }
 if (location.protocol === 'file:') {
   $('.status').textContent = 'Local preview'
   display('Serve the built site to try this demo.')
-  form.querySelectorAll('input,button').forEach(field => field.disabled = true)
+  form.querySelectorAll('textarea,button').forEach(field => field.disabled = true)
 }
 
 const examples = [
-  ['forward', 'geocode', '"Tokyo"', 'Find a city, region or country. Street addresses return the centre of the surrounding area.'],
-  ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Get a place and time zone from GPS. This package includes the 5 MB map, while the demo above uses the 2 MB map.'],
-  ['autocomplete', 'suggest', '"Tokoy"', 'Search 35,153 places and landmarks, even with a typo.'],
+  ['forward', 'geocode', '"10 Downing Street, London"', 'Use result.lat and result.lng to put a pin on the map.'],
+  ['reverse', 'reverseGeocode', '51.5034937, -0.1276938', 'Pass latitude first. Read the nearest address from result.formatted.'],
+  ['autocomplete', 'suggest', '"San Fr"', 'Suggest places as someone types, even with a typo.'],
 ]
 const commands = document.querySelectorAll('.commands button')
 function copyAction(button, target, label = button) {
@@ -334,29 +355,8 @@ function showExample(i) {
   resetCommand()
   resetCode()
   commands.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)))
-  if (i === 0) {
-    $('#command').textContent = 'bash scripts/restore-dataset.sh reader'
-    $('#example').textContent = `import { open } from
-  "./evals/streets/on-demand/index.mjs"
-
-const db = await open()
-try {
-  const [point] = await db.geocode(
-    "10 Downing Street, London"
-  )
-  const [address] =
-    await db.reverseGeocode(
-      51.5034937, -0.1276938
-    )
-  console.log(point, address)
-} finally {
-  db.close()
-}`
-    $('#detail').textContent = 'Run from the repo root with Node 24 to fetch map blocks on demand. For offline use, run bash scripts/restore-dataset.sh houses once and call open({ offline: true }).'
-    return
-  }
-  const [pkg, fn, args, detail] = examples[i - 1]
-  $('#command').textContent = 'bun add @geocodelm/' + pkg
+  const [pkg, fn, args, detail] = examples[i]
+  $('#command').textContent = 'npm install @geocodelm/' + pkg
   $('#example').textContent = 'import { ' + fn + ' } from "@geocodelm/' + pkg + '"\n\nconst result = await ' + fn + '(' + args + ')\nconsole.log(result)'
   $('#detail').textContent = detail
 }
