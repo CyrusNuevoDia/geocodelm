@@ -27,7 +27,7 @@ Keep [core](packages/core/) private and bundle shared code into consumers. Forwa
 
 ## On-demand and offline geocoding
 
-Run `bash scripts/restore-dataset.sh reader` to install the pinned engine and GPS directory. Add `bash scripts/restore-dataset.sh houses` for offline use and parity checks. Neither requires an SDK build. Start with [the lookup examples and rebuild sequence](scripts/datasets.md).
+Run `bash scripts/restore-dataset.sh reader` to install the pinned engine, GPS directory and v8 place directory. Add `bash scripts/restore-dataset.sh houses` for offline use and parity checks. Neither requires an SDK build. Start with [the lookup examples and rebuild sequence](scripts/datasets.md).
 
 | Change | Start here |
 | --- | --- |
@@ -46,7 +46,7 @@ Prioritize address accuracy, then download size and latency. Opening the install
 
 ### Change R2 data safely
 
-The public `geocodelm-data` bucket serves byte ranges directly through `data.geocodelm.cyrusnewday.com`. The [v7 manifest](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) spans several live prefixes. v1 supplies archive parts, countries and notices. v2 supplies street postings and the number index. v5 supplies shared tiles, routes and town data. v6 supplies the reader and direct lookup blocks. The v7 street directory and city buckets are pinned downloads, so preserve them when rebuilding the earlier layers. Never delete a prefix based on its version number.
+The public `geocodelm-data` bucket serves byte ranges directly through `data.geocodelm.cyrusnewday.com`. The [v8 manifest](https://data.geocodelm.cyrusnewday.com/v8/manifest.json) adds the SDK’s city bounds and boundary tiles. The [v7 manifest](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) spans several live prefixes. v1 supplies archive parts, countries and notices. v2 supplies street postings and the number index. v5 supplies shared tiles, routes and town data. v6 supplies the reader and direct lookup blocks. The v7 street directory and city buckets are pinned downloads, so preserve them when rebuilding the earlier layers. Never delete a prefix based on its version number.
 
 1. **Publish new files first.** Use content hashes in filenames and a new root version for layout changes. Keep attribution and licences with the data. Verify hashes and byte ranges through the public hostname. Update the manifest, reader constants and [restore pins](scripts/restore-dataset.sh) together where affected.
 2. **Verify the switch.** Test a clean install, both directions, towns and a query that reaches the broader index. Land the reader change before retiring dependencies.
@@ -58,7 +58,7 @@ Put SDK behavior tests in the owning workspace’s `test/` directory and registe
 
 - **Packages.** `just check` runs `eval-integrity`, `typecheck`, `test`, `smoke` and `verify-workers`. [Smoke tests](scripts/smoke.ts) unpack the three tarballs in an isolated project and exercise Node, Bun, browser bundles, TypeScript and both Worker configurations. They require `workerd` via `WORKERD`, Bun’s cache or `PATH`.
 - **Demo.** For a site-only checkout, `bash scripts/restore-inputs.sh pages` restores the released SDK and media. After changing [the site](apps/README.md) or bundled code, run `just site && node apps/web/look.mjs datasets/page/shots` with local Playwright and Chromium. The check starts its own server. Inspect desktop and mobile, cached reloads, offline interactions and console errors. Edit `apps/web/` and leave `datasets/page/site/` generated.
-- **Workers.** `just verify-workers` skips when Bun’s cache lacks the macOS ARM64 binary. Report a skip explicitly. For memory or asset-loading changes, run `just verify-memory` with `datasets/addresses/tuning.jsonl` available. The full split probe is `node evals/runtime/workerd-isolate-mem.ts dist --worker-only --world-service`.
+- **Workers.** `just verify-workers` skips when Bun’s cache lacks the macOS ARM64 binary. Report a skip explicitly. For memory or asset-loading changes, run `just verify-memory` with `datasets/addresses/tuning.jsonl` available. Test the [combined public Worker](apps/README.md#one-worker-for-addresses-and-gps) with the [live R2 probe](evals/streets/RESULTS.md#memory-with-the-javascript-packages). The full split probe is `node evals/runtime/workerd-isolate-mem.ts dist --worker-only --world-service`.
 
 ### Benchmark claims and charts
 

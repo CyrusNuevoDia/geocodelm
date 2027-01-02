@@ -19,3 +19,6 @@ work/
 /apps/web/alps.webp
 /apps/web/launch.mp4
 /apps/web/share.png
+
+# Local state created by Wrangler dev.
+/apps/worker-geocoder/.wrangler/
