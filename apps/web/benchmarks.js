@@ -26,7 +26,7 @@
     return
   }
   const sizes = [
-    ["geocodelm", 7231140781],
+    ["geocodelm", 7276262012],
     ["Tachyon", 10794213170],
     ["Capillary", 15720372880],
     ["Photon", 106907115315],
