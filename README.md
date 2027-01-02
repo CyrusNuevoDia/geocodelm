@@ -4,19 +4,17 @@
 
 ## Geocoding without an API key.
 
-**Fast, accurate, and free.** Put an address on a map, find the nearest address to a GPS point or tag a photo with its city. Search on your device and fetch map data as you go, or download it once to work offline.
+**Fast, accurate, and free.** Put an address on a map, find the nearest address to a GPS point or tag a photo with its city.
 
 [Try the demo](https://cyrusnuevodia.github.io/geocodelm/#try) · [See benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
 
 ## Get started
 
-### Geocoding on demand
-
 ```sh
 npm install @geocodelm/forward @geocodelm/reverse @geocodelm/autocomplete
 ```
 
-Install only the packages you use. In Node, Bun and browsers, the SDK reads small blocks from Cloudflare R2 as you search. No API key or map setup is required.
+Install only the packages you use. No API key or map setup is required.
 
 ```js
 import { geocode } from "@geocodelm/forward"
@@ -34,7 +32,7 @@ const matches = await suggest("1 Downing Street, London")
 
 For best results, include a house number and put a comma before the city. A match gives you the mapped coordinates and a full `formatted` address. If no address is available, you can still get a place centre or `null`. Forward address IDs start with `address:`. GPS lookups return the nearest mapped address within 100 metres when available. Use `reverseGeocodeBatch` for local place and time zone lookups.
 
-Your query stays on your device. The requested byte ranges can reveal the area to Cloudflare. Custom asset sources and the Worker entries use your own place data. For fully offline address search or explicit request limits, see the [Node reader and offline index](scripts/datasets.md).
+The SDK fetches small map blocks from Cloudflare R2. Your query stays on your device, but the requested byte ranges can reveal the area to Cloudflare. Custom asset sources and the Worker entries use your own place data. For fully offline address search or explicit request limits, see the [Node reader and offline index](scripts/datasets.md).
 
 ## Packages
 
@@ -50,7 +48,7 @@ A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small tow
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
-## On-demand benchmarks
+## Address benchmarks
 
 **33%–93% smaller.** Our [entire R2 deployment](evals/streets/RESULTS.md#deployed-geocoding) uses **7.23 GB**, including the offline archive, country files and blocks organized for fast lookups. For the same address export, the local indexes used 10.79 GB for Tachyon, 15.72 GB for Capillary and 106.91 GB for Photon. These are storage totals. Clients download only the ranges they need.
 
@@ -304,7 +302,7 @@ See [`apps/README.md`](apps/README.md) for HTTP routes, binary restoration, and 
 
 ## Benchmarks
 
-For addresses, see the [on-demand benchmarks](#on-demand-benchmarks). The tests below cover local place lookups. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
+For addresses, see the [address benchmarks](#address-benchmarks). The tests below cover local place lookups. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
 
 The accuracy tables report previous held and sealed evaluations. [The checksum manifest](evals/product-evals.sha256) pins the four product evaluation scripts. Use [the tuning splits](evals/README.md) during development. A forward answer counts as correct within 25 km of the true place, or within the place's own extent if larger.
 
@@ -348,7 +346,7 @@ Every country pack is under 1 MB Brotli. The 250 packs total ~45.2 MB Brotli (56
 
 ## Limits
 
-- **Address coverage.** The [geocoder](#geocoding-on-demand) searches a map snapshot. New buildings may be missing, and the nearest address to a GPS point can be a neighbour. Check the returned address before using its coordinates.
+- **Address coverage.** The [geocoder](#get-started) searches a map snapshot. New buildings may be missing, and the nearest address to a GPS point can be a neighbour. Check the returned address before using its coordinates.
 - **Bare postcodes without `country`.** Only 32% of bare postal codes resolve to the right country without a hint because digit sequences collide worldwide. Always pass `{ country }` for bare postcodes.
 - **Adversarial non-place text.** While real company names (`0.25%`) and SaaS/CRM junk (`0.33%`) rarely trigger false positives, 10.4% of hard place-like non-place strings in `abstention.ts --held` still score above `0.2`. Raise `minConfidence` (for example `0.60` for `≤ 2%` overall FP) when geocoding noisy free text.
 - **Long-tail sights and tiny villages.** Budget caps trim the smallest villages in CN, DE, FR, ID, IR, MX, PK, RU, TH, and US, and long-tail Wikivoyage sights (`37.2%` by bare name on `world-sights` held).

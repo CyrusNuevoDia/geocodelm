@@ -8,22 +8,22 @@
   ]
   const smaller = bytes => Math.round(100 * (1 - sizes[0][1] / bytes))
   document.getElementById("overview").insertAdjacentHTML("afterbegin", `
-  <figure class="deployment" id="on-demand">
+  <figure class="deployment" id="lookup-results">
     <figcaption>
-      <h2>On demand</h2>
-      <p>We ran 10,363 lookups over HTTPS with the Node reader. The median lookup in either direction fetched <strong>20 KB in one request</strong>.</p>
+      <h2>Benchmarks</h2>
+      <p>We tested 4,363 addresses and 6,000 GPS points. A result counted as correct if the first match had the right house number and was within 100 metres.</p>
       <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#deployed-geocoding">Reproduce the test ↗</a>
     </figcaption>
     <div>
       <table class="data">
-        <caption>geocodelm over HTTPS</caption>
+        <caption>10,363 lookups</caption>
         <thead><tr><th scope="col">Lookup</th><th scope="col">Median</th><th scope="col">p95</th><th scope="col">Correct</th></tr></thead>
         <tbody>
           <tr><th scope="row">Address → GPS</th><td>34 ms</td><td>200 ms</td><td>99.04%</td></tr>
           <tr><th scope="row">GPS → Address</th><td>35 ms</td><td>119 ms</td><td>99.55%</td></tr>
         </tbody>
       </table>
-      <p class="fine">We reused HTTPS connections and checked the first result for the correct house number within 100 metres. A separate test measured 33 ms for a warm address search and 172 ms on a new connection.</p>
+      <p class="fine">Times include the network round trip over a reused HTTPS connection.</p>
     </div>
   </figure>
   <figure id="disk-space" class="disk" aria-labelledby="disk-title">

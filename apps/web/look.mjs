@@ -43,12 +43,12 @@ async function verifyMascot(page) {
 async function verifyOverview(page, width) {
   const overview = page.locator("#overview")
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
-  assert.doesNotMatch(await page.locator("body").innerText(), /(?:street|house)[ -]level|street geocoding|9–90×/i)
+  assert.doesNotMatch(await page.locator("body").innerText(), /on[- ]demand|(?:street|house)[ -]level|street geocoding|9–90×/i)
   assert.match(await overview.locator(".disk").innerText(), /R2 bucket.*local indexes/s)
-  assert.deepEqual(await overview.locator("#on-demand tbody td").allTextContents(), [
+  assert.deepEqual(await overview.locator("#lookup-results tbody td").allTextContents(), [
     "34 ms", "200 ms", "99.04%", "35 ms", "119 ms", "99.55%",
   ])
-  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["On demand", "33%–93% smaller", "Speed vs. accuracy"])
+  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["Benchmarks", "33%–93% smaller", "Speed vs. accuracy"])
   assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["7.23 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
   const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
   for (const [i, size] of [7.23, 10.79, 15.72, 106.91].entries()) {

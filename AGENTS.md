@@ -6,7 +6,7 @@ Run commands from the repository root. Use Bun for dependencies and bundles, `ju
 
 ## Geocoding
 
-Lead with the task and call it geocoding. Keep the public calls `geocode`, `reverseGeocode` and `suggest`, and their `lat` and `lng` results. [The npm examples](README.md#geocoding-on-demand) and the homepage use the same package entries. Default address queries fetch R2 ranges. Keep raw queries local and preserve local place lookup for private sources and offline fallback.
+Lead with the task and call it geocoding. Explain map downloads in “How it works” without presenting them as a separate mode. Keep the public calls `geocode`, `reverseGeocode` and `suggest`, and their `lat` and `lng` results. [The npm examples](README.md#get-started) and the homepage use the same package entries. Default address queries fetch R2 ranges. Keep raw queries local and preserve local place lookup for private sources and offline fallback.
 
 [The SDK builder](scripts/build-addresses.mjs) bundles the portable reader from the same pinned engine as the [Node reader](evals/streets/on-demand/index.mjs). The latter supports offline archives, explicit limits and ranked arrays with `lat` and `lon`. Keep map blocks and country files out of npm. The former `@geocodelm/data` package is outside the release group.
 
