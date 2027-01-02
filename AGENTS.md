@@ -68,6 +68,8 @@ Use the [deployed replay](evals/streets/RESULTS.md#deployed-geocoding) for headl
 
 Keep the four-server chart local. The composite gives text and GPS equal weight for accuracy and p95 response time separately. Use one preloaded geocodelm point from the same four-worker Mac comparison. Verify that traffic reaches all four Capillary workers. State the scoring rule and denominator. The 100 m house-number test and the 25 m street-and-number test answer different questions.
 
+For [server RAM](evals/streets/RESULTS.md#server-memory-on-macos), use the same query IDs and concurrency on all four servers. Keep physical footprint and resident size separate. A shared map page can appear in several mappings. Report Worker isolate and SDK memory separately from server peaks.
+
 ### Size and runtime limits
 
 | Published tarball | Maximum bytes | Constraint |

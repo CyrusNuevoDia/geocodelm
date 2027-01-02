@@ -1,6 +1,6 @@
 # Geocoding results
 
-Start with the [deployed reader](#deployed-geocoding) for HTTPS performance and storage. The [four-server comparison](#native-macos-over-http) measures local execution. [Interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
+Start with the [deployed reader](#deployed-geocoding) for HTTPS performance and storage. The four-server tests measure [local performance](#native-macos-over-http) and [RAM](#server-memory-on-macos). [Interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
 
 ## Earlier experiments
 
@@ -1001,9 +1001,28 @@ The [v1 snapshot](../../scripts/datasets.md) has 1,160,462,039 bytes of address 
 
 Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked. We timed synchronous calls after opening the index and left the OS file cache intact. Peak resident memory includes Node and the replay driver. It isn’t a minimum RAM requirement. The separate four-worker HTTP throughput test peaked at 4.79 GiB for the preloaded server.
 
+### Server memory on macOS
+
+On January 2, 2027 UTC we ran one fresh process per geocoder on the same M3 Max with four workers each. We used the [same worldwide data](#all-four-engines-on-the-same-address-export) and the [native server configurations](#native-macos-over-http), including geocodelm’s preloaded index. The [interactive chart](https://cyrusnuevodia.github.io/geocodelm/comparison.html#memory) switches between the two measurements below.
+
+| Server | Footprint at startup | Peak footprint | Resident at startup | Peak resident |
+| --- | ---: | ---: | ---: | ---: |
+| geocodelm | 4.24 GiB | 4.33 GiB | 4.69 GiB | 4.79 GiB |
+| Tachyon 0.2.22 | 7 MiB | 51 MiB | 18 MiB | 7.79 GiB |
+| Capillary 0.14.0 | 6 MiB | 251 MiB | 2.39 GiB | 31.51 GiB |
+| Photon 1.3.0 | 488 MiB | 2.80 GiB | 525 MiB | 32.60 GiB |
+
+[Physical footprint](https://developer.apple.com/videos/play/wwdc2024/10173/?time=144) excludes clean file pages the OS can reload. Resident size (RSS) includes mapped pages in RAM. Each Capillary worker maps the same index, so RSS can count a shared page four times. Its 31.51 GiB peak does not imply that much unique memory. Geocodelm decodes the index into shared memory at startup, which raises its footprint. The [SDK and Worker](#memory-with-the-javascript-packages) skip this preload.
+
+We sampled each server with `proc_pid_rusage(RUSAGE_INFO_V4)` as soon as it was ready, before the first search. We recorded `ri_phys_footprint` and `ri_resident_size` at startup, `ri_lifetime_max_phys_footprint` after the last response and `wait4`’s `ru_maxrss` in bytes at exit. The Go client ran in a separate process. OS caches stayed intact.
+
+An initial fixed-rate trial had 256 Capillary GPS timeouts, so we reran every engine with the same closed-loop client. Capillary’s public v3 client used its 12,000-query stratified sample (seed 301), then all 6,000 shuffled GPS points (seed 701). Both phases used four requests in flight, a limit of five results, a 30-second timeout and no warmup. We kept the [four-port routing](#capillary-on-apple-silicon). Each Capillary worker served 4,500 requests. All four servers completed both phases with identical query IDs and zero errors, drops or incomplete responses. Each engine returned the same first match as in its original replay for every query. Two Photon responses changed below first place. The separate latency tests still use scheduled arrivals.
+
+The local receipts in `ram-physical-v004/<server>/receipt.json` include the byte counts and response hashes. The SHA-256 of the sorted query ID lists was `048fd4d3989245d44645961ff71651f05680647cc079c59aeb081cef80a62e6a` for every server.
+
 ### Memory with the JavaScript packages
 
-A fresh Node 24.22.1 process on the M3 Max peaked at **178 MiB RSS** with the workspace SDK, down from **354 MiB** with v0.0.3. This includes Node, the input panel, networking and both package caches. We alternated the first 500 complete addresses with the first 500 GPS points, waiting for each response. The new run began at 52 MiB, reached 126 MiB after the first pair and received 2,205 partial responses. The two directions had medians of 31.6 and 31.9 ms, 22,912 and 23,296 bytes, and two requests each. The SDK reads a small region block in parallel with the address block.
+A fresh Node 24.22.1 process on the M3 Max peaked at **178 MiB RSS** with the v0.0.4 source build, down from **354 MiB** with v0.0.3. This includes Node, the input panel, networking and both package caches. We alternated the first 500 complete addresses with the first 500 GPS points, waiting for each response. The new run began at 52 MiB, reached 126 MiB after the first pair and received 2,205 partial responses. The two directions had medians of 31.6 and 31.9 ms, 22,912 and 23,296 bytes, and two requests each. The SDK reads a small region block in parallel with the address block.
 
 The [combined Worker](../../apps/worker-geocoder/) used the same workspace packages. Wrangler 4.177.0 reported 610 KiB gzip, excluding the separate fallback assets. Local workerd 2026-12-17 made 2,344 successful range requests to the public R2 endpoint across **1,015 queries with four in flight and zero resets**. The first 1,000 queries used the same panel. The final 15 exercised ordinary places, partial addresses, misses, open water and coastal locations. The sampled peak was **64.8 MiB** and **44.1 MiB** remained after collection. These are V8 heap, buffer and WASM measurements inside the isolate. No reverse WASM memory was instantiated during this run. A map outage, explicit preload or reverse batch can still open the offline model.
 
