@@ -1,5 +1,13 @@
 # @geocodelm/forward
 
+## 0.0.4
+
+### Patch Changes
+
+- 5df85b4: Resolve addresses and their regions from small map blocks, including in Cloudflare Workers. Keep exact coordinates when the town index misses, and reduce memory used by repeated searches and suggestions.
+- Updated dependencies [5df85b4]
+  - @geocodelm/reverse@0.0.4
+
 ## 0.0.3
 
 ### Patch Changes
