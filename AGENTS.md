@@ -62,7 +62,7 @@ Put SDK behavior tests in the owning workspace’s `test/` directory and registe
 
 ### Benchmark claims and charts
 
-The homepage and benchmarks page share [saved counts](apps/web/benchmarks.js). Keep the [results](evals/streets/RESULTS.md), README, [composite](evals/streets/composite.svg) and [directional](evals/streets/directions.svg) SVGs, plotted points and [browser assertions](apps/web/look.mjs) in sync. Keep the same-map comparison separate from archived runs and on-demand R2 timings.
+The [homepage benchmarks](apps/web/benchmarks.js) use saved counts. Fast uses the [warm address median](evals/streets/RESULTS.md#reading-house-data-on-demand). Accurate uses the population-weighted score on the local 5 MB reverse map. Free refers to local lookups. Keep the [results](evals/streets/RESULTS.md), README, [composite](evals/streets/composite.svg) and [directional](evals/streets/directions.svg) SVGs, plotted points and [browser assertions](apps/web/look.mjs) in sync. Keep the same-map comparison separate from archived runs and on-demand R2 timings.
 
 Use the [deployed replay](evals/streets/RESULTS.md#deployed-geocoding) for headline performance. Time calls through the public hostname and score the actual replies, including errors and misses. Lead the storage chart with the **entire R2 bucket**. Sum object sizes across every page, date the inventory and compute percent smaller as `100 × (1 − bucket bytes / competitor bytes)`. State that competitors use local serving files. The 1.17 GB offline index, 98 KB reader download and median query transfer are different quantities.
 

@@ -1,6 +1,6 @@
 # Geocoding results
 
-Start with the [deployed reader](#deployed-geocoding) for HTTPS performance and storage. The [four-server comparison](#native-macos-over-http) measures local execution. [Interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) · [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
+Start with the [deployed reader](#deployed-geocoding) for HTTPS performance and storage. The [four-server comparison](#native-macos-over-http) measures local execution. [Interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
 
 ## Earlier experiments
 

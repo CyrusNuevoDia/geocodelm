@@ -19,14 +19,12 @@ for (const name of [
   "how-it-works.html", "mascot.svg", "pin.svg",
   "alps.webp", "launch.mp4", "share.png", "site.css", "benchmarks.js",
 ]) copyFileSync(`${import.meta.dirname}/${name}`, `${out}/${name}`)
-for (const page of ["index.html", "benchmarks.html"]) {
-  let html = readFileSync(`${import.meta.dirname}/${page}`, "utf8")
-  for (const asset of ["site.css", "benchmarks.js"]) {
-    const hash = createHash("sha256").update(readFileSync(`${out}/${asset}`)).digest("hex").slice(0, 12)
-    html = html.replace(`"${asset}"`, `"${asset}?v=${hash}"`)
-  }
-  writeFileSync(`${out}/${page}`, html)
+let html = readFileSync(`${import.meta.dirname}/index.html`, "utf8")
+for (const asset of ["site.css", "benchmarks.js"]) {
+  const hash = createHash("sha256").update(readFileSync(`${out}/${asset}`)).digest("hex").slice(0, 12)
+  html = html.replace(`"${asset}"`, `"${asset}?v=${hash}"`)
 }
+writeFileSync(`${out}/index.html`, html)
 writeFileSync(`${out}/.nojekyll`, "")
 
 // Keep the SDK's opaque gzip bodies. No base64 overhead or server-side content encoding.

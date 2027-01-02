@@ -48,7 +48,7 @@ async function verifyOverview(page, width) {
   assert.deepEqual(await overview.locator("#on-demand tbody td").allTextContents(), [
     "34 ms", "200 ms", "99.04%", "35 ms", "119 ms", "99.55%",
   ])
-  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["33%–93% smaller", "On demand", "Local speed vs. accuracy"])
+  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["33%–93% smaller", "On demand", "Speed vs. accuracy"])
   assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["7.23 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
   const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
   for (const [i, size] of [7.23, 10.79, 15.72, 106.91].entries()) {
@@ -102,7 +102,11 @@ async function verifyLaunch(origin, width) {
     await page.goto(origin)
     await page.getByText("Asia/Tokyo").waitFor({ timeout: 8000 })
     assert.equal(await page.locator(".status").innerText(), "City demo · Ready offline")
-    assert.deepEqual(await page.locator("#proof strong").allTextContents(), ["98 KB", "20 KB", "1 GET"])
+    assert(await page.locator("#point").evaluate(input => input.scrollWidth <= input.clientWidth))
+    assert(await page.locator("#proof strong").evaluateAll(stats => stats.every(s => s.scrollWidth <= s.clientWidth)))
+    assert.deepEqual(await page.locator("#proof dd").allTextContents(), ["33 ms", "99.7%", "$0"])
+    assert.match(await page.locator("#proof a").first().getAttribute("href"), /#reading-house-data-on-demand$/)
+    assert.deepEqual(await page.locator("#proof dt").allTextContents(), ["Fast", "Accurate", "Free"])
     assert.doesNotMatch(await page.locator("#proof").innerText(), /We tested the 5 MB reverse map|See the tests/)
     assert.equal(await page.getByRole("heading", { name: /Try a lookup/ }).count(), 0)
     assert.equal(await page.locator("#benchmarks + #install:last-child h2").innerText(), "Add it to your app.")
@@ -128,17 +132,24 @@ async function verifyLaunch(origin, width) {
     const demo = page.locator(".lookup")
     assert.equal(await demo.locator("[aria-pressed=true]").innerText(), "Address → GPS")
     assert.match(await demo.innerText(), /Chiyoda[\s\S]*35\.\d+, 139\.\d+/)
-    assert.equal(await page.locator("nav a[href='benchmarks.html']").isVisible(), true)
     assert.match(await page.locator("#result").innerText(), /Area centre/)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
     await page.locator(".primary").click()
     assert.equal(new URL(page.url()).hash, "#install")
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+    for (const [selector, target] of [["#copy", "#command"], ["#copy-code", "#example"]]) {
+      await page.locator(selector).click()
+      await page.locator(selector).filter({ hasText: "Copied" }).waitFor({ timeout: 2500 })
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator(target).textContent())
+    }
     await page.getByRole("button", { name: "Forward", exact: true }).click()
-    assert.match(await page.locator("#example").innerText(), /geocode\("1-1 Chiyoda, Tokyo, Japan"\)/)
+    assert.match(await page.locator("#example").innerText(), /geocode\("1-1 Chiyoda, Tokyo"\)/)
     await page.context().setOffline(true)
     const before = requests.length
+    await page.getByRole("navigation").getByRole("link", { name: "Benchmarks" }).click()
+    assert.equal(new URL(page.url()).hash, "#benchmarks")
     await verifyOverview(page, width)
-    assert.equal(await page.locator("#see-results").getAttribute("href"), "benchmarks.html")
+    assert.equal(await page.locator('a[href*="benchmarks.html"]').count(), 0)
     await demo.getByRole("button", { name: "GPS → Place" }).click()
     await page.getByText("Asia/Tokyo", { exact: true }).waitFor({ timeout: 3000 })
     await page.locator("#point").fill("48.8566, 2.3522")
@@ -181,72 +192,10 @@ async function verifyLaunch(origin, width) {
   }
 }
 
-async function verifyBenchmarks(origin, width) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" })
-  const errors = [], requests = []
-  page.on("pageerror", e => errors.push(e.stack))
-  page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
-  page.on("response", r => { if (!r.ok()) errors.push(r.status() + " " + r.url()) })
-  page.on("request", r => requests.push(r.url()))
-  const chart = page.locator("#house-chart")
-  const checkWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
-  try {
-    await page.goto(origin + "/benchmarks.html#gps")
-    await page.evaluate(() => document.fonts.ready)
-    assert.equal(await chart.locator("caption").textContent(), "First result · 6,000 GPS points")
-    assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "99.55%")
-    assert.equal(await chart.locator("tr").filter({ hasText: "Photon" }).locator("td").first().textContent(), "73")
-    assert(!requests.some(url => /\/(?:files\/|geocodelm\.js|launch\.mp4)/.test(url)))
-    await page.context().setOffline(true)
-    const before = requests.length
-    await verifyOverview(page, width)
-    await chart.getByRole("button", { name: "Address → GPS" }).click()
-    assert.equal(await chart.locator("caption").textContent(), "First result · 4,363 addresses")
-    assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "99.04%")
-    await checkWidth()
-    await page.screenshot({ path: join(out, width + "-benchmarks.png"), fullPage: true })
-    await page.locator("#snapshot").selectOption("published")
-    assert.equal(await chart.locator("tbody tr").count(), 4)
-    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "34")
-    for (const summary of await page.locator("#comparison summary").all()) await summary.click()
-    assert.deepEqual(await page.locator("#house-street tbody tr:first-child td").allTextContents(), ["97.48%", "99.52%"])
-    assert.match(await page.locator("#resources").textContent(), /320 MiB.*4\.79 GiB/s)
-    assert.match(await page.locator("#macos tbody tr:first-child").innerText(), /33,896\s+2\.95 ms/)
-    assert.match(await page.locator("#macos tbody tr:last-child").innerText(), /Photon\s+342\s+28\.38 ms/)
-    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /4,329\s+4,358/)
-    await chart.getByRole("button", { name: "GPS → Address" }).click()
-    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /5,985\s+5,997/)
-    await page.locator("#snapshot").selectOption("geographic")
-    assert.equal(await chart.locator("caption").textContent(), "First result · 147,159 GPS points")
-    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "2,614")
-    await page.locator("#snapshot").selectOption("noise")
-    assert.equal(await chart.locator("tbody tr:first-child td").last().textContent(), "79.07%")
-    await chart.getByRole("button", { name: "Address → GPS" }).click()
-    assert.equal(await chart.locator("caption").textContent(), "First result · 146,810 addresses")
-    await page.locator("#snapshot").selectOption("fresh")
-    assert.equal(await chart.locator("tbody tr:first-child td").first().textContent(), "138,823")
-    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /26,998\s+27,237/)
-    await page.locator("#snapshot").selectOption("january")
-    assert.equal(await chart.locator("caption").textContent(), "First result · 1,635 addresses")
-    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /198\s+205/)
-    await chart.getByRole("button", { name: "GPS → Address" }).click()
-    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /182\s+232/)
-    await chart.getByRole("button", { name: "Address → GPS" }).click()
-    await page.locator("#snapshot").selectOption("schools")
-    assert.equal(await chart.locator("caption").textContent(), "First result · 91,163 addresses")
-    assert.match(await page.locator("#house-counts tbody tr:first-child").innerText(), /32,677\s+34,171/)
-    await checkWidth()
-    assert.deepEqual(requests.slice(before), [], "Chart controls attempted a request")
-    assert.deepEqual(errors, [])
-    console.log(width, "benchmarks and disconnected chart controls PASS")
-  } finally {
-    await page.close()
-  }
-}
-
 async function verifyBuiltSite() {
   // serve.ts reads the HTML and map from apps/web/, which would mask missing build outputs.
   const site = join(import.meta.dirname, "../../datasets/page/site")
+  assert(!existsSync(join(site, "benchmarks.html")))
   assert(!existsSync(join(site, "playground.html")))
   assert(existsSync(join(site, ".nojekyll")))
   const types = { ".css":"text/css", ".webp":"image/webp", ".mp4":"video/mp4", ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" }
@@ -268,7 +217,6 @@ async function verifyBuiltSite() {
     const origin = "http://127.0.0.1:" + host.address().port
     for (const width of [320, 375, 768, 1440]) {
       await verifyLaunch(origin, width)
-      await verifyBenchmarks(origin, width)
     }
     await verifyDemoCache(page, origin)
     await page.emulateMedia({ reducedMotion: "no-preference" })

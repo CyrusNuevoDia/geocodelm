@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>geocodelm — Geocoding without an API key</title>
-<meta name="description" content="Turn addresses into GPS coordinates and find the nearest address to a point. Start with a 98 KB reader and fetch map data on demand or work offline.">
+<meta name="description" content="Turn addresses into GPS coordinates and find the nearest address to a point. Fetch map data on demand with the 98 KB Node reader or download the index to work offline.">
 <meta property="og:title" content="geocodelm — Geocoding without an API key.">
 <meta property="og:description" content="Find addresses, coordinates and time zones in JavaScript. Fetch map data on demand or work offline.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
@@ -63,24 +63,30 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #proof{padding-block:clamp(32px,3.4vw,54px);border-bottom:1px solid var(--rule);text-align:center}
 #proof dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
 #proof dl div+div{border-left:1px solid var(--rule)}
+#proof a{text-decoration:none}
+#proof a:hover{text-decoration:underline;text-decoration-thickness:.05em}
 #proof dt{color:#11624c;font-size:clamp(16px,1.45vw,22px);font-weight:700}
-#proof dd{margin:0;line-height:1.28;text-wrap:balance}
-#proof strong{display:block;font-size:clamp(38px,4vw,62px);font-weight:800;letter-spacing:-.025em;margin:2px 0 6px;line-height:1.12}
+#proof dd{margin:4px 0 0}
+#proof strong{display:block;font-size:clamp(38px,4vw,62px);font-weight:800;letter-spacing:-.025em;line-height:1.12}
 @media(max-width:740px){
-  #proof dd{font-size:14px;padding:0 4px}
-  #proof strong{font-size:5.9vw;white-space:nowrap}
+  #proof strong{font-size:clamp(26px,7.2vw,38px);white-space:nowrap}
 }
 #benchmarks{border-top:1px solid var(--rule)}
-#see-results{display:inline-block;margin-top:18px;font-weight:700}
 .install{background:var(--ink);color:var(--paper)}
 .install .split{align-items:start}
 .commands{gap:12px 16px;flex-wrap:wrap;font-size:.95em;border-bottom:1px solid #52716e}
-.commands button{padding:0 0 10px;color:#c3dbd2;border-bottom:3px solid transparent;font-weight:600}
+.commands button{min-height:44px;padding:6px 0 10px;color:#c3dbd2;border-bottom:3px solid transparent;font-weight:600}
 .commands [aria-pressed=true]{color:var(--paper);border-color:var(--orange)}
 .shell{margin:25px 0;display:flex;align-items:center;justify-content:space-between;gap:15px}
 code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .shell code{color:#ffd186;min-width:0}
-#copy{flex-shrink:0;display:flex;align-items:center;gap:6px;font-size:15px}
+#copy,#copy-code{min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;flex-shrink:0}
+#copy-code{color:#bfdbce;font-weight:650}
+#copy-code:hover,#copy:hover{text-decoration:underline}
+.snippet{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #52716e;margin-bottom:8px}
+.snippet span{font:14px var(--mono);color:#ffd186}
+#example{padding-bottom:8px;letter-spacing:0}
+.install .split>div{min-width:0}
 #detail{color:#bfdbce;margin-top:22px}
 @media(min-width:1500px){
   .hero .wrap{width:min(86%,1540px)}
@@ -114,6 +120,8 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   .examples,.base,.commands{font-size:15px}
   .examples{gap:11px}
   .commands{justify-content:space-between;gap:8px}
+  #example{font-size:clamp(12px,3.6vw,14px)}
+  .shell{margin:14px 0}
   .field button{padding:0 13px}
   .lookup{padding:18px 15px}
   #copy{font-size:0}
@@ -136,7 +144,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <nav class="wrap" aria-label="Main">
     <a class="brand" href="./"><img src="pin.svg" alt="">geocodelm</a>
     <div class="links">
-      <a href="benchmarks.html">Benchmarks</a>
+      <a href="#benchmarks">Benchmarks</a>
       <a href="how-it-works.html">How it works</a>
       <a href="https://github.com/CyrusNuevoDia/geocodelm#readme">Docs</a>
       <a class="github" aria-label="GitHub" href="https://github.com/CyrusNuevoDia/geocodelm">
@@ -147,7 +155,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <div class="wrap pitch">
     <div>
       <h1>Geocoding<br>without an<br>API key.</h1>
-      <p><strong>Fast, accurate, and free.</strong> Put an address on a map, find the nearest address to a GPS point or tag a photo with its city. Fetch map data as you go or work offline.</p>
+      <p><strong>Fast, accurate, and free.</strong> Turn an address into GPS coordinates, find the nearest address to a point or tag a photo by city. Fetch map data on demand or work offline.</p>
       <div class="actions">
         <a class="primary action" href="#install">Get started <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
         <a class="action" href="https://github.com/CyrusNuevoDia/geocodelm">GitHub ↗</a>
@@ -158,11 +166,11 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <button class="pip" aria-label="Make Pip the fox hop"><img src="mascot.svg" alt="Pip the fox reading a trail map"></button>
 </header>
 <main>
-  <section class="wrap" id="proof" aria-label="On-demand geocoding in Node">
+  <section class="wrap" id="proof" aria-label="Geocoding performance and cost">
     <dl>
-      <div><dt>Install</dt><dd><strong>98 KB</strong>Node reader download</dd></div>
-      <div><dt>Transfer</dt><dd><strong>20 KB</strong>Median per lookup</dd></div>
-      <div><dt>Requests</dt><dd><strong>1 GET</strong>Median per lookup</dd></div>
+      <div><dt>Fast</dt><dd><strong><a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#reading-house-data-on-demand" aria-label="33 milliseconds, median address search on a warm reader">33 ms</a></strong></dd></div>
+      <div><dt>Accurate</dt><dd><strong><a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks" aria-label="99.7% population-weighted accuracy for places on the 5 MB reverse map">99.7%</a></strong></dd></div>
+      <div><dt>Free</dt><dd><strong>$0</strong></dd></div>
     </dl>
   </section>
   <section class="wrap" id="try" aria-label="Place and GPS lookup">
@@ -173,7 +181,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       </div>
       <div class="base"><label for="point">Address or place</label><span class="status" role="status">Loading map…</span></div>
       <div class="field">
-        <input id="point" placeholder="Address or place name" value="1-1 Chiyoda, Tokyo, Japan" autocomplete="off" spellcheck="false">
+        <input id="point" placeholder="Address or place name" value="1-1 Chiyoda, Tokyo" autocomplete="off" spellcheck="false">
         <button aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
       </div>
       <div class="examples"><span>Try</span>
@@ -186,14 +194,12 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
     </form>
   </section>
   <section class="wrap" id="benchmarks" aria-label="Geocoding benchmarks">
-    <div id="overview">
-      <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
-    </div>
+    <div id="overview"></div>
   </section>
   <section class="install" id="install">
     <div class="wrap split">
       <div class="intro"><h2>Add it to your app.</h2>
-        <p>Use the Node reader to go from an address to coordinates and back. For cities, time zones and suggestions, install just the npm package you need.</p>
+        <p>Clone the repo to look up addresses and coordinates in Node. For cities, time zones and suggestions, install the npm package you need.</p>
         <a href="https://github.com/CyrusNuevoDia/geocodelm#get-started">Read the docs ↗</a>
       </div>
       <div>
@@ -201,6 +207,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
           <button aria-pressed="true">On demand</button><button>Forward</button><button>Reverse</button><button>Autocomplete</button>
         </div>
         <div class="shell"><code id="command"></code><button id="copy" aria-label="Copy install command"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></svg><span>Copy</span></button></div>
+        <div class="snippet"><span>JavaScript</span><button id="copy-code">Copy code</button></div>
         <pre id="example"></pre><p id="detail"></p>
       </div>
     </div>
@@ -208,7 +215,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
 </main>
 <footer class="wrap">
   <a class="brand" href="./"><img src="pin.svg" alt="">geocodelm</a>
-  <p><a href="how-it-works.html">How it works</a><a href="benchmarks.html">Benchmarks</a><a href="https://github.com/CyrusNuevoDia/geocodelm#data-and-licences">Data &amp; licences</a></p>
+  <p><a href="how-it-works.html">How it works</a><a href="#benchmarks">Benchmarks</a><a href="https://github.com/CyrusNuevoDia/geocodelm#data-and-licences">Data &amp; licences</a></p>
   <small>GeoNames · Overture Maps · © OpenStreetMap contributors</small>
 </footer>
 <script>
@@ -294,34 +301,58 @@ if (location.protocol === 'file:') {
 }
 
 const examples = [
-  ['forward', 'geocode', '"Tokyo"', 'Find a city, region or country. The coordinates mark the surrounding area when you enter a street address.'],
-  ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Get a place and time zone from GPS. This package uses the 5 MB map. The demo above uses the smaller 2 MB map.'],
+  ['forward', 'geocode', '"Tokyo"', 'Find a city, region or country. Street addresses return the centre of the surrounding area.'],
+  ['reverse', 'reverseGeocode', '35.6895, 139.6917', 'Get a place and time zone from GPS. This package includes the 5 MB map, while the demo above uses the 2 MB map.'],
   ['autocomplete', 'suggest', '"Tokoy"', 'Search 35,153 places and landmarks, even with a typo.'],
 ]
 const commands = document.querySelectorAll('.commands button')
-const copy = $('#copy')
-let feedback
-function resetCopy() {
-  clearTimeout(feedback)
-  copy.classList.remove('copied')
-  $('#copy span').textContent = 'Copy'
+function copyAction(button, target, label = button) {
+  const original = label.textContent
+  let feedback
+  function reset() {
+    clearTimeout(feedback)
+    button.classList.remove('copied')
+    label.textContent = original
+  }
+  button.onclick = async () => {
+    reset()
+    try {
+      await navigator.clipboard.writeText(target.textContent)
+      label.textContent = 'Copied'
+    } catch {
+      getSelection().selectAllChildren(target)
+      label.textContent = 'Selected'
+    }
+    button.classList.add('copied')
+    feedback = setTimeout(reset, 1600)
+  }
+  return reset
 }
+const resetCommand = copyAction($('#copy'), $('#command'), $('#copy span'))
+const resetCode = copyAction($('#copy-code'), $('#example'))
 function showExample(i) {
-  resetCopy()
+  resetCommand()
+  resetCode()
   commands.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)))
   if (i === 0) {
     $('#command').textContent = 'bash scripts/restore-dataset.sh reader'
-    $('#example').textContent = `import { open } from "./evals/streets/on-demand/index.mjs"
+    $('#example').textContent = `import { open } from
+  "./evals/streets/on-demand/index.mjs"
 
 const db = await open()
 try {
-  const [point] = await db.geocode("10 Downing Street, London")
-  const [address] = await db.reverseGeocode(51.5034937, -0.1276938)
+  const [point] = await db.geocode(
+    "10 Downing Street, London"
+  )
+  const [address] =
+    await db.reverseGeocode(
+      51.5034937, -0.1276938
+    )
   console.log(point, address)
 } finally {
   db.close()
 }`
-    $('#detail').textContent = 'Run from the repo root with Node 24. For offline use, run bash scripts/restore-dataset.sh houses once, then use open({ offline: true }).'
+    $('#detail').textContent = 'Run from the repo root with Node 24 to fetch map blocks on demand. For offline use, run bash scripts/restore-dataset.sh houses once and call open({ offline: true }).'
     return
   }
   const [pkg, fn, args, detail] = examples[i - 1]
@@ -332,17 +363,6 @@ try {
 commands.forEach((button, i) => button.onclick = () => showExample(i))
 showExample(0)
 if (location.protocol !== 'file:') lookup()
-copy.onclick = async () => {
-  try {
-    await navigator.clipboard.writeText($('#command').textContent)
-    $('#copy span').textContent = 'Copied'
-  } catch {
-    getSelection().selectAllChildren($('#command'))
-    $('#copy span').textContent = 'Selected'
-  }
-  copy.classList.add('copied')
-  feedback = setTimeout(resetCopy, 1600)
-}
 </script>
 </body>
 </html>

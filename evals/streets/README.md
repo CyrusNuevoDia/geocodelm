@@ -10,7 +10,7 @@ For a **32 KB limit per lookup**, the [block index](#cold-address-lookups) accep
 
 ## Try the built indexes
 
-The [interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) work without installing the data. Follow [source preparation](sources/README.md) to rebuild the core indexes.
+The [interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) work without installing the data. Follow [source preparation](sources/README.md) to rebuild the core indexes.
 
 The original research drive also contains a local report (`reports/results.html`), an atlas (`reports/atlas.html`), a Vienna demo (`reader/Reader.html`) and supplementary code (`reports/research-source.zip`). These paths are relative to `datasets/streets/scratch/` and stay outside Git.
 

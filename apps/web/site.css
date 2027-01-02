@@ -50,36 +50,15 @@ footer p{display:flex;gap:20px;flex-wrap:wrap}
 @media(max-width:365px){.links{font-size:13px;gap:10px}.brand{font-size:18px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
 
-
-#house-chart{min-width:0;font-variant-numeric:tabular-nums}
 .switch{display:inline-flex;padding:4px;border:2px solid;border-radius:40px;background:#fffef9}
 .switch button{font-weight:700;font-size:16px;min-height:40px;border-radius:32px;padding:5px 19px}
 .switch button:hover{background:#e2f0df}
 .switch button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-#house-chart caption{text-align:left;font-weight:750;font-size:clamp(22px,1.85vw,29px);line-height:1.2;margin:24px 0 16px}
-#house-chart table{width:100%;border-spacing:0;text-align:left}
-#house-chart th,#house-chart td{padding:12px 0}
-#house-chart thead th{font-size:14px;font-weight:600;color:#3b6059;padding:0 0 9px}
-#house-chart th:first-child{width:1%;padding-right:1.3em}
-#house-chart :is(td,th):last-child{width:1%;padding-left:1.1em;text-align:right}
-#house-chart tbody th{font-size:clamp(17px,1.4vw,22px);font-weight:650}
-#house-chart tbody tr:first-child :is(th,td){font-weight:800}
-#house-chart tbody :is(th,td){border-top:1px solid var(--rule)}
-#house-chart tbody td{font-size:clamp(17px,1.4vw,22px);font-weight:600}
-.bar{display:flex;align-items:center;gap:9px;padding-right:calc(var(--miss-width) + 9px)}
-.bar i{height:1em;flex:none;border-radius:0 4px 4px 0;background:#3c8176}
-tr:first-child .bar i{background:var(--orange)}
 @media(max-width:530px){
   .switch{display:flex;max-width:340px}
   .switch button{flex:1;padding:5px 0;font-size:15px}
-  #house-chart thead span{display:none}
-  #house-chart th:first-child{padding-right:12px}
-  #house-chart :is(td,th):last-child{padding-left:8px}
-  .bar{padding-right:calc(var(--miss-width) + 6px);gap:6px}
 }
 @media(max-width:370px){
-  #house-chart caption{font-size:18px}
-  #house-chart tbody :is(td,th){font-size:15px}
   .switch button{font-size:14px}
 }
 

@@ -232,13 +232,13 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 <section id="size" aria-label="What fits">
   <span class="kicker">01 / What to download</span>
   <h2>One address, one request.</h2>
-  <p>Type <strong>10 Downing Street, London</strong>. The <a href="https://github.com/CyrusNuevoDia/geocodelm#geocoding-on-demand">Node reader</a> uses the address to pick a block of map data. It asks Cloudflare R2 for that range of bytes, then checks the labels on your device. This search fetched 20,480 bytes and returned <strong>51.5034937, −0.1276938</strong>.</p>
-  <p>Start with those coordinates instead and the reader uses a small directory bundled in its <strong>98 KB</strong> download. It picks a rectangle around the point and checks nearby addresses. Rectangles overlap by 100 metres, so a building across the boundary is still in reach.</p>
-  <p>In our <a href="benchmarks.html#on-demand">live test</a>, the median lookup took one request each way. An incomplete address can require several blocks. Reusing the reader lets the next lookup use blocks already in memory.</p>
+  <p>Look up <strong>10 Downing Street, London</strong> with the <a href="https://github.com/CyrusNuevoDia/geocodelm#geocoding-on-demand">Node reader</a>. It maps the address to one block on Cloudflare R2, fetches that byte range and checks the address labels locally. That lookup pulled 20,480 bytes and returned <strong>51.5034937, −0.1276938</strong>.</p>
+  <p>Start from those coordinates instead and the reader checks a small directory inside its <strong>98 KB</strong> download, fetches a rectangle around the point and scans nearby addresses. Each rectangle overlaps its neighbours by 100 metres, so a building across a boundary stays in reach.</p>
+  <p>In our <a href="index.html#on-demand">live test</a>, the median lookup took one request in either direction. An incomplete address can fetch several blocks, and keeping the reader open lets later lookups reuse blocks already in memory.</p>
   <p>Your search text stays on your device, but the requested ranges can reveal the area. For private or disconnected use, <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#download-the-offline-index">download the 1.17 GB index</a> and open it with <code>offline: true</code>. A single Node process reading from disk peaked at 320 MiB of RAM.</p>
   <h3>What if you only need the city?</h3>
-  <p>To put “Paris” under a photo, you can skip all the addresses. The browser demo uses the same approach.</p>
-  <p>The reverse map stores a simplified boundary and a name for each place. A shared border takes up space only once. That’s how the map can cover the world in <strong>5 MB</strong>.</p>
+  <p>To put “Paris” under a photo, you can skip individual addresses and return an area centre instead. The browser demo and npm packages work this way.</p>
+  <p>The reverse map stores a simplified boundary and name for each place, keeping every shared border once so the whole world fits in <strong>5 MB</strong>.</p>
   <figure class="chart">
     <figcaption>Compressed npm downloads · v0.0.2</figcaption>
     <div class="packages">
@@ -247,23 +247,23 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
       <code>@geocodelm/forward</code><b>4.95 MB</b><div class="track"><i style="--size:98%"></i></div>
     </div>
   </figure>
-  <p>To label photos, install <code>@geocodelm/reverse</code>. To put “Paris” on a map, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks use a separate 46.7 MB set of country files.</p>
+  <p>To label photos, install <code>@geocodelm/reverse</code>. To turn “Paris” into an area centre, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks live in a separate 46.7 MB set of country files.</p>
 </section>
 
 <section id="forward">
   <span class="kicker">02 / From words to a pin</span>
   <h2>Which Springfield?</h2>
-  <p>Type <strong>Springfield, MI</strong> and you expect a pin in Michigan. Turning a name into coordinates is called <strong>forward geocoding</strong>. Here’s how the search picks the right Springfield.</p>
+  <p>Type <strong>Springfield, MI</strong> and you expect a pin in Michigan. Turning a name into coordinates is <strong>forward geocoding</strong>. Here’s how the search picks the right Springfield.</p>
   <h3>1. Narrow down the country.</h3>
-  <p>“MI” looks like a US state abbreviation. A small neural network called the <strong>router</strong> uses clues like this to pick up to three countries to search. Rounding the model’s weights lets us store it in 972 KB compressed.</p>
-  <p>If your contact record already includes a country, pass it in. The search skips the router and can interpret a postcode like <strong>75008</strong> in the right country.</p>
+  <p>“MI” looks like a US state code. A small neural network, the <strong>router</strong>, reads clues like that to pick up to three countries to search. Rounding its weights shrinks the model to 972 KB compressed.</p>
+  <p>If your contact record already has a country, pass it in. The search skips the router and reads a postcode like <strong>75008</strong> in the right country.</p>
   <h3>2. Search the country file.</h3>
-  <p>The US file contains towns, regions and postcodes. By storing coordinates as offsets from nearby points, we keep each country file under 1 MB compressed. The next search can reuse the cached file.</p>
+  <p>Each country file holds towns, regions and postcodes. Storing coordinates as small offsets from nearby points keeps every file under 1 MB compressed, and later searches reuse the cached file.</p>
   <h3>3. Check the whole query.</h3>
-  <p>In <strong>Audi 80331</strong>, the postcode points to Munich. But a postcode alone doesn’t explain the whole query. A second model checks how much of the text matched and how confident the router was. If the score is too low, the search returns no result.</p>
+  <p>In <strong>Audi 80331</strong>, the digits match a Munich postcode, yet the word before them goes unexplained. A second model scores how much of the query matched alongside the router’s confidence, and returns no result if the score falls short.</p>
   <p>For contact lists, the engine also filters out placeholders like “N/A” and “Remote” so a remote employee doesn’t end up in Remote, Oregon.</p>
   <h3>4. Fall back to the world index.</h3>
-  <p>Even without the French file, the bundled <strong>2 MB</strong> index can find Paris. It covers major cities, regions and countries.</p>
+  <p>Even without any country files, the bundled <strong>2 MB</strong> world index finds major cities like Paris, as well as regions and countries.</p>
   <figure id="trace">
     <figcaption><strong>Follow a search</strong>
       <div class="choices" role="group" aria-label="Search examples">
@@ -282,14 +282,14 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
       <div class="result"><strong id="place"></strong><code id="timezone"></code><span id="match"></span></div>
     </div>
   </figure>
-  <p>Click a numbered step to inspect it. Choose <strong>Eiffel Tower</strong> and watch France win even though Germany ranked first. The router only picks where to look. The name in the French pack settles it. The result’s <code>matchCode</code> tells you which parts matched and which the engine filled in.</p>
+  <p>Select any numbered step to inspect it. Try <strong>Eiffel Tower</strong> to see France win even after Germany ranks first. The router picks where to look, and the exact name in the French pack settles the winner. Each result’s <code>matchCode</code> shows which fields matched your input and which were filled in.</p>
 </section>
 
 <section id="autocomplete">
   <span class="kicker">03 / While you type</span>
   <h2>What can we tell from “San Fr”?</h2>
-  <p>Autocomplete searches a small index on your device. With each keystroke it runs a <strong>binary search</strong> on two sorted lists, one for primary names and one for alternate spellings and translations. Each comparison rules out half the remaining names until the first prefix match comes into view.</p>
-  <p><strong>Tokyo</strong> and <strong>東京</strong> both point to the same record, so the city appears only once. The two lists and <strong>35,153 places</strong> take 612 KB compressed inside the 664 KB autocomplete package.</p>
+  <p>Autocomplete searches a small local index on every keystroke. It runs a <strong>binary search</strong> over two sorted lists, one for primary names and one for other spellings and translations, cutting the remaining names in half on each step until the first matching prefix appears.</p>
+  <p><strong>Tokyo</strong> and <strong>東京</strong> point to the same record, so the city shows up once. Both lists and all <strong>35,153 places</strong> fit in 612 KB compressed inside the 664 KB autocomplete package.</p>
   <figure id="prefix">
     <figcaption><strong>Inspect a prefix</strong>
       <div class="choices" role="group" aria-label="Prefix examples">
@@ -307,19 +307,19 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
       <p id="pivot"></p>
     </div>
   </figure>
-  <p>Try <strong>Tokoy</strong>. Neither list starts a name that way. When matches run short, the engine checks nearby spellings. Swapping the last two letters counts as one edit, so <em>oy</em> becomes <em>yo</em> and Tokyo comes back.</p>
-  <p>Now try <strong>munchen</strong>. Dropping the dots from ü makes the letters comparable. This is called <strong>folding</strong>. The highlight still points into the original label, so you see <mark>München</mark>. JavaScript counts positions in UTF-16 units, starting at zero and stopping just before seven here.</p>
-  <p>With the global index open, 95% of searches finished in <strong>0.2 ms</strong> or less. That’s what “0.2 ms p95” means.</p>
+  <p>Try <strong>Tokoy</strong>. Neither list has a matching prefix, so the engine checks nearby spellings. Swapping the last two letters counts as one edit, turning <em>oy</em> into <em>yo</em> so Tokyo comes back.</p>
+  <p>Now try <strong>munchen</strong>. Stripping accents so ü matches u is called <strong>folding</strong>. The highlight still points into the original label, so you see <mark>München</mark>. The highlight runs from offset 0 up to, but excluding, offset 7 in JavaScript’s UTF-16 units.</p>
+  <p>With the index loaded, 95% of lookups finished in <strong>0.2 ms</strong> or less, which is what “0.2 ms p95” means.</p>
 </section>
 
 <section id="reverse">
   <span class="kicker">04 / From a pin to a name</span>
   <h2>Which city is this photo in?</h2>
-  <p>Back to the photo. Its coordinates are <strong>48.858, 2.294</strong>, the latitude and longitude of the Eiffel Tower. Now we know the point and want a name. That’s <strong>reverse geocoding</strong>.</p>
-  <p>You could keep every bend in every coastline and town outline, at a cost of gigabytes. But Paris and the town next door share a border. Straighten out the small bends, keep the line once, and write down who lives on each side.</p>
+  <p>Take a photo stamped with <strong>48.858, 2.294</strong>, the coordinates of the Eiffel Tower. Turning coordinates back into a place name is <strong>reverse geocoding</strong>.</p>
+  <p>Storing every bend of every coastline and town outline takes gigabytes. Instead, the map simplifies small bends, stores each shared border between neighbouring places once and records which place sits on each side.</p>
   <h3>Start somewhere you know.</h3>
-  <p>Divide the map into small cells. For each cell we know the name at its southwest corner. Give that name one point. Now draw a line from the corner to your pin.</p>
-  <p>Each time you cross a border, subtract one from the place you left and add one to the place you entered. Drag the pin <strong>through the district and out the far side</strong>. Watch the two crossings cancel.</p>
+  <p>The map divides the world into small cells, and each cell stores the place at its southwest corner. Give that starting place one vote, then draw a line from the corner to your pin.</p>
+  <p>Each border you cross takes one vote from the place you leave and adds one to the place you enter. Drag the pin <strong>through the district and out the far side</strong> to watch the two crossings cancel out.</p>
   <figure id="borders">
     <figcaption><strong>Count the crossings</strong>
       <div class="choices" role="group" aria-label="Pin positions">
@@ -348,24 +348,24 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
     </div>
     <div class="foot">Drag the coral dot or use the arrow keys. The small dot at bottom left marks the start.</div>
   </figure>
-  <p>Even if two simplified borders cross, you can still add up the votes. The highest score wins. The diagram takes a straight path so you can see every crossing. The engine goes east, then north. A detour into and out of a place adds zero, so the vote at the pin is the same.</p>
-  <p>At <strong>48.858, 2.294</strong> the winning name is Paris. The map returns <code>match = inside</code> even though the city center is 3.59 km away. You can be well inside a city without being close to its center.</p>
-  <p>Sometimes a district covers the very center of a city. A small circle around the center can give the city its name back. That’s how the map can say Tokyo in the middle of Shibuya.</p>
+  <p>Even if two simplified borders overlap, adding the votes still picks the highest-scoring place. The diagram draws a straight line so you can trace every crossing, while the engine walks east and then north. Passing in and out of a place adds zero, so both paths end with the same winner.</p>
+  <p>At <strong>48.858, 2.294</strong> the winner is Paris. The map returns <code>match = inside</code> even though the city centre is 3.59 km away, because the pin sits inside the city boundary.</p>
+  <p>When a district covers the middle of a city, a small circle around the city centre gives the city its name back. That’s how the map returns Tokyo in the middle of Shibuya.</p>
   <h3>What if you never enter a town?</h3>
-  <p>Choose <strong>Countryside</strong>. We still want the nearest town within 30 km. Checking all 177,636 towns for each of 500 rural points took 105.33 ms.</p>
-  <p>Instead, put town centers in 1° × 1° squares. The coordinates give us the square directly. Check it and any neighbors the 30 km circle touches, wrapping from +180° to −180°. Keep the closest town in the same country, or settle for the region if none is near enough.</p>
-  <p>All the towns in a square sit together in one long list. Each square just needs to say where its slice starts, and the next start tells us where to stop. This <strong>compressed sparse row grid</strong>, or CSR grid, cut that batch to <strong>1.40 ms</strong>, about 75× faster.</p>
+  <p>Choose <strong>Countryside</strong> and the map still looks for the nearest town within 30 km. Scanning all 177,636 towns for 500 rural points took 105.33 ms.</p>
+  <p>Instead, the map groups town centres into 1° × 1° squares. The coordinates point straight to one square, so the engine checks that square and any neighbours the 30 km circle touches, wrapping from +180° to −180°. It returns the closest town in the same country, or the region when no town is within reach.</p>
+  <p>Towns in the same square sit together in one array. Each square records where its list starts. The next square marks where it ends. That compact grid layout, known as a <strong>compressed sparse row (CSR) grid</strong>, cut the 500-point batch to <strong>1.40 ms</strong>, about 75× faster.</p>
   <h3>Give the map a whole camera roll.</h3>
-  <p>With the 5 MB map open, a lookup can take <strong>0.008 ms</strong>, or eight millionths of a second. At that speed, making and discarding a JavaScript object for every photo becomes real work.</p>
-  <p>Instead, write the numbers in pairs into memory the map engine can read directly. JavaScript calls that view a <code>Float64Array</code>. The engine, compiled to WebAssembly (WASM), reuses the same scratch space for the next batch.</p>
+  <p>With the 5 MB map open, 95% of reverse lookups finished in <strong>0.008 ms</strong> or less. At that speed, creating and discarding a JavaScript object for every photo becomes real work.</p>
+  <p>Instead, batch lookups pack latitude and longitude pairs into a <code>Float64Array</code> that the WebAssembly (WASM) map engine reads directly, reusing the same scratch buffer for each batch.</p>
   <p>One five-run benchmark reached <strong>1,017,932 points per second</strong> with no garbage collections. On held-out points, the combined country, region and town score was <strong>99.7%</strong> when weighted by population.</p>
 </section>
 
 <section id="timezones">
   <span class="kicker">05 / Local time</span>
   <h2>Which time zone is it?</h2>
-  <p>Two contacts in Texas can be an hour apart. To tell Dallas from El Paso, geocodelm needs coordinates. For a contact in Japan, the country alone gives you <code>Asia/Tokyo</code>.</p>
-  <p>First we check the country. That’s enough for 219 country and territory codes. Next we check whether the region has one time zone, as California does. If neither settles it, we compare the pin with nearby reference points called <strong>anchors</strong>.</p>
+  <p>Two contacts in Texas can be an hour apart, so telling Dallas from El Paso needs coordinates. For Japan, the country code alone gives you <code>Asia/Tokyo</code>.</p>
+  <p>The resolver checks the country first, which settles 219 country and territory codes straight away. Next it checks whether the region has a single time zone, as California does. If neither settles it, it compares the pin with nearby reference points called <strong>anchors</strong>.</p>
   <figure id="zones">
     <figcaption><strong>Where can we stop?</strong>
       <div class="choices" role="group" aria-label="Time zone examples">
@@ -381,19 +381,19 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
       <div class="zone-answer"><span class="label" id="tier"></span><strong class="answer" id="zone"></strong><p id="reason"></p><code id="dot"></code></div>
     </div>
   </figure>
-  <p>Try <strong>Adak</strong>. Near Alaska’s islands, two points at +179° and −179° look 358 degrees apart if you subtract the numbers. On a globe they’re just two degrees of longitude apart.</p>
-  <p>So put each anchor on a globe of radius one. Imagine an arrow from the center to the anchor and another to the photo. The nearer the two points, the more the arrows point the same way.</p>
-  <p>Each arrow has three numbers, <code>x, y, z</code>. Multiply the matching numbers and add the three products. This <strong>dot product</strong> is 1 for identical arrows. The biggest sum gives exactly the nearest anchor on the sphere, even across the date line.</p>
-  <p>We convert the pin to an arrow once. Then there’s no trigonometry in the loop. Spatial border refinement with 2,285 anchors gets the time zone right on <strong>99.98%</strong> of 237,941 GeoNames cities (both with the region supplied and from coordinates alone). The resolver in <code>timezone.ts</code> takes 13.1 KB with Brotli and averages <strong>0.0005 ms</strong> per lookup.</p>
+  <p>Try <strong>Adak</strong>. Near Alaska’s islands, longitudes +179° and −179° look 358 degrees apart if you subtract them, yet they’re only two degrees of longitude apart.</p>
+  <p>To avoid that seam, every anchor sits on a sphere of radius one. Picture an arrow from the centre to the anchor and another to your pin. The closer the two points are, the closer the two arrows align.</p>
+  <p>Each arrow is three numbers, <code>x, y, z</code>. Multiplying matching components and adding them gives the <strong>dot product</strong>, which equals 1 for identical arrows. The largest sum always picks the nearest anchor on the sphere, even across the date line.</p>
+  <p>Converting the pin once keeps all trigonometry out of the loop. Refining borders with 2,285 anchors gets the time zone right on <strong>99.98%</strong> of 237,941 GeoNames cities, both with the region supplied and from coordinates alone. The resolver in <code>timezone.ts</code> compresses to 13.1 KB with Brotli and averages <strong>0.0005 ms</strong> per lookup.</p>
 </section>
 
 <section id="runtime">
   <span class="kicker">06 / Running it anywhere</span>
   <h2>Where does the lookup run?</h2>
-  <p><strong>In a browser,</strong> load the package for your task. Autocomplete and reverse lookups work from their own indexes. Forward search can fetch extra country files as needed and keep them in the browser’s cache.</p>
-  <p><strong>In Node or Bun,</strong> the bundled world model works on its own. The <a href="https://github.com/CyrusNuevoDia/geocodelm#addresses-and-postcodes">source build</a> can also read all 250 country files from disk.</p>
-  <p><strong>On a Cloudflare Worker,</strong> read country files from R2 through <code>env.GEOCODELM_R2</code> or bundle a standalone model. Our standalone Workers measured 9.40 MB for forward and 5.10 MB for reverse after gzip compression.</p>
-  <p>In a separate test, a Worker with the forward package and access to country files peaked at <strong>61.8 MB</strong> across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
+  <p><strong>In a browser,</strong> load the package for your task. Autocomplete and reverse lookups run from their bundled indexes, while forward search fetches optional country files as needed and keeps them in the browser cache.</p>
+  <p><strong>In Node or Bun,</strong> the bundled world model works on its own, and a <a href="https://github.com/CyrusNuevoDia/geocodelm#addresses-and-postcodes">local checkout</a> can also read all 250 country files from disk or run the Node reader for addresses.</p>
+  <p><strong>On a Cloudflare Worker,</strong> read country files from R2 through <code>env.GEOCODELM_R2</code> or bundle a standalone model. Those standalone Workers measure 9.40 MB for forward and 5.10 MB for reverse after gzip compression.</p>
+  <p>In a separate Worker test, the forward package with access to country files peaked at <strong>61.8 MB</strong> of memory across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
 </section>
 <div class="landing">
   <a class="primary" href="index.html#try">Try the city demo <span aria-hidden="true">→</span></a>

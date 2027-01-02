@@ -6,7 +6,7 @@
 
 **Fast, accurate, and free.** Put an address on a map, find the nearest address to a GPS point or tag a photo with its city. Search on your device and fetch map data as you go, or download it once to work offline.
 
-[Try the city demo](https://cyrusnuevodia.github.io/geocodelm/#try) · [See benchmarks](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
+[Try the city demo](https://cyrusnuevodia.github.io/geocodelm/#try) · [See benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
 
 ## Get started
 
@@ -106,7 +106,7 @@ Each direction used one reader and reused connections. A [separate test](evals/s
 
 To compare all four engines under the same load, we ran each with four workers on one M3 Max Mac. Geocodelm preloaded the offline index. The times below exclude the trip to R2.
 
-[![Speed and accuracy of geocodelm, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
+[![Speed and accuracy of geocodelm, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/#benchmarks)
 
 The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
 
@@ -123,7 +123,7 @@ We scored 4,363 complete addresses and 6,000 GPS points. The timing runs used 36
 
 </details>
 
-[Explore the interactive charts](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) · [Read the measurements and methodology](evals/streets/RESULTS.md#native-macos-over-http)
+[Explore the interactive charts](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [Read the measurements and methodology](evals/streets/RESULTS.md#native-macos-over-http)
 
 ## GPS points, photos, and telemetry
 
