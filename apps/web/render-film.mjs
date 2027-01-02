@@ -18,7 +18,7 @@ try {
   const errors = [], requests = []
   page.on("pageerror", error => errors.push(error))
   await page.goto("http://127.0.0.1:" + server.address().port)
-  await page.getByText("Asia/Tokyo").waitFor()
+  await page.locator(".lookup[data-ready=true]").waitFor()
   const art = await readFile("apps/web/mascot.svg", "utf8")
   const film = await readFile("apps/web/film.html", "utf8")
   await page.evaluate(async ({ art, film }) => {
@@ -29,7 +29,7 @@ try {
     for (const selector of ["main", "footer", ".pitch", ".links"]) document.querySelector(selector).remove()
     document.querySelector(".pip").innerHTML = art
     document.querySelector(".hero").insertAdjacentHTML("beforeend",
-      '<div id="tag">Free offline geocoding.</div><div id="call">bun add @geocodelm/reverse</div>')
+      '<div id="tag">Free offline geocoding.</div><div id="call">npm install @geocodelm/reverse</div>')
     document.body.insertAdjacentHTML("beforeend", film)
     await Promise.all(["alps.webp", "world.png", "pin.svg"].map(src => {
       const image = new Image()
