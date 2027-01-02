@@ -34,22 +34,39 @@ p a{font-weight:650}
 .guide th:last-child,.guide td:last-child{padding-right:0}
 .guide thead th{padding-block:8px;font-size:15px;color:#11624c}
 .guide th[scope=row]{font-size:clamp(20px,1.7vw,26px);font-weight:800;width:18%}
-.guide td:nth-child(2){width:28%}
-.guide td:nth-child(3){width:30%}
+.guide td:nth-child(2){width:38%}
 .guide tbody tr:last-child>*{border:0;padding-bottom:0}
 .guide a{text-decoration-color:#76908a}
 .guide a:hover{color:#a93100}
 .guide tr:first-child th[scope=row] a{color:#a33309}
-.readings{display:grid;grid-template-columns:40% 54%;justify-content:space-between;align-items:center}
+.readings{display:grid;grid-template-columns:38% 56%;justify-content:space-between;align-items:center;margin-top:28px}
+.readings p:first-child{font-size:clamp(18px,1.4vw,22px)}
 .readings p+p,#comparison p+p{margin-top:14px}
-.memory dl{margin:0 0 14px}
-.memory div{display:flex;align-items:baseline;gap:14px;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--rule)}
+.readings table{white-space:nowrap}
+.readings thead{color:#11624c;font-size:15px}
+.readings td,.readings th{padding-block:17px}
+.readings td:last-child{width:100%;font-weight:800;padding-left:clamp(15px,2vw,36px)}
+.readings td:nth-child(2){color:#436661}
+.peak{display:grid;grid-template-columns:1fr 5.2em;gap:10px;align-items:center}
+.bar{background:#e9e9db;border-radius:3px}
+.bar i{display:block;height:16px;background:var(--series);border-radius:3px;min-width:1px}
+.readings th[scope=row]{padding-right:16px;font-weight:750}
+.readings .ours th,.readings .ours td:last-child{color:#a33309}
+.readings small,.memory small{display:block;font-size:15px}
+.readings details{margin-top:14px;font-size:15px}
+.readings summary{cursor:pointer;font-weight:700}
+.readings small{margin-top:8px}
+.memory{margin-top:clamp(32px,4.5vw,64px);padding:clamp(22px,3vw,40px);background:#e5efdf;border-radius:18px}
+.memory h3{margin:0;font-size:clamp(25px,2.4vw,36px);line-height:1.1}
+.memory dl{display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0}
+.memory dl>div+div{padding-left:clamp(16px,3vw,48px);border-left:1px solid #b4c8b4}
 .memory dt{font-weight:650}
-.memory dd{margin:0;font-size:clamp(24px,2.6vw,40px);line-height:1.1;letter-spacing:-.025em;font-weight:800;white-space:nowrap}
-.memory small{display:block;font-size:15px;font-weight:450}
-#comparison .plot-header{align-items:center;flex-direction:row}
-#comparison .switch{width:auto}
-#comparison .switch button{flex:auto;padding-inline:18px}
+.memory dd{margin:6px 0 0;font-size:clamp(28px,3vw,44px);line-height:1.1;letter-spacing:-.025em;font-weight:800}
+.memory dt small{margin-top:2px;font-weight:450}
+.memory p{max-width:none;font-size:15px}
+.plot-header{align-items:center;flex-direction:row}
+.switch{width:auto}
+.switch button{flex:auto;padding-inline:18px}
 .results{display:grid;grid-template-columns:55% 39%;justify-content:space-between;margin-top:32px;align-items:center}
 .results .marker{margin-right:7px}
 .results td{white-space:nowrap}
@@ -73,16 +90,30 @@ p a{font-weight:650}
   .guide th[scope=row]{font-size:23px}
   .guide td:nth-child(n){margin-top:7px}
   .guide td:nth-child(3)::before{content:"Best fit · ";color:#11624c;font-weight:750}
-  .guide td:last-child::before{content:"RAM · ";color:#11624c;font-weight:750}
-  #comparison .plot-header{flex-direction:column;align-items:start}
+  .memory dl{display:block;margin:12px 0 18px}
+  .memory dl>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:14px}
+  .memory dl>div+div{padding-left:0;border-left:0;border-top:1px solid #b4c8b4}
+  .memory dd{margin:0;font-size:clamp(20px,5.8vw,29px);white-space:nowrap}
+  .memory dt small{font-size:14px}
+  .plot-header{flex-direction:column;align-items:start}
+  .readings{margin-top:21px;gap:12px}
   .results{margin-top:22px}
 }
 @media(max-width:540px){
   .results table{font-size:clamp(12px,3.5vw,16px)}
   .results td,.results th{padding-left:3px}
   .results .marker{display:none}
-  .memory dd{font-size:22px}
-  .memory small{font-size:14px}
+  .readings table,.readings thead{font-size:clamp(13px,3.7vw,16px)}
+  .readings th[scope=row]{padding-right:0}
+  .readings tbody tr{position:relative}
+  .readings td,.readings tbody th{padding-block:13px 28px}
+  .readings thead th{padding-block:10px}
+  .readings td:last-child{width:auto;padding-left:6px}
+  .peak{display:block}
+  .bar{position:absolute;inset:auto 0 10px}
+  .bar i{height:10px}
+  .memory{padding:18px}
+  .memory dt{font-size:16px}
 }
 </style>
 </head>
@@ -113,49 +144,65 @@ p a{font-weight:650}
   <section>
     <h2>What do you need to host?</h2>
     <p>With geocodelm, you can put a search box on a static site. The browser fetches small pieces of the map from Cloudflare R2 and finds the address itself.</p>
-    <table class="data guide" aria-label="Hosting and memory by geocoder">
-      <thead><tr><th scope="col">Geocoder</th><th scope="col">What you run</th><th scope="col">When to pick it</th><th scope="col">Server RAM</th></tr></thead>
+    <table class="data guide" aria-label="Hosting by geocoder">
+      <thead><tr><th scope="col">Geocoder</th><th scope="col">What you run</th><th scope="col">When to pick it</th></tr></thead>
       <tbody>
         <tr>
           <th scope="row"><a href="./#install">geocodelm</a></th>
-          <td>A JavaScript package in your browser or Node app.</td>
+          <td>A JavaScript package in your browser, Node app or Cloudflare Worker.</td>
           <td>You want to look up addresses or tag photos without running an API.</td>
-          <td>No dedicated server. <a href="#memory">Memory use</a> depends on your app.</td>
         </tr>
         <tr>
           <th scope="row"><a href="https://github.com/marselnenaj/tachyon">Tachyon</a></th>
           <td>A Rust server that reads one file per country.</td>
           <td>You want a Photon-compatible API for a few countries.</td>
-          <td>Tachyon tested its world index under a <a href="https://github.com/marselnenaj/tachyon/blob/main/docs/benchmark.md">512 MiB cap</a>.</td>
         </tr>
         <tr>
           <th scope="row"><a href="https://github.com/IchoTolotos/capillary">Capillary</a></th>
           <td>A server that reads a single memory-mapped file for the world.</td>
           <td>You want global autocomplete and typo correction on a small server.</td>
-          <td>Capillary tested its world index under a <a href="https://github.com/IchoTolotos/capillary/blob/465404fc5d2526605c274a747388d5d0e9b80d72/bench/world-20261231/REPORT.md">512 MiB cap</a>.</td>
         </tr>
         <tr>
           <th scope="row"><a href="https://github.com/komoot/photon">Photon</a></th>
           <td>Java 21+ with <a href="https://github.com/komoot/photon/blob/master/docs/usage.md">OpenSearch</a> built in or on a separate cluster.</td>
           <td>You need multilingual search, OpenStreetMap tag filters or continuous updates from Nominatim.</td>
-          <td>Photon <a href="https://github.com/komoot/photon/blob/master/README.md#requirements">recommends 64 GB</a> or more for the world.</td>
         </tr>
       </tbody>
     </table>
   </section>
-  <section id="memory" class="readings">
-    <div>
-      <h2>Where does the map live?</h2>
-      <p>Our <a href="./#try">demo</a> reads the map from R2. The bucket holds 7.23&nbsp;GB in total. The median lookup fetched 20&nbsp;KB.</p>
-      <p>For offline use, download the <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#download-the-offline-index">1.17 GB index</a>. Reading from disk saves RAM. Loading the whole index into memory makes repeated searches faster.</p>
+  <section id="memory" aria-labelledby="memory-title">
+    <div class="plot-header">
+      <h2 id="memory-title">Server RAM</h2>
+      <div class="switch" role="group" aria-label="Memory measurement">
+        <button value="footprint" aria-pressed="true">Footprint</button>
+        <button value="resident" aria-pressed="false">Resident size</button>
+      </div>
+    </div>
+    <div class="readings">
+      <div>
+        <p>Each server ran 12,000 searches and 6,000 GPS lookups on the same M3 Max with four workers. We preloaded geocodelm’s offline index for speed.</p>
+        <p id="memory-note" aria-live="polite"></p>
+        <p><a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#server-memory-on-macos">How we measured RAM →</a></p>
+      </div>
+      <div>
+        <table class="data" aria-describedby="memory-note" aria-label="Server RAM">
+          <thead><tr><th scope="col">Geocoder</th><th scope="col">At startup</th><th scope="col">Peak RAM</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <details>
+          <summary>How much RAM should I budget?</summary>
+          <small>These peaks depend on the workload. Both <a href="https://github.com/marselnenaj/tachyon/blob/main/docs/benchmark.md">Tachyon</a> and <a href="https://github.com/IchoTolotos/capillary/blob/465404fc5d2526605c274a747388d5d0e9b80d72/bench/world-20261231/REPORT.md">Capillary</a> have run under a 512 MiB cap. <a href="https://github.com/komoot/photon/blob/master/README.md#requirements">Photon</a> recommends 64 GB for a world index.</small>
+        </details>
+      </div>
     </div>
     <div class="memory">
-      <dl aria-label="Peak process memory in separate geocodelm tests">
-        <div><dt>JavaScript packages<small>One Node process · 1,000 lookups via R2</small></dt><dd>354 MiB</dd></div>
-        <div><dt>Offline reader<small>One Node process · 18,000 local lookups</small></dt><dd>320 MiB</dd></div>
-        <div><dt>Preloaded server<small>Four workers · peak throughput test</small></dt><dd>4.79 GiB</dd></div>
+      <h3>Run geocodelm in your app</h3>
+      <dl aria-label="Peak memory in separate geocodelm tests">
+        <div><dt>Cloudflare Worker<small>1,015 lookups via R2</small></dt><dd>65 MiB</dd></div>
+        <div><dt>Node app<small>1,000 lookups via R2</small></dt><dd>178 MiB</dd></div>
+        <div><dt>Offline reader<small>18,000 lookups from disk</small></dt><dd>320 MiB</dd></div>
       </dl>
-      <small>Peak resident memory in <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#reading-the-same-house-index-offline">three separate tests</a> on an M3 Max, including Node.</small>
+      <p>The Worker and Node app fetch only the map blocks they need. The offline reader uses a <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#download-the-offline-index">1.17 GB file</a>. In <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#memory-with-the-javascript-packages">three separate tests</a>, we measured peak memory for one local Worker isolate or one Node process.</p>
     </div>
   </section>
   <section id="comparison">

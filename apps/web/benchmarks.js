@@ -9,6 +9,37 @@
   ]
   const comparison = document.getElementById("comparison")
   if (comparison) {
+    // macOS, one four-worker server at a time. Bytes at readiness and peak
+    // across 12,000 text and 6,000 GPS requests. See RESULTS.md for counters.
+    const memory = {
+      geocodelm: { footprint: [4548517144, 4647231368], resident: [5040766976, 5139464192] },
+      Tachyon: { footprint: [7064432, 53059600], resident: [19021824, 8365981696] },
+      Capillary: { footprint: [6755272, 262844192], resident: [2562064384, 33829699584] },
+      Photon: { footprint: [512139640, 3004818960], resident: [550453248, 35007217664] },
+    }
+    const ram = document.getElementById("memory")
+    const units = bytes => bytes < 2 ** 30
+      ? Math.round(bytes / 2 ** 20) + " MiB"
+      : (bytes / 2 ** 30).toFixed(2) + " GiB"
+    function renderMemory(metric) {
+      const rows = series.map(({ name, color }) => {
+        const [start, peak] = memory[name][metric]
+        return { name, color, start, peak }
+      }).sort((a, b) => a.peak - b.peak)
+      for (const button of ram.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.value === metric))
+      ram.querySelector("tbody").innerHTML = rows.map(({ name, color, start, peak }) =>
+        `<tr style="--series:${color}" class="${name === "geocodelm" ? "ours" : ""}">
+          <th scope="row">${name}</th><td>${units(start)}</td>
+          <td><div class="peak"><span class="bar" aria-hidden="true"><i style="width:${100 * peak / rows.at(-1).peak}%"></i></span>${units(peak)}</div></td>
+        </tr>`
+      ).join("")
+      ram.querySelector("#memory-note").textContent = metric === "footprint"
+        ? "Footprint is the memory macOS charges to the server. It excludes read-only map pages that macOS can reload from disk."
+        : "Resident size includes map pages in RAM. Capillary maps the same file in four workers, so a shared page can count up to four times."
+    }
+    for (const button of ram.querySelectorAll("button")) button.onclick = () => renderMemory(button.value)
+    renderMemory("footprint")
+
     const controls = comparison.querySelectorAll("button")
     const render = direction => {
       const i = direction === "address" ? 0 : 1
@@ -26,7 +57,7 @@
     return
   }
   const sizes = [
-    ["geocodelm", 7231140781],
+    ["geocodelm", 7276262012],
     ["Tachyon", 10794213170],
     ["Capillary", 15720372880],
     ["Photon", 106907115315],

@@ -42,7 +42,7 @@ Each package installs separately. Sizes are compressed npm downloads for v0.0.4.
 | --- | ---: | --- |
 | [`@geocodelm/forward`](packages/forward/) | 5.14 MB | Find coordinates for addresses, cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
 | [`@geocodelm/reverse`](packages/reverse/) | 5.24 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with addresses, places and time zones. |
-| [`@geocodelm/autocomplete`](packages/autocomplete/) | 744 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
+| [`@geocodelm/autocomplete`](packages/autocomplete/) | 746 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
 
 A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small towns and landmarks. It contains 250 country files and three additional landmark files for India, Russia and the US. The [public v1 download](scripts/datasets.md#country-files-for-forward-search) includes the complete set or individual country files.
 

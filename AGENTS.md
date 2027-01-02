@@ -68,6 +68,8 @@ Use the [deployed replay](evals/streets/RESULTS.md#deployed-geocoding) for headl
 
 Keep the four-server chart local. The composite gives text and GPS equal weight for accuracy and p95 response time separately. Use one preloaded geocodelm point from the same four-worker Mac comparison. Verify that traffic reaches all four Capillary workers. State the scoring rule and denominator. The 100 m house-number test and the 25 m street-and-number test answer different questions.
 
+For [server RAM](evals/streets/RESULTS.md#server-memory-on-macos), use the same query IDs and concurrency on all four servers. Keep physical footprint and resident size separate. A shared map page can appear in several mappings. Report Worker isolate and SDK memory separately from server peaks.
+
 ### Size and runtime limits
 
 | Published tarball | Maximum bytes | Constraint |
@@ -103,4 +105,4 @@ For a user-visible package change, run `bunx changeset` and commit the generated
 
 When preparing a release, run `bunx changeset version && bun install` so the lockfile matches the new versions. Run `just build && just check` and review `bunx changeset publish-plan`. Once the version changes are on `main`, an authorized maintainer can dispatch [Publish to npm](.github/workflows/publish.yml) from that branch. Each package must trust `publish.yml` on npm and allow direct publishing.
 
-The workflow checks each pending tarball’s metadata, size and file list with `scripts/smoke.ts --from-pack-dir` and publishes those same archives. Run the full consumer tests locally with `just check`. Verify all three registry versions after publishing.
+The workflow checks each pending tarball’s metadata, size and file list with `scripts/smoke.ts --from-pack-dir` and publishes those same archives. Run the full consumer tests locally with `just check`. Verify all three registry versions and install the published tarballs before deploying the updated site. Pages resolves the SDK versions in the workspace manifests, so publish the version bump before merging site changes. Use the byte counts from the release workflow for download sizes.

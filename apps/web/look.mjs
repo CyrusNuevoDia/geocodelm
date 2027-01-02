@@ -49,9 +49,9 @@ async function verifyOverview(page, width) {
     "34 ms", "200 ms", "99.04%", "35 ms", "119 ms", "99.55%",
   ])
   assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["Benchmarks", "33%–93% smaller", "Speed vs. accuracy"])
-  assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["7.23 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
+  assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["7.28 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
   const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
-  for (const [i, size] of [7.23, 10.79, 15.72, 106.91].entries()) {
+  for (const [i, size] of [7.28, 10.79, 15.72, 106.91].entries()) {
     assert(Math.abs(bars[i] / bars[3] - size / 106.91) < 0.001)
   }
   const first = overview.locator("#series tbody tr").first()
@@ -174,6 +174,7 @@ async function verifyLaunch(origin, width) {
     const ranges = requests.filter(url => url.startsWith("https://data.geocodelm.cyrusnewday.com/"))
     assert(ranges.some(url => url.includes("/forward-")))
     assert(ranges.some(url => url.includes("/gps-")))
+    assert(ranges.some(url => url.includes("/v8/places/metadata-")))
     await page.context().setOffline(true)
     const before = requests.length
     await demo.getByRole("button", { name: "GPS → Address" }).click()
@@ -203,6 +204,31 @@ async function verifyComparison(page, origin, width) {
   await page.evaluate(() => document.fonts.ready)
   assert.equal(await page.locator("nav [aria-current]").innerText(), "Compare")
   assert.deepEqual(await page.locator(".guide tbody th").allTextContents(), ["geocodelm", "Tachyon", "Capillary", "Photon"])
+  assert.deepEqual(await page.locator(".memory dd").allTextContents(), ["65 MiB", "178 MiB", "320 MiB"])
+  const memory = page.locator("#memory")
+  assert.equal(await memory.locator("button[aria-pressed=true]").innerText(), "Footprint")
+  for (const [metric, labels, peaks] of [
+    ["Resident size", [
+      ["geocodelm", "4.69 GiB", "4.79 GiB"], ["Tachyon", "18 MiB", "7.79 GiB"],
+      ["Capillary", "2.39 GiB", "31.51 GiB"], ["Photon", "525 MiB", "32.60 GiB"],
+    ], [5139464192, 8365981696, 33829699584, 35007217664]],
+    ["Footprint", [
+      ["Tachyon", "7 MiB", "51 MiB"], ["Capillary", "6 MiB", "251 MiB"],
+      ["Photon", "488 MiB", "2.80 GiB"], ["geocodelm", "4.24 GiB", "4.33 GiB"],
+    ], [53059600, 262844192, 3004818960, 4647231368]],
+  ]) {
+    await memory.getByRole("button", { name: metric }).click()
+    assert.equal(await memory.locator("button[aria-pressed=true]").innerText(), metric)
+    assert.deepEqual(await memory.locator("tbody tr").evaluateAll(rows =>
+      rows.map(row => Array.from(row.cells, cell => cell.textContent.trim()))), labels)
+    const bars = await memory.locator(".bar i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
+    for (const [i, bytes] of peaks.entries()) {
+      assert(Math.abs(bars[i] - bars.at(-1) * bytes / peaks.at(-1)) < 1, metric + " at " + width)
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  await memory.locator("summary").click()
+  assert.match(await memory.locator("details").innerText(), /512 MiB.*64 GB/)
   const results = page.locator("#comparison")
   for (const [direction, label, strict, time] of [
     ["Address → GPS", "4,363 addresses", ["97.48%", "96.91%", "96.26%", "95.83%"], "2.95 ms"],
@@ -391,7 +417,7 @@ async function verifyHow(base, width, colorScheme, source) {
     assert.equal(await page.locator("#theme").getAttribute("aria-pressed"), String(colorScheme === "dark"))
     if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
     await verifyMascot(page)
-    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["746 KB", "5.21 MB", "5.12 MB"])
+    assert.deepEqual(await page.locator(".packages b").allTextContents(), ["746 KB", "5.24 MB", "5.14 MB"])
     assert.match(await text("#size"), /10 Downing Street.*reverse package.*1\.17 GB.*320 MiB/s)
     for (const [query, place, zone] of [
       ["75008 (FR)", "Paris", "Europe/Paris"], ["Eiffel Tower", "Eiffel Tower", "Europe/Paris"],

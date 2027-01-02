@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>How geocodelm works</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="See how geocodelm fetches an address in one request and labels a photo with a city offline.">
+<meta name="description" content="See how geocodelm fetches a small part of the map and labels a photo with a city offline.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
 <script>
@@ -231,20 +231,20 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
 
 <section id="size" aria-label="What fits">
   <span class="kicker">01 / What to download</span>
-  <h2>One address, one request.</h2>
-  <p>Look up <strong>10 Downing Street, London</strong> with the <a href="https://github.com/CyrusNuevoDia/geocodelm#get-started">forward package</a>. It maps the address to one block on Cloudflare R2, fetches that byte range and checks the address labels locally. That lookup pulled 20,480 bytes and returned <strong>51.5034937, −0.1276938</strong>.</p>
+  <h2>Look up one address at a time.</h2>
+  <p>Look up <strong>10 Downing Street, London</strong> with the <a href="https://github.com/CyrusNuevoDia/geocodelm#get-started">forward package</a>. It maps the address to one block on Cloudflare R2, fetches that byte range and checks the address labels locally. That 20,480-byte block contains the point <strong>51.5034937, −0.1276938</strong>.</p>
   <p>Start from those coordinates instead and the reader checks a small directory in the reverse package, fetches a rectangle around the point and scans nearby addresses. Each rectangle overlaps its neighbours by 100 metres, so a building across a boundary stays in reach.</p>
-  <p>In our <a href="index.html#lookup-results">live test</a>, the median lookup fetched 20 KB in one request in either direction. An incomplete address can take several requests. The packages reuse blocks they’ve already fetched.</p>
+  <p>The SDK reads a second block at the same time to find the region and country. The two requests together transferred about 23 KB in a typical lookup. Incomplete addresses can take more requests. Repeat searches reuse cached blocks.</p>
   <p>Your search text stays on your device, but the requested ranges can reveal the area. For private or disconnected use, <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#download-the-offline-index">download the 1.17 GB index</a> and open it with <code>offline: true</code>. A single Node process reading from disk peaked at 320 MiB of RAM.</p>
   <h3>What if you only need the city?</h3>
   <p>To put “Paris” under a photo, you can skip individual addresses and return an area centre instead. Use <code>reverseGeocodeBatch</code> for a whole photo library.</p>
   <p>The reverse map stores a simplified boundary and name for each place, keeping every shared border once so the whole world fits in <strong>5 MB</strong>.</p>
   <figure class="chart">
-    <figcaption>Compressed npm downloads · v0.0.3</figcaption>
+    <figcaption>Compressed npm downloads · v0.0.4</figcaption>
     <div class="packages">
-      <code>@geocodelm/autocomplete</code><b>746 KB</b><div class="track"><i style="--size:14.31%"></i></div>
-      <code>@geocodelm/reverse</code><b>5.21 MB</b><div class="track"><i style="--size:100%"></i></div>
-      <code>@geocodelm/forward</code><b>5.12 MB</b><div class="track"><i style="--size:98.22%"></i></div>
+      <code>@geocodelm/autocomplete</code><b>746 KB</b><div class="track"><i style="--size:14.24%"></i></div>
+      <code>@geocodelm/reverse</code><b>5.24 MB</b><div class="track"><i style="--size:100%"></i></div>
+      <code>@geocodelm/forward</code><b>5.14 MB</b><div class="track"><i style="--size:98.23%"></i></div>
     </div>
   </figure>
   <p>To label photos, install <code>@geocodelm/reverse</code>. To turn an address into coordinates, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks live in a separate 46.7 MB set of country files.</p>
@@ -392,8 +392,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <h2>Where does the lookup run?</h2>
   <p><strong>In a browser,</strong> load the package for your task. The demo uses the same packages. They read map blocks directly from R2 and reuse them across searches.</p>
   <p><strong>In Node or Bun,</strong> the same calls work without a key. The bundled world model also handles place names offline.</p>
-  <p><strong>On a Cloudflare Worker,</strong> read country files from R2 through <code>env.GEOCODELM_R2</code> or bundle a standalone model. Those standalone Workers measure 9.40 MB for forward and 5.10 MB for reverse after gzip compression.</p>
-  <p>In a separate Worker test, the forward package with access to country files peaked at <strong>61.8 MB</strong> of memory across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
+  <p><strong>On a Cloudflare Worker,</strong> the <a href="https://github.com/CyrusNuevoDia/geocodelm/tree/main/apps/worker-geocoder">combined example</a> handles addresses and GPS points in one isolate. It peaked at <strong>65 MiB</strong> in a local run with 1,015 queries against live R2. <a href="comparison.html#memory">Compare memory use →</a></p>
 </section>
 <div class="landing">
   <a class="primary" href="index.html#try">Try the demo <span aria-hidden="true">→</span></a>
