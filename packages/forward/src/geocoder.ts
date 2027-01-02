@@ -1512,25 +1512,20 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
     if (!files.addresses) return
     const fields = typeof input === "string" ? undefined : input
     const text = typeof input === "string" ? input : [input.street, input.city || input.locality].filter(Boolean).join(", ")
-    if (text.length > LONGEST || !/\d/.test(text) || !/\p{L}{2}/u.test(text) || !/\s/.test(text)) return
+    if (text.length > LONGEST || !/\p{L}{2}/u.test(text) || !/\s/.test(text)) return
+    // Some street numbers are letters, including the Brazilian “SN”.
+    if (!/\p{N}|\S+\s+\S+\s+\p{Lu}{1,2}\s*[,，]/u.test(text)) return
     if (fields && !fields.street) return
     const row = await files.addresses.forward(text, opts.signal)
     if (!row?.number || !row.city || !(row.street || row.place)) return
     if (fields?.postcode && postalKey(fields.postcode) !== postalKey(row.postcode)) return
     const point = { lat: row.lat, lng: row.lon }
-    // The address blocks omit administrative metadata. Resolve the locality
-    // near the matched point, then apply spatial filters to the actual address.
-    let [city] = await freeText(row.city, {
-      ...opts, near: point, bbox: undefined, radiusKm: undefined, country: fields?.country || opts.country,
-    })
-    if (city && kilometres(city, point) > 100) {
-      const [nearby] = await sdk.suggest(row.city, {
-        near: point, radiusKm: 100, kinds: ["town"], country: fields?.country || opts.country,
-        countries: opts.countries, signal: opts.signal,
-      })
-      if (nearby && plain(nearby.name) === plain(row.city)) city = { ...nearby, confidence: city.confidence }
+    if (fields?.country && fields.country !== row.country) return
+    const city: Entity & { kind: "town" } = {
+      ...point, name: row.city, country: row.country, region: row.region, kind: "town",
+      postcode: row.postcode || undefined, namedCountry: !!fields?.country,
     }
-    if (!city || kilometres(city, point) > 100 || !matchesScope({ ...city, ...point }, opts)) return
+    if (!matchesFilters(city, opts)) return
     if (fields?.region && !matchesRegion(city.country, city.region ?? "", fields.region)) return
     const parts = text.split(/[,，]/)
     if (parts.length >= 3) {
@@ -1538,13 +1533,22 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       const country = structuredCountry(suffix)
       if (country && city.country !== country && !matchesRegion(city.country, city.region ?? "", suffix)) return
     }
-    const place = describe({ ...city, ...point, postcode: row.postcode || undefined }, opts)
     const line = addressLine(row)
+    const inputKey = plain(text)
+    const exact = [line, (row.street || row.place) + " " + row.number].some(street =>
+      plain(street + " " + row.city) === inputKey)
+    // Use the same exact-match estimate as structured town search. An
+    // incomplete address has weaker evidence, even if its city is literal.
+    const confidence = exact ? 0.99 : UNSURE
+    if (confidence < threshold(opts, config)) return
+    if (exact) city.evidence = { exact: true, edits: 0 }
+    const code = matchCode(text, city, opts)
+    if (fields?.postcode) code.postcode = "exact"
+    if (fields?.region) code.region = "exact"
     return {
-      ...place, ...point, id: `address:${row.lat},${row.lon}:${line}`,
+      ...describe(city, opts), ...point, id: `address:${row.lat},${row.lon}:${line}`,
       formatted: [line, row.city, row.postcode, displayName(city.country, opts.language)].filter(Boolean).join(", "),
-      confidence: city.confidence,
-      matchCode: { ...city.matchCode, postcode: !row.postcode ? "not_applicable" : fields?.postcode ? "exact" : "inferred" },
+      confidence, matchCode: code,
     } satisfies Place
   }
 

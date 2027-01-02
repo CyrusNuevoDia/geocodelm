@@ -1,6 +1,7 @@
 export { MapUnavailable } from "./http.mjs"
 import { httpBucket } from "./http.mjs"
 export { brotliDecompressSync as unpack } from "./portable.mjs"
+import { localities } from "./localities.mjs"
 import { remote } from "./remote.mjs"
 
 async function verified(digest, download) {
@@ -27,5 +28,22 @@ export function createReader() {
     },
   }
   function release() { current = undefined }
-  return remote({ bucket: httpBucket(), context, verified })
+  const bucket = httpBucket()
+  const places = localities(bucket)
+  const db = remote({ bucket, context, verified, addressOnly: true })
+  return {
+    ...db,
+    forward: input => places.forward(input, db.geocode(input)),
+    async reverse(lat, lng, needsPlace) {
+      const [[address], hit] = await Promise.all([
+        db.reverseGeocode(lat, lng), needsPlace ? places.reverse(lat, lng) : undefined,
+      ])
+      if (hit === null && address?.city) {
+        // A real address can be on an island missing from the simplified coast.
+        const area = await places.city(address)
+        if (area) return { address, hit: { ...area, name: address.city, lat: address.lat, lng: address.lon, match: "near" } }
+      }
+      return { address, hit }
+    },
+  }
 }

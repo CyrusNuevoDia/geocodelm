@@ -1,5 +1,5 @@
 import { wait } from "./query.ts"
-import type { AssetConfig } from "./types.d.ts"
+import type { AssetConfig, Nearby } from "./types.d.ts"
 
 export type Address = {
   number: string
@@ -11,8 +11,11 @@ export type Address = {
   lon: number
 }
 type Reader = {
-  geocode(input: string): Promise<Address[]>
-  reverseGeocode(lat: number, lng: number): Promise<(Address & { distance: number })[]>
+  forward(input: string): Promise<(Address & { country: string; region: string }) | undefined>
+  reverse(lat: number, lng: number, needsPlace: boolean): Promise<{
+    address?: Address & { distance: number }
+    hit?: Pick<Nearby, "name" | "lat" | "lng" | "country" | "match"> & { region: string } | null
+  }>
 }
 type Module = { createReader(): Reader; MapUnavailable: typeof Error }
 
@@ -24,20 +27,20 @@ export function addresses(config: AssetConfig, load: () => Promise<Module>) {
   // A caller supplying a private data source must never contact the public map.
   if (config.r2 || config.baseUrl || config.fetch) return
   let reader: Reader | undefined
-  async function first<T>(query: (db: Reader) => Promise<T[]>) {
+  async function lookup<T>(query: (db: Reader) => Promise<T>) {
     const module = await load()
     reader ??= module.createReader()
     try {
-      const [hit] = await query(reader)
-      return hit
+      return await query(reader)
     } catch (error) {
       if (!(error instanceof module.MapUnavailable)) throw error
       // Keep the installed place map usable offline.
     }
   }
   return {
-    forward: (input: string, signal?: AbortSignal) => wait(first(db => db.geocode(input)), signal),
-    reverse: (lat: number, lng: number, signal?: AbortSignal) => wait(first(db => db.reverseGeocode(lat, lng)), signal),
+    forward: (input: string, signal?: AbortSignal) => wait(lookup(db => db.forward(input)), signal),
+    reverse: (lat: number, lng: number, needsPlace: boolean, signal?: AbortSignal) =>
+      wait(lookup(db => db.reverse(lat, lng, needsPlace)), signal),
     clear() { reader = undefined },
   }
 }

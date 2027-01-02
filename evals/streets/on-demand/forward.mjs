@@ -14,8 +14,7 @@ const files = [
 ]
 const size = 20480
 
-function decode(block) {
-  const data = zstdDecompressSync(block.subarray(2, 2 + block.readUInt16LE()), { maxOutputLength: 16 << 20 })
+export function decode(data, wantedCity) {
   let at = 0
   function uint() {
     let value = 0
@@ -47,11 +46,12 @@ function decode(block) {
     }
     if (flags & 8) postcode = string()
     const n = uint()
-    const number = n ? String(n - 1) : string()
+    const number = n ? n - 1 : string()
     x = (x + delta()) | 0
     y = (y + delta()) | 0
+    if (wantedCity !== undefined && city !== wantedCity) continue
     rows.push({
-      lon: x / 1e7, lat: y / 1e7, number,
+      lon: x / 1e7, lat: y / 1e7, number: String(number),
       street: flags & 2 ? "" : street, place: flags & 2 ? street : "",
       city, postcode, node: !!(flags & 1),
     })
@@ -60,14 +60,18 @@ function decode(block) {
 }
 
 export function blocks(load) {
-  return (text, city) => load((hash(city, 377) ^ words(text)) & 131071)
+  return (text, city) => load((hash(city, 377) ^ words(text)) & 131071, city)
 }
 
-export function readBlock(download, id) {
+export async function readBlock(download, id) {
   const key = "v6/houses/forward-" + files[id >>> 14] + ".bin"
-  return download(key, { offset: (id & 16383) * size, length: size }).then(data => decode(Buffer.from(data)))
+  const block = Buffer.from(await download(key, { offset: (id & 16383) * size, length: size }))
+  return zstdDecompressSync(block.subarray(2, 2 + block.readUInt16LE()), { maxOutputLength: 16 << 20 })
 }
 
 export function forward(download, context) {
-  return blocks(pages(16, context, id => readBlock(download, id)))
+  // A bucket contains thousands of unrelated addresses. Cache its binary
+  // representation and materialize only rows in the requested city.
+  const block = blocks(pages(16, context, id => readBlock(download, id), 512 << 10))
+  return (text, city) => decode(block(text, city), city)
 }

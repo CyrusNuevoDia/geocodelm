@@ -11,13 +11,20 @@ const startup = {
   wide: ["v2/houses/start", "f825340c5fce5e74c56bfc8b6ea9c06d24ee3b5619ccfd9611f7d572ff45b451", 2931436],
 }
 
-export function remote({ bucket, context, verified, reverseOnly, maxRequests, maxBytes }) {
+export function remote({ bucket, context, verified, reverseOnly, maxRequests, maxBytes, addressOnly = false }) {
   function limited(lookup) {
-    return (...args) => context.run({
-      remaining: maxRequests ?? Infinity,
-      bytes: maxBytes ?? Infinity,
-      pinned: new Map(),
-    }, lookup, ...args)
+    return (...args) => {
+      const state = {
+        remaining: maxRequests ?? Infinity,
+        bytes: maxBytes ?? Infinity,
+        pinned: new Map(),
+      }
+      // HTTP timers can outlive a lookup and retain its AsyncLocalStorage.
+      return context.run(state, lookup, ...args).finally(() => {
+        state.pinned.clear()
+        state.pages = state.locations = state.cityNames = undefined
+      })
+    }
   }
 
   const stats = { gets: 0, bytes: 0 }
@@ -136,7 +143,7 @@ export function remote({ bucket, context, verified, reverseOnly, maxRequests, ma
   }
   function geocode(input, limit = 1) {
     if (!input.trim() || limit <= 0) return Promise.resolve([])
-    if (!/\p{N}/u.test(input)) return lookup("town", [input, limit])
+    if (!addressOnly && !/\p{N}/u.test(input)) return lookup("town", [input, limit])
     const exact = limit === 1 && /[,，]/.test(input)
     return lookup(exact ? "exact" : "address", [input, limit])
   }

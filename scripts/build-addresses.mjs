@@ -17,8 +17,9 @@ await build({
       // Remote I/O supplies the reader's virtual filesystem.
       build.onResolve({ filter: /^node:fs$/ }, () => ({ path: "fs", namespace: "empty" }))
       build.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "export {}" }))
-      build.onLoad({ filter: /gps-tree\.mjs$/ }, () => {
-        const data = readFileSync("datasets/v6/reader/gps.br").toString("base64")
+      build.onLoad({ filter: /(gps|place)-tree\.mjs$/ }, ({ path }) => {
+        const tree = path.endsWith("gps-tree.mjs") ? "v6/reader/gps.br" : "v8/reader/places.br"
+        const data = readFileSync("datasets/" + tree).toString("base64")
         return { contents: `import { brotliDecompressSync } from "./portable.mjs"
           export const tree = brotliDecompressSync(Buffer.from("${data}", "base64"))` }
       })

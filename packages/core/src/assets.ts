@@ -16,6 +16,7 @@ async function local(url: URL, compressed: boolean) {
   const { readFile } = await import("node:fs/promises")
   const file = await readFile(url)
   const bytes = compressed ? (await import("node:zlib")).brotliDecompressSync(file) : file
+  if (bytes.byteOffset === 0 && bytes.length === bytes.buffer.byteLength) return bytes.buffer as ArrayBuffer
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer
 }
 

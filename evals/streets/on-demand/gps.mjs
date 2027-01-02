@@ -43,30 +43,48 @@ function locate(lat, lon) {
 function decode(bytes) {
   const count = bytes.readUInt32LE(0)
   const n = Math.ceil(count / 1024)
+  if (!n || n > 65536 || n > bytes.length / 2) throw Error("Invalid GPS leaf")
   const starts = [4 + 2 * n]
   for (let i = 0; i < n; i++) starts.push(starts[i] + bytes.readUInt16LE(4 + i * 2))
-  const labels = JSON.parse(zstdDecompressSync(bytes.subarray(starts[n]), { maxOutputLength: 8 << 20 }))
-  // Each leaf contains the complete 100 m halo, so the existing scorer
-  // can search every page in the leaf without consulting adjacent leaves.
-  return openSpatial({
-    count,
-    begin: () => 0,
-    end: () => n,
-    read: i => bytes.subarray(starts[i], starts[i + 1]),
-    names: (_, ...ids) => ids.map((id, j) => labels[j][id]),
-    close() {},
-  })
+  return { count, starts, bytes }
 }
 
 export function gps(download, context) {
   const block = pages(32, context, async i => {
     const [base, digest] = files.findLast(([start]) => start <= index[i])
     const range = { offset: index[i] - base, length: (tree[i] - 1) * stride }
-    return decode(Buffer.from(await download("v6/houses/gps-" + digest + ".bin", range)))
+    return Buffer.from(await download("v6/houses/gps-" + digest + ".bin", range))
+  }, 1 << 20)
+
+  // Each leaf has a 100 m halo. Reuse one scorer and its bounded point
+  // cache across leaves. Cycle through page IDs well beyond the scorer’s
+  // 64-page FIFO so a new leaf cannot hit a previous leaf’s coordinates.
+  let leaf, first, labels, cursor = 0
+  const world = openSpatial({
+    begin: () => first,
+    end: () => first + leaf.starts.length - 1,
+    read(id) {
+      const i = id - first
+      return leaf.bytes.subarray(leaf.starts[i], leaf.starts[i + 1])
+    },
+    names(_, ...ids) {
+      labels ??= JSON.parse(zstdDecompressSync(leaf.bytes.subarray(leaf.starts.at(-1)), { maxOutputLength: 8 << 20 }))
+      return ids.map((id, j) => labels[j][id])
+    },
+    close() {},
   })
   return (lat, lon, limit = 1) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return []
     const i = locate(lat, lon)
-    return tree[i] === 1 ? [] : block(i).reverse(lon, lat, limit)
+    if (tree[i] === 1) return []
+    const bytes = block(i)
+    if (leaf?.bytes !== bytes) {
+      leaf = decode(bytes)
+      first = cursor
+      cursor = (first + leaf.starts.length - 1) % 65536
+      world.coords.count = first * 1024 + leaf.count
+      labels = undefined
+    }
+    return world.reverse(lon, lat, limit)
   }
 }

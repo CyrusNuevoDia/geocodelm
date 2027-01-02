@@ -241,10 +241,13 @@ globalThis.fetch = async (url, init) => {
   throw new TypeError("Offline")
 }
 const tokyo = await reverseGeocode(35.6895, 139.6917)
-assert.equal(requests.length, 1)
-assert.equal(requests[0][0], "https://data.geocodelm.cyrusnewday.com")
-assert.ok(requests[0][1].startsWith("/v6/houses/gps-"))
-assert.ok(requests[0][2].startsWith("bytes="))
+assert.equal(requests.length, 2)
+assert.ok(requests.some(([, key]) => key.startsWith("/v6/houses/gps-")))
+assert.ok(requests.some(([, key]) => key.startsWith("/v8/places/metadata-")))
+for (const [host, , range] of requests) {
+  assert.equal(host, "https://data.geocodelm.cyrusnewday.com")
+  assert.ok(range.startsWith("bytes="))
+}
 assert.equal(tokyo.name, "Tokyo")
 assert.equal(tokyo.timezone, "Asia/Tokyo")
 const batch = await reverseGeocodeBatch([{ lat: 35.6895, lng: 139.6917 }, { lat: 48.8584, lng: 2.2945 }])
@@ -273,10 +276,11 @@ const place = await geocode(query)
 assert.deepEqual([place.lat, place.lng], [51.5034937, -0.1276938])
 assert.equal((await geocode({ street: "10 Downing Street", city: "London" })).id, place.id)
 assert.equal((await candidates(query))[0].id, place.id)
-assert.equal(requests.length, 1)
+assert.equal(requests.length, 2)
 assert.equal((await reverseGeocode(place.lat, place.lng)).formatted, place.formatted)
 assert.equal((await suggest("1 Downing Street, London")).some(s => s.lat === place.lat && s.lng === place.lng), true)
-assert.equal(requests.length, 3)
+assert.equal(requests.length, 5)
+assert.equal(requests.filter(([url]) => url.pathname.startsWith("/v8/places/")).length, 2)
 for (const [url, range] of requests) {
   assert.equal(url.origin, "https://data.geocodelm.cyrusnewday.com")
   assert.ok(range.startsWith("bytes="))
@@ -285,6 +289,15 @@ for (const [url, range] of requests) {
 const [dc, paris] = await Promise.all([geocode("1600 Pennsylvania Avenue Northwest, Washington"), geocode("55 Rue du Faubourg Saint-Honoré, Paris")])
 assert.equal(dc.lat, 38.8974687)
 assert.equal(paris.lat, 48.8706312)
+assert.equal((await geocode("35之1號 六合路, 屏東縣"))?.country, "TW")
+assert.equal((await geocode("Rua Principal SN, Icatu"))?.lat, -2.7754438)
+assert.equal((await geocode("18 Sørgåsvær, Herøy"))?.region, "Nordland")
+assert.equal((await reverseGeocode(66.5843812, 12.2256812))?.name, "Selvær")
+assert.equal(await reverseGeocode(0, 0), null)
+for (const filters of [{ country: "CA" }, { countries: ["CA"] }, { near: { lat: 0, lng: 0 }, radiusKm: 1 },
+  { bbox: [0, 0, 1, 1] }, { kinds: ["sight"] }, { minConfidence: 1 }]) {
+  assert.equal((await geocode(query, filters))?.id.startsWith("address:") ?? false, false)
+}
 assert.equal((await geocode(query + ", Canada"))?.id.startsWith("address:") ?? false, false)
 assert.equal((await geocode("10 downing street, london")).id, place.id)
 assert.equal((await geocode("99999 Fake St, Sydney"))?.id.startsWith("address:") ?? false, false)
