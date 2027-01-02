@@ -1001,6 +1001,26 @@ The [v1 snapshot](../../scripts/datasets.md) has 1,160,462,039 bytes of address 
 
 Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked. We timed synchronous calls after opening the index and left the OS file cache intact. Peak resident memory includes Node and the replay driver. It isn’t a minimum RAM requirement. The separate four-worker HTTP throughput test peaked at 4.79 GiB for the preloaded server.
 
+### Memory with the JavaScript packages
+
+On the same M3 Max, one fresh Node 24.22.1 process peaked at **354 MiB RSS** over 1,000 lookups through the public v0.0.3 package entries. We read the full public panel into memory, then alternated the first 500 complete addresses with the first 500 GPS points, waiting for each answer. The process started at 49 MiB before importing the packages, peaked at 219 MiB after the first pair and finished at 342 MiB. It made 1,253 HTTP range requests and received 1,253 partial responses. This measures the whole process, including Node, the test inputs and both packages’ caches. Browser memory and a minimum server allocation require separate measurements.
+
+To repeat after `just build`, use the [public panel below](#deployed-geocoding) with `GEOCODELM_DATA` unset.
+
+```sh
+node --input-type=module <<'JS'
+import { readFileSync } from "node:fs"
+const [addresses, points] = readFileSync("datasets/streets/scratch/panel.jsonl", "utf8").trim().split("\n").map(JSON.parse)
+const { geocode } = await import("@geocodelm/forward")
+const { reverseGeocode } = await import("@geocodelm/reverse")
+for (let i = 0; i < 500; i++) {
+  await geocode(addresses[i].q)
+  await reverseGeocode(points[i].lat, points[i].lon)
+}
+console.log(Math.round(process.resourceUsage().maxRSS / 1024), "MiB peak RSS")
+JS
+```
+
 ### Deployed geocoding
 
 On January 1, 2027, the public `geocodelm-data` bucket contained **301 objects totalling 7,231,140,781 bytes**. We summed every object in the listing across all prefixes, including the optional archive, reader, country files and notices. The [manifest](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) spans multiple versions. The v6 direct lookup files duplicate data to avoid extra round trips.
