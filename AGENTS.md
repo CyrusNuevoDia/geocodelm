@@ -4,7 +4,11 @@ Run commands from the repository root. Use Bun for dependencies and bundles, `ju
 
 **Run `just build` before `just check` when code, assets, manifests or the README change.** Several tests import the built SDK, and the smoke suite packs the files already in each workspace. A stale build can pass while your change goes untested.
 
-## Where to make a change
+## Choose the right geocoder
+
+The three public npm packages handle places, time zones and suggestions. The homepage runs the place SDK. House numbers and nearest addresses use a separate [Node reader](evals/streets/on-demand/index.mjs). Keep the house index and optional country files out of npm. The former `@geocodelm/data` package is outside the release group.
+
+## Place SDK
 
 | Task | Start here |
 | --- | --- |
@@ -15,17 +19,50 @@ Run commands from the repository root. Use Bun for dependencies and bundles, `ju
 | Change an integration | MapLibre and Leaflet live in [core](packages/core/src/adapters/). The [CLI](packages/forward/src/cli/) and [Google and Mapbox adapters](packages/forward/src/adapters/compat.ts) ship with forward. |
 | Change what a consumer installs | Edit the workspace’s `package.json` and source. [build.ts](scripts/build.ts) binds assets and runtime entry points. [package-extras.ts](scripts/package-extras.ts) assembles declarations, adapters, the CLI and package contents. |
 
-Keep [core](packages/core/) private and bundle shared code into consumers. Forward must work with its [Ribbon world model](models/world/ribbon-2mb/) alone. Node and Bun read optional country files from `GEOCODELM_DATA` and load reverse on demand. Test with and without each. The combined root `dist/` is private.
+Keep [core](packages/core/) private and bundle shared code into consumers. Forward must work with its [Ribbon world model](models/world/ribbon-2mb/) alone. For [optional country data](scripts/datasets.md#country-files-for-forward-search), run `bash scripts/restore-dataset.sh countries` and `export GEOCODELM_DATA="$PWD/datasets/v1/countries"` before importing forward in Node or Bun. Node and Bun load reverse on demand. Test with and without the country files and the optional reverse package. The combined root `dist/` is private.
 
-`geocode` and `candidates` both accept `string | StructuredQuery`. Keep that single API for structured input. Local queries stay local unless a caller configures an external fallback or hybrid provider. Preserve uppercase acronyms in identifiers (`API`, `URL`, `JSON`), the mixed-case `Id` suffix and third-party API spelling.
+`geocode` and `candidates` both accept `string | StructuredQuery`. Keep that single API for structured input. Keep address text and coordinates local unless the caller opts into an external provider. Remote map requests can reveal the area being queried. Preserve uppercase acronyms in identifiers (`API`, `URL`, `JSON`), the mixed-case `Id` suffix and third-party API spelling.
 
-## Verification
+## House lookups and public map data
 
-Put behavior tests in the owning workspace’s `test/` directory and register new test files in the [justfile](justfile). Run a focused file directly with Bun while iterating. Before committing, run `just check` and inspect `git status --short --untracked-files=all`.
+Run `bash scripts/restore-dataset.sh reader` to install the pinned engine and GPS directory. Add `bash scripts/restore-dataset.sh houses` for offline use and parity checks. Neither requires an SDK build. Start with [the lookup examples and rebuild sequence](scripts/datasets.md).
+
+| Change | Start here |
+| --- | --- |
+| Route a lookup, bound downloads or change caching | [index.mjs](evals/streets/on-demand/index.mjs) owns `open()`, per-lookup budgets and fallback order. [http.mjs](evals/streets/on-demand/http.mjs) verifies HTTP 206, the requested range and its length. Reject an ignored range before consuming the body. |
+| Resolve an address or town | [forward.mjs](evals/streets/on-demand/forward.mjs) reads a candidate block. [spatial.mjs](evals/streets/on-demand/spatial.mjs) checks the original labels and resolves ties. [towns.mjs](evals/streets/on-demand/towns.mjs) handles primary names and broader searches. Hash collisions must never change the answer. |
+| Change spatial layout | [gps.mjs](evals/streets/on-demand/gps.mjs) uses a 100 m overlap so a nearest house across a boundary is still visible. Ship `gps.br` with the blocks from the same build. Exact and broad address searches share [tiles.mjs](evals/streets/on-demand/tiles.mjs). Preserve page order and offsets. |
+
+Prioritize address accuracy, then download size and latency. Opening the installed reader makes zero network requests. Aim for one GET, under 128,000 response bytes and a median below 50 ms on a reused connection for common queries. Ambiguous searches may read more by default. The optional `maxBytes` and `maxRequests` limits include directory reads. Reject with `BYTE_LIMIT` or `REQUEST_LIMIT` before issuing an over-budget request.
+
+### Verify reader changes
+
+`just check` covers the SDK. Run the [street replay](evals/streets/RESULTS.md#reading-house-data-on-demand) separately. Compare ordered results, including misses, with `open({ offline: true })`. Exercise multiple results, partial inputs and ties as well as direct hits. A change to broad search can pass the 150 live queries without exercising the changed files.
+
+- Use the [pinned public inputs](evals/streets/README.md#blind-replays) for wider comparisons. Agreement with disk checks consistency. Score against the reference addresses to measure accuracy.
+- Report new connections, fresh readers, different queries on a shared reader and immediate repeats separately. [bench.mjs](evals/streets/on-demand/bench.mjs) supports `FRESH_CONNECTION=1` and `MAX_BYTES=128000`. Include median and p95 latency, GETs and response bytes. Separate the one-time install from per-query traffic.
+
+### Change R2 data safely
+
+The public `geocodelm-data` bucket serves byte ranges directly through `data.geocodelm.cyrusnewday.com`. The [v7 manifest](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) spans several live prefixes. v1 supplies archive parts, countries and notices. v2 supplies street postings and the number index. v5 supplies shared tiles, routes and town data. v6 supplies the reader and direct lookup blocks. The v7 street directory and city buckets are pinned downloads, so preserve them when rebuilding the earlier layers. Never delete a prefix based on its version number.
+
+1. **Publish new files first.** Use content hashes in filenames and a new root version for layout changes. Keep attribution and licences with the data. Verify hashes and byte ranges through the public hostname. Update the manifest, reader constants and [restore pins](scripts/restore-dataset.sh) together where affected.
+2. **Verify the switch.** Test a clean install, both directions, towns and a query that reaches the broader index. Land the reader change before retiring dependencies.
+3. **Trace dependencies before cleanup.** Once authorized, inventory every page of objects and trace references through manifests, the installed engine, source and restore scripts. Back up exact keys and verify checksums. Delete only confirmed obsolete objects, then re-list the bucket and retest public lookups. Keep large inputs, backups and replays outside Git. Report any older clients that need to update.
+
+## SDK and site verification
+
+Put SDK behavior tests in the owning workspace’s `test/` directory and register new test files in the [justfile](justfile). Run a focused file directly with Bun while iterating. Before committing, run `just check` and inspect `git status --short --untracked-files=all`.
 
 - **Packages.** `just check` runs `eval-integrity`, `typecheck`, `test`, `smoke` and `verify-workers`. [Smoke tests](scripts/smoke.ts) unpack the three tarballs in an isolated project and exercise Node, Bun, browser bundles, TypeScript and both Worker configurations. They require `workerd` via `WORKERD`, Bun’s cache or `PATH`.
-- **Demo.** After changing [the web app](apps/web/) or its bundled code, run `just site` and `node apps/web/look.mjs datasets/page/shots`. Check mobile and desktop, offline reloads, and zero page or console errors. Update assertions alongside intentional UI or copy changes.
+- **Demo.** For a site-only checkout, `bash scripts/restore-inputs.sh pages` restores the released SDK and media. After changing [the site](apps/README.md) or bundled code, run `just site && node apps/web/look.mjs datasets/page/shots` with local Playwright and Chromium. The check starts its own server. Inspect desktop and mobile, cached reloads, offline interactions and console errors. Edit `apps/web/` and leave `datasets/page/site/` generated.
 - **Workers.** `just verify-workers` skips when Bun’s cache lacks the macOS ARM64 binary. Report a skip explicitly. For memory or asset-loading changes, run `just verify-memory` with `datasets/addresses/tuning.jsonl` available. The full split probe is `node evals/runtime/workerd-isolate-mem.ts dist --worker-only --world-service`.
+
+### Benchmark claims and charts
+
+The homepage and benchmarks page share [saved counts](apps/web/benchmarks.js). Keep the [results](evals/streets/RESULTS.md), README, [composite](evals/streets/composite.svg) and [directional](evals/streets/directions.svg) SVGs, plotted points and [browser assertions](apps/web/look.mjs) in sync. Keep the same-map comparison separate from archived runs and on-demand R2 timings.
+
+The composite gives text and GPS equal weight for accuracy and p95 response time separately. Use one preloaded geocodelm point from the same four-worker Mac comparison. Verify that traffic reaches all four Capillary workers. State the scoring rule and denominator. The 100 m house-number test and the 25 m street-and-number test answer different questions. Compare the 1.17 GB offline index with competitors’ disk indexes. Report R2 storage and npm download sizes separately.
 
 ### Size and runtime limits
 
@@ -52,10 +89,14 @@ Use `just eval-tuning` for iteration. [Country](evals/countries/judge/), [outsid
 | Rare landmark index | Run `node models/landmarks/build/rare-index.ts` to rebuild `models/landmarks/dist/rare.bin`. |
 | Standalone forward model | Run `sh models/world/cf-pro-9mb/rebuild.sh`. It verifies `checksums.txt` before replacing the output. Sync `model.bin` and `index.js` to `apps/worker-forward/dist/`. |
 
-Keep datasets, binary models, WASM, package builds and site output out of Git. Keep the standalone forward Worker’s [JavaScript engine](apps/worker-forward/dist/index.js) in source control. For an authorized release refresh, use `COPYFILE_DISABLE=1 tar -czf` to package the affected inputs as `dist.tar.gz`, `fixtures.tar.gz` or `workers-assets.tar.gz`. Match [the restore script](scripts/restore-inputs.sh), verify a fresh restore, then replace the affected assets on the `build-inputs` GitHub release. The standalone Workers are templates for users to deploy.
+Keep datasets, binary models, WASM, package builds and site output out of Git. Keep the standalone forward Worker’s [JavaScript engine](apps/worker-forward/dist/index.js) in source control. For an authorized release refresh, use `COPYFILE_DISABLE=1 tar -czf` to package the affected inputs as `dist.tar.gz`, `fixtures.tar.gz`, `workers-assets.tar.gz` or `web-assets-v2.tar.gz` (landscape, film and social preview). Test [the restore script](scripts/restore-inputs.sh) in an empty destination before replacing assets on the `build-inputs` GitHub release. It skips existing files. The standalone Workers are templates for users to deploy.
 
-## Releases
+## Deployments and releases
+
+[Pages](.github/workflows/deploy-pages.yml) builds the site. [Deploy R2](.github/workflows/deploy-r2.yml) exports the SDK CDN bundle from the restored `dist/`. It does not publish the street datasets. Manual R2 runs default to a dry run, and incomplete configuration also forces a preview. Both workflows use [path filters](.github/change-filters.yml) on pushes to `main`. Check the actual job and the public asset before reporting a deployment.
 
 For a user-visible package change, run `bunx changeset` and commit the generated note. The three public workspaces share a build manifest and must ship at the same version. [Changesets](.changeset/config.json) keeps them together and excludes private core.
 
-When preparing a release, run `bunx changeset version && bun install` so the lockfile matches the new versions. Run `just build && just check` and review `bunx changeset publish-plan`. Once the version changes are on `main`, an authorized maintainer can dispatch [Publish to npm](.github/workflows/publish.yml) from that branch. The workflow packs the Changesets plan, checks the three public workspaces and each pending tarball with `scripts/smoke.ts --from-pack-dir`, then publishes those same archives. Keep the [versioned country and house snapshots](scripts/datasets.md) outside the npm tarballs. Each package must trust `publish.yml` on npm and allow direct publishing.
+When preparing a release, run `bunx changeset version && bun install` so the lockfile matches the new versions. Run `just build && just check` and review `bunx changeset publish-plan`. Once the version changes are on `main`, an authorized maintainer can dispatch [Publish to npm](.github/workflows/publish.yml) from that branch. Each package must trust `publish.yml` on npm and allow direct publishing.
+
+The workflow checks each pending tarball’s metadata, size and file list with `scripts/smoke.ts --from-pack-dir` and publishes those same archives. Run the full consumer tests locally with `just check`. Verify all three registry versions after publishing.
