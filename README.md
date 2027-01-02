@@ -32,17 +32,17 @@ const matches = await suggest("1 Downing Street, London")
 
 For best results, include a house number and put a comma before the city. A match gives you the mapped coordinates and a full `formatted` address. If no address is available, you can still get a place centre or `null`. Forward address IDs start with `address:`. GPS lookups return the nearest mapped address within 100 metres when available. Use `reverseGeocodeBatch` for local place and time zone lookups.
 
-The SDK fetches small map blocks from Cloudflare R2. Your query stays on your device, but the requested byte ranges can reveal the area to Cloudflare. Custom asset sources and the Worker entries use your own place data. For fully offline address search or explicit request limits, see the [Node reader and offline index](scripts/datasets.md).
+The SDK fetches small map blocks from Cloudflare R2. Your query stays on your device, but the requested byte ranges can reveal the area to Cloudflare. Supplying a custom asset source keeps lookups on your own place data. For fully offline address search or explicit request limits, see the [Node reader and offline index](scripts/datasets.md).
 
 ## Packages
 
-Each package installs separately. Sizes are compressed npm downloads for v0.0.3. The address map stays on R2.
+Each package installs separately. Sizes are compressed npm downloads for v0.0.4. The address map stays on R2.
 
 | Package | Download | Use it for |
 | --- | ---: | --- |
-| [`@geocodelm/forward`](packages/forward/) | 5.12 MB | Find coordinates for addresses, cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
-| [`@geocodelm/reverse`](packages/reverse/) | 5.21 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with addresses, places and time zones. |
-| [`@geocodelm/autocomplete`](packages/autocomplete/) | 746 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
+| [`@geocodelm/forward`](packages/forward/) | 5.14 MB | Find coordinates for addresses, cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
+| [`@geocodelm/reverse`](packages/reverse/) | 5.24 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with addresses, places and time zones. |
+| [`@geocodelm/autocomplete`](packages/autocomplete/) | 744 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
 
 A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small towns and landmarks. It contains 250 country files and three additional landmark files for India, Russia and the US. The [public v1 download](scripts/datasets.md#country-files-for-forward-search) includes the complete set or individual country files.
 
@@ -50,16 +50,16 @@ Bun and Node read installed files from disk. For browsers and Cloudflare Workers
 
 ## Address benchmarks
 
-**33%–93% smaller.** Our [entire R2 deployment](evals/streets/RESULTS.md#deployed-geocoding) uses **7.23 GB**, including the offline archive, country files and blocks organized for fast lookups. For the same address export, the local indexes used 10.79 GB for Tachyon, 15.72 GB for Capillary and 106.91 GB for Photon. These are storage totals. Clients download only the ranges they need.
+**33%–93% smaller.** Our [entire R2 deployment](evals/streets/RESULTS.md#deployed-geocoding) uses **7.28 GB**, including the offline archive, country files and blocks organized for fast lookups. For the same address export, the local indexes used 10.79 GB for Tachyon, 15.72 GB for Capillary and 106.91 GB for Photon. These are storage totals. Clients download only the ranges they need.
 
-We ran 10,363 lookups over HTTPS against `data.geocodelm.cyrusnewday.com`. The first result had to match the house number within 100 metres. A different street name could still pass.
+We ran 10,363 lookups with the [Node reader](scripts/datasets.md) over HTTPS against `data.geocodelm.cyrusnewday.com`. The first result had to match the house number within 100 metres. A different street name could still pass.
 
 | Lookup | Correct | Median | p95 | Median transfer |
 | --- | ---: | ---: | ---: | ---: |
 | Address → GPS | 4,321 / 4,363 (99.04%) | 34 ms | 200 ms | 20 KB |
 | GPS → Address | 5,973 / 6,000 (99.55%) | 35 ms | 119 ms | 20 KB |
 
-Each direction used one reader and reused connections. A [separate test](evals/streets/RESULTS.md#reading-house-data-on-demand) with a new connection per query measured medians of 172 ms for text and 173 ms for GPS. Network conditions and cache hits affect latency.
+Each direction used one reader and reused connections. With a [new connection per query](evals/streets/RESULTS.md#reading-house-data-on-demand), medians rose to 172 ms for text and 173 ms for GPS. The [JavaScript packages](evals/streets/RESULTS.md#memory-with-the-javascript-packages) also fetch regional metadata in parallel. Their median transfer was 23 KB across two requests.
 
 ### Local server comparison
 
@@ -71,7 +71,7 @@ The composite averages accuracy and p95 response time separately, giving text an
 
 When we also required the right street and tightened the radius to **25 metres**, geocodelm matched **4,253 of 4,363** typed addresses and **5,971 of 6,000** GPS points. These are known map addresses. [Compare all four engines](evals/streets/RESULTS.md#house-numbers-and-streets-within-25-metres).
 
-One Node process reading from disk peaked at **320 MiB** of RAM. The preloaded four-worker server peaked at **4.79 GiB**.
+A Node app using R2 peaked at **178 MiB** of RAM. Reading the offline index from disk took **320 MiB**. [Compare RAM use across servers →](https://cyrusnuevodia.github.io/geocodelm/comparison.html#memory)
 
 <details>
 <summary>Compare text and GPS separately</summary>
@@ -271,9 +271,11 @@ For HTTP-managed compression, run `bun scripts/cdn-export.ts dist public/geocode
 
 ### Cloudflare Workers and R2
 
-The [2 MB Ribbon engine](models/world/ribbon-2mb/) lets forward search run without WASM. In a [local workerd run](evals/runtime/workerd-isolate-mem.ts), the combined SDK peaked at about 66 MB for 150 queries across 37 countries in one 128 MiB isolate.
+The [combined Worker](apps/README.md#one-worker-for-addresses-and-gps) runs both directions with the usual `geocode` and `reverseGeocode` calls. It reads small blocks from public R2 and uses static assets for place searches and offline fallback.
 
-The Worker entry automatically picks up an R2 binding named `GEOCODELM_R2`.
+In [local workerd with live R2](evals/streets/RESULTS.md#memory-with-the-javascript-packages), 1,015 queries at four in flight peaked at **65 MiB** and retained **44 MiB**. The longer local replay finished under a 64 MiB test limit. Peak usage varies with the workload and when the runtime collects garbage.
+
+For private place data, the Worker entry picks up an R2 binding named `GEOCODELM_R2` and skips public map requests.
 
 ```ts
 import { createGeocoder } from "@geocodelm/forward"
@@ -380,7 +382,7 @@ just build
 ```text
 packages/     Public Bun workspaces and the private core they share
 models/       Country matching, routing, landmarks, autocomplete and world maps
-apps/         Launch site, film renderer and two standalone Cloudflare Workers
+apps/         Launch site, film renderer, combined Worker and two offline Workers
 evals/        Accuracy suites, runtime measurements and the Node reader in streets/on-demand/
 scripts/      Build, packaging, input restoration, smoke tests and CDN export
 datasets/     Local inputs and intermediate files ignored by Git
