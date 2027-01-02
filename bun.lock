@@ -19,7 +19,7 @@
     },
     "packages/autocomplete": {
       "name": "@geocodelm/autocomplete",
-      "version": "0.0.3",
+      "version": "0.0.4",
       "peerDependencies": {
         "@maplibre/maplibre-gl-geocoder": "*",
         "leaflet": "*",
@@ -35,7 +35,7 @@
     },
     "packages/forward": {
       "name": "@geocodelm/forward",
-      "version": "0.0.3",
+      "version": "0.0.4",
       "bin": {
         "geocodelm": "dist/cli.js",
       },
@@ -52,7 +52,7 @@
     },
     "packages/reverse": {
       "name": "@geocodelm/reverse",
-      "version": "0.0.3",
+      "version": "0.0.4",
     },
   },
   "packages": {
