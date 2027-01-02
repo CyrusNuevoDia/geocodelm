@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>How geocodelm works</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Follow a search, fix a typo and drag a pin across borders to see how a world geocoder fits in a few megabytes.">
+<meta name="description" content="See how geocodelm fetches an address in one request and labels a photo with a city offline.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2052%22%3E%3Cpath%20fill%3D%22%23ff662e%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20d%3D%22M24%2049S4%2033%204%2022a20%2020%200%201%201%2040%200C44%2033%2024%2049%2024%2049Z%22/%3E%3Ccircle%20fill%3D%22%23fff7df%22%20stroke%3D%22%230a3135%22%20stroke-width%3D%223.6%22%20cx%3D%2224%22%20cy%3D%2222%22%20r%3D%2210%22/%3E%3C/svg%3E">
 <script>
@@ -224,14 +224,20 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
     <button id="mascot" type="button" aria-label="Make Pip the fox hop" data-mood="idle">
       <img class="hop tilt" src="mascot.svg" alt="">
     </button>
-    <h1>A map of places in <em>5 MB.</em></h1>
+    <h1>How geocoding <em>works.</em></h1>
   </div>
-  <p>Your phone saved a photo and its GPS coordinates. How can a 5 MB map put “Paris” under the picture while you’re still in airplane mode?</p>
+  <p>A pin can tell you which building you’re standing next to or which city you photographed. How much map data does each answer take?</p>
 </header>
 
 <section id="size" aria-label="What fits">
-  <span class="kicker">01 / What to leave out</span>
-  <p>To deliver a parcel in Paris, you need a street and a house number. For a photo caption, every front door in Paris has the same answer.</p>
+  <span class="kicker">01 / What to download</span>
+  <h2>One address, one request.</h2>
+  <p>Type <strong>10 Downing Street, London</strong>. The <a href="https://github.com/CyrusNuevoDia/geocodelm#geocoding-on-demand">Node reader</a> uses the address to pick a block of map data. It asks Cloudflare R2 for that range of bytes, then checks the labels on your device. This search fetched 20,480 bytes and returned <strong>51.5034937, −0.1276938</strong>.</p>
+  <p>Start with those coordinates instead and the reader uses a small directory bundled in its <strong>98 KB</strong> download. It picks a rectangle around the point and checks nearby addresses. Rectangles overlap by 100 metres, so a building across the boundary is still in reach.</p>
+  <p>In our <a href="benchmarks.html#on-demand">live test</a>, the median lookup took one request each way. An incomplete address can require several blocks. Reusing the reader lets the next lookup use blocks already in memory.</p>
+  <p>Your search text stays on your device, but the requested ranges can reveal the area. For private or disconnected use, <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#download-the-offline-index">download the 1.17 GB index</a> and open it with <code>offline: true</code>. A single Node process reading from disk peaked at 320 MiB of RAM.</p>
+  <h3>What if you only need the city?</h3>
+  <p>To put “Paris” under a photo, you can skip all the addresses. The browser demo uses the same approach.</p>
   <p>The reverse map stores a simplified boundary and a name for each place. A shared border takes up space only once. That’s how the map can cover the world in <strong>5 MB</strong>.</p>
   <figure class="chart">
     <figcaption>Compressed npm downloads · v0.0.2</figcaption>
@@ -242,7 +248,6 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
     </div>
   </figure>
   <p>To label photos, install <code>@geocodelm/reverse</code>. To put “Paris” on a map, use <code>@geocodelm/forward</code>. Postcodes, smaller towns and landmarks use a separate 46.7 MB set of country files.</p>
-  <p>For house numbers, use the <a href="benchmarks.html#resources">1.17 GB street index</a>. It works offline and peaked at 320 MiB of RAM in a single Node process. The <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">Node reader</a> can fetch individual pages over HTTPS. The index doesn’t ship on npm.</p>
 </section>
 
 <section id="forward">
@@ -391,7 +396,7 @@ mark{background:var(--tint);color:var(--blue);border-radius:4px;font-weight:700}
   <p>In a separate test, a Worker with the forward package and access to country files peaked at <strong>61.8 MB</strong> across 150 searches in 37 countries. <a href="https://github.com/CyrusNuevoDia/geocodelm#benchmarks">See the measurements →</a></p>
 </section>
 <div class="landing">
-  <a class="primary" href="index.html#try">Try a lookup <span aria-hidden="true">→</span></a>
+  <a class="primary" href="index.html#try">Try the city demo <span aria-hidden="true">→</span></a>
 </div>
 </main>
 <script>

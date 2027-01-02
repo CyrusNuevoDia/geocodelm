@@ -4,8 +4,8 @@
 <rect width="900" height="390" rx="20" fill="#fffbef"/>
 <g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#0c3032">
 <text x="26" y="36" text-anchor="start" font-size="24" font-weight="700" fill="#0c3032">Speed vs. accuracy</text>
-<text x="870" y="36" text-anchor="end" font-size="16" font-weight="700" fill="#3b6059">Experimental street index · 1.17 GB · Not on npm</text>
-<text x="26" y="63" text-anchor="start" font-size="16" font-weight="400" fill="#3b6059">House number within 100 m ↑  ·  Mean of text and GPS scores and p95 times  ·  M3 Max</text>
+<text x="870" y="36" text-anchor="end" font-size="16" font-weight="700" fill="#3b6059">Local servers · Offline index · M3 Max</text>
+<text x="26" y="63" text-anchor="start" font-size="16" font-weight="400" fill="#3b6059">House number within 100 m ↑  ·  Mean of text and GPS scores and p95 times</text>
 <rect x="78" y="91" width="193.0" height="110.0" fill="#c6ebd1"/>
 <text x="78" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">2</text>
 <text x="174.5" y="334" text-anchor="middle" font-size="15" font-weight="400" fill="#0c3032">4</text>

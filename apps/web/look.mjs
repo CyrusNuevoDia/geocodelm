@@ -43,14 +43,18 @@ async function verifyMascot(page) {
 async function verifyOverview(page, width) {
   const overview = page.locator("#overview")
   assert.equal(await overview.locator("button[aria-pressed=true]").innerText(), "Composite")
-  assert.doesNotMatch(await overview.innerText(), /experimental street geocoding|We tested four servers/i)
-  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["9–90× smaller", "Speed vs. accuracy"])
-  assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["1.17 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
+  assert.doesNotMatch(await page.locator("body").innerText(), /(?:street|house)[ -]level|street geocoding|9–90×/i)
+  assert.match(await overview.locator(".disk").innerText(), /R2 bucket.*local indexes/s)
+  assert.deepEqual(await overview.locator("#on-demand tbody td").allTextContents(), [
+    "34 ms", "200 ms", "99.04%", "35 ms", "119 ms", "99.55%",
+  ])
+  assert.deepEqual(await overview.getByRole("heading", { level: 2 }).allTextContents(), ["33%–93% smaller", "On demand", "Local speed vs. accuracy"])
+  assert.deepEqual(await overview.locator(".disk li strong").allTextContents(), ["7.23 GB", "10.79 GB", "15.72 GB", "106.91 GB"])
   const bars = await overview.locator(".disk li i").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
-  for (const [i, size] of [1.17, 10.79, 15.72, 106.91].entries()) {
+  for (const [i, size] of [7.23, 10.79, 15.72, 106.91].entries()) {
     assert(Math.abs(bars[i] / bars[3] - size / 106.91) < 0.001)
   }
-  const first = overview.locator("tbody tr").first()
+  const first = overview.locator("#series tbody tr").first()
   assert.match(await first.innerText(), /99\.29%\s+3\.23 ms/)
   for (const [name, score, lastTick, capillaryTime] of [
     ["Text", "99.04%", 32, "29.29 ms"],
@@ -64,9 +68,9 @@ async function verifyOverview(page, width) {
     assert.deepEqual(ticks.map(Number), ticks.map((_, i) => 2 ** (i + 1)))
     const markers = overview.locator(".plane .marker")
     assert.equal(await markers.count(), 4)
-    assert.deepEqual(await overview.locator("tbody th").allTextContents(), ["geocodelm", "Capillary", "Tachyon", "Photon"])
+    assert.deepEqual(await overview.locator("#series tbody th").allTextContents(), ["geocodelm", "Capillary", "Tachyon", "Photon"])
     assert.equal(await markers.locator("b").innerText(), "geocodelm")
-    const capillary = overview.locator("tbody tr").filter({ hasText: "Capillary" })
+    const capillary = overview.locator("#series tbody tr").filter({ hasText: "Capillary" })
     assert.equal(await capillary.locator("td").last().innerText(), capillaryTime)
     const image = name === "Composite" ? "composite.svg" : "directions.svg"
     const svg = await readFile(new URL("../../evals/streets/" + image, import.meta.url), "utf8")
@@ -74,12 +78,12 @@ async function verifyOverview(page, width) {
       const chart = new DOMParser().parseFromString(source, "image/svg+xml")
       return [...chart.querySelectorAll("text")].map(label => label.textContent).join(" ")
     }, svg)
-    for (const row of await overview.locator("tbody tr").all()) {
+    for (const row of await overview.locator("#series tbody tr").all()) {
       const values = (await row.locator("th, td").allTextContents()).join(" ")
       assert.ok(labels.includes(values), image + " is missing " + values)
     }
     const positions = await markers.evaluateAll(points => points.map(point => point.getBoundingClientRect().x))
-    const times = (await overview.locator("tbody td:last-child").allTextContents()).map(parseFloat)
+    const times = (await overview.locator("#series tbody td:last-child").allTextContents()).map(parseFloat)
     const order = values => values.map((_, i) => i).sort((a, b) => values[a] - values[b])
     assert.deepEqual(order(positions), order(times))
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
@@ -97,12 +101,13 @@ async function verifyLaunch(origin, width) {
   try {
     await page.goto(origin)
     await page.getByText("Asia/Tokyo").waitFor({ timeout: 8000 })
-    assert.equal(await page.locator(".status").innerText(), "Ready offline")
-    assert.deepEqual(await page.locator("#proof strong").allTextContents(), ["0.008 ms", "99.7%", "$0"])
+    assert.equal(await page.locator(".status").innerText(), "City demo · Ready offline")
+    assert.deepEqual(await page.locator("#proof strong").allTextContents(), ["98 KB", "20 KB", "1 GET"])
     assert.doesNotMatch(await page.locator("#proof").innerText(), /We tested the 5 MB reverse map|See the tests/)
     assert.equal(await page.getByRole("heading", { name: /Try a lookup/ }).count(), 0)
     assert.equal(await page.locator("#benchmarks + #install:last-child h2").innerText(), "Add it to your app.")
-    assert.match(await page.locator("#example").innerText(), /geocode\("1-1 Chiyoda, Tokyo, Japan"\)/)
+    assert.equal(await page.locator("#command").innerText(), "bash scripts/restore-dataset.sh reader")
+    assert.match(await page.locator("#example").innerText(), /10 Downing Street, London.*reverseGeocode/s)
     assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), "https://cyrusnuevodia.github.io/geocodelm/share.png")
     assert.equal((await page.request.get(origin + "/share.png")).headers()["content-type"], "image/png")
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
@@ -127,7 +132,9 @@ async function verifyLaunch(origin, width) {
     assert.match(await page.locator("#result").innerText(), /Area centre/)
     await page.screenshot({ path: join(out, width + "-launch.png"), fullPage: true })
     await page.locator(".primary").click()
-    assert.equal(new URL(page.url()).hash, "#try")
+    assert.equal(new URL(page.url()).hash, "#install")
+    await page.getByRole("button", { name: "Forward", exact: true }).click()
+    assert.match(await page.locator("#example").innerText(), /geocode\("1-1 Chiyoda, Tokyo, Japan"\)/)
     await page.context().setOffline(true)
     const before = requests.length
     await verifyOverview(page, width)
@@ -162,6 +169,8 @@ async function verifyLaunch(origin, width) {
       assert.equal(await page.locator("#command").innerText(), "bun add @geocodelm/" + pkg)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     }
+    await page.getByRole("button", { name: "On demand", exact: true }).click()
+    assert.equal(await page.locator("#command").innerText(), "bash scripts/restore-dataset.sh reader")
     assert(requests.every(url => url.startsWith(origin + "/") ||
       url.startsWith("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque") ||
       url.startsWith("https://fonts.gstatic.com/s/bricolagegrotesque/")))
@@ -405,7 +414,7 @@ async function verifyHow(base, width, colorScheme, source) {
     if (!source) await page.screenshot({path:join(out,name+"-how.png"),fullPage:true})
     await verifyMascot(page)
     assert.deepEqual(await page.locator(".packages b").allTextContents(), ["664 KB", "5.05 MB", "4.95 MB"])
-    assert.match(await text("#size"), /1\.17 GB.*320 MiB.*doesn’t ship on npm/s)
+    assert.match(await text("#size"), /10 Downing Street.*98 KB.*1\.17 GB.*320 MiB/s)
     for (const [query, place, zone] of [
       ["75008 (FR)", "Paris", "Europe/Paris"], ["Eiffel Tower", "Eiffel Tower", "Europe/Paris"],
       ["Audi 80331", "No place", "No time zone"], ["Springfield, MI", "Michigan", "America/Detroit"],

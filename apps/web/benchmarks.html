@@ -91,12 +91,12 @@ footer{border-top:1px solid var(--rule)}
   </nav>
   <div class="wrap banner">
     <h1>Benchmarks.</h1>
-    <p>How quickly can four geocoders find the right house, and how much space do they need?</p>
+    <p>How fast is geocoding over HTTPS? How do four geocoders compare on the same map?</p>
     <img src="mascot.svg" alt="">
   </div>
 </header>
 <main>
-  <section class="wrap" id="overview" aria-label="Street index benchmarks">
+  <section class="wrap" id="overview" aria-label="Geocoding benchmarks">
   </section>
   <section class="wrap" id="comparison" aria-labelledby="world-title">
     <div class="split">
@@ -156,14 +156,14 @@ footer{border-top:1px solid var(--rule)}
       </div>
     </details>
     <details id="resources">
-      <summary>How we measured disk space and memory</summary>
+      <summary>What we counted in storage and memory</summary>
       <div class="split">
         <div class="fine">
-          <p>We counted the files each server used for the same address export. Geocodelm’s 1.17 GB includes the 10 MB town dictionary. Photon’s 106.91 GB includes OpenSearch. Each engine stores different fields.</p>
-          <p>We excluded source files, application code and RAM. The extra files on R2 support on-demand lookups. The offline reader and benchmark servers don’t need them. <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export">See the file counts ↗</a></p>
+          <p>On January 1, 2027, all 301 objects in our Cloudflare R2 bucket totalled <strong>7.23 GB</strong>. That includes the 1.17 GB offline archive, country files, the reader and copies of map data arranged for small requests. After cloning the repo, a client can start with a 98 KB reader download.</p>
+          <p>For Tachyon, Capillary and Photon we counted the local files each server used. Photon’s size includes OpenSearch. The engines store different fields. <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export">See the file counts ↗</a></p>
         </div>
         <div class="fine">
-          <p>Reading the index from disk with the network blocked, one Node process peaked at <strong>320 MiB</strong> of RAM over 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>.</p>
+          <p>The local comparison used the 1.17 GB index, including its town dictionary. With the network blocked, one Node process peaked at <strong>320 MiB</strong> of RAM over 18,000 lookups. The preloaded four-worker server peaked at <strong>4.79 GiB</strong>.</p>
         </div>
       </div>
     </details>

@@ -90,7 +90,7 @@ tr:first-child .bar i{background:var(--orange)}
 .data th{font-weight:650}
 #overview{padding-block:clamp(32px,4vw,68px)}
 .plot-header,.plot-body{display:flex;justify-content:space-between;gap:26px;align-items:center}
-.plot-header h2,.disk h2{font-size:clamp(36px,4vw,62px)}
+.plot-header h2,#overview figure h2{font-size:clamp(36px,4vw,62px)}
 .plot-header .switch button{padding-inline:14px;white-space:nowrap}
 .plot-body{margin:32px 0 20px;gap:6%}
 #scatter{flex:1;min-width:0;font-variant-numeric:tabular-nums;font-size:14px}
@@ -115,10 +115,13 @@ tr:first-child .bar i{background:var(--orange)}
 #series td{white-space:nowrap}
 #series tbody tr:hover{background:#efeedd}
 #overview .fine{max-width:93ch;font-size:16px;line-height:1.48;margin-top:10px}
-.disk{display:grid;grid-template-columns:39% 55%;gap:6%;align-items:center;border-bottom:1px solid var(--rule);margin-bottom:clamp(32px,4vw,60px);padding-bottom:clamp(32px,4vw,60px)}
-.disk h2{text-wrap:balance}
-.disk p{margin:16px 0;font-size:clamp(17px,1.35vw,21px);max-width:36ch}
-.disk a{font-weight:700}
+#overview figure{display:grid;grid-template-columns:39% 55%;gap:6%;align-items:center;border-bottom:1px solid var(--rule);margin-bottom:clamp(32px,4vw,60px);padding-bottom:clamp(32px,4vw,60px)}
+#overview figure h2{text-wrap:balance}
+#disk-title{font-size:clamp(29px,8.5vw,50px)}
+#overview figcaption p{margin:16px 0;font-size:clamp(17px,1.35vw,21px);max-width:36ch}
+#overview figcaption a{font-weight:700}
+.deployment td{white-space:nowrap}
+.deployment .data{font-size:clamp(16px,1.3vw,21px)}
 .disk ul{list-style:none;padding:0;margin:0;font-variant-numeric:tabular-nums}
 .disk li{display:grid;grid-template-columns:6em 1fr 5.6em;gap:12px;align-items:center;padding:13px 0;font-weight:650}
 .disk li + li{border-top:1px solid var(--rule)}
@@ -127,13 +130,15 @@ tr:first-child .bar i{background:var(--orange)}
 .disk li:first-child{color:#a33309;font-weight:800}
 .disk li:first-child i{background:#d94a12}
 @media(max-width:1000px){
-  .disk{grid-template-columns:1fr;gap:16px}
-  .disk p{max-width:52ch}
+  #overview figure{grid-template-columns:minmax(0,1fr);gap:16px}
+  #overview figcaption p{max-width:52ch}
   .plot-header,.plot-body{align-items:stretch;flex-direction:column;gap:20px}
   .plot-header .switch{align-self:start}
   #series{width:100%}
 }
 @media(max-width:540px){
+  .deployment .data{font-size:clamp(13px,3.6vw,16px)}
+  .deployment .data td,.deployment .data th{padding-left:4px}
   .disk li{font-size:14px;gap:6px;grid-template-columns:5.6em 1fr 5.2em}
   .disk li i{height:11px}
   #overview .switch{width:100%}

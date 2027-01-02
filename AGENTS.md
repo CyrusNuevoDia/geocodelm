@@ -4,9 +4,11 @@ Run commands from the repository root. Use Bun for dependencies and bundles, `ju
 
 **Run `just build` before `just check` when code, assets, manifests or the README change.** Several tests import the built SDK, and the smoke suite packs the files already in each workspace. A stale build can pass while your change goes untested.
 
-## Choose the right geocoder
+## Geocoding
 
-The three public npm packages handle places, time zones and suggestions. The homepage runs the place SDK. House numbers and nearest addresses use a separate [Node reader](evals/streets/on-demand/index.mjs). Keep the house index and optional country files out of npm. The former `@geocodelm/data` package is outside the release group.
+Lead with the task and call it geocoding. For addresses and the nearest address to a GPS point, start with the [Node reader](evals/streets/on-demand/index.mjs) and its [quick start](README.md#geocoding-on-demand). It reads public map ranges by default. Offline use is optional. Its methods return ranked arrays with `lat` and `lon`.
+
+The three npm packages handle cities, time zones and suggestions. The homepage widget uses those packages and shows area centres. SDK lookups return `lat` and `lng`. Keep the reader, address data and optional country files out of npm. The former `@geocodelm/data` package is outside the release group.
 
 ## Place SDK
 
@@ -23,7 +25,7 @@ Keep [core](packages/core/) private and bundle shared code into consumers. Forwa
 
 `geocode` and `candidates` both accept `string | StructuredQuery`. Keep that single API for structured input. Keep address text and coordinates local unless the caller opts into an external provider. Remote map requests can reveal the area being queried. Preserve uppercase acronyms in identifiers (`API`, `URL`, `JSON`), the mixed-case `Id` suffix and third-party API spelling.
 
-## House lookups and public map data
+## On-demand and offline geocoding
 
 Run `bash scripts/restore-dataset.sh reader` to install the pinned engine and GPS directory. Add `bash scripts/restore-dataset.sh houses` for offline use and parity checks. Neither requires an SDK build. Start with [the lookup examples and rebuild sequence](scripts/datasets.md).
 
@@ -37,7 +39,7 @@ Prioritize address accuracy, then download size and latency. Opening the install
 
 ### Verify reader changes
 
-`just check` covers the SDK. Run the [street replay](evals/streets/RESULTS.md#reading-house-data-on-demand) separately. Compare ordered results, including misses, with `open({ offline: true })`. Exercise multiple results, partial inputs and ties as well as direct hits. A change to broad search can pass the 150 live queries without exercising the changed files.
+`just check` covers the SDK. Run the [reader replay](evals/streets/RESULTS.md#reading-house-data-on-demand) separately. Compare ordered results, including misses, with `open({ offline: true })`. Exercise multiple results, partial inputs and ties as well as direct hits. A change to broad search can pass the 150 live queries without exercising the changed files.
 
 - Use the [pinned public inputs](evals/streets/README.md#blind-replays) for wider comparisons. Agreement with disk checks consistency. Score against the reference addresses to measure accuracy.
 - Report new connections, fresh readers, different queries on a shared reader and immediate repeats separately. [bench.mjs](evals/streets/on-demand/bench.mjs) supports `FRESH_CONNECTION=1` and `MAX_BYTES=128000`. Include median and p95 latency, GETs and response bytes. Separate the one-time install from per-query traffic.
@@ -62,7 +64,9 @@ Put SDK behavior tests in the owning workspace’s `test/` directory and registe
 
 The homepage and benchmarks page share [saved counts](apps/web/benchmarks.js). Keep the [results](evals/streets/RESULTS.md), README, [composite](evals/streets/composite.svg) and [directional](evals/streets/directions.svg) SVGs, plotted points and [browser assertions](apps/web/look.mjs) in sync. Keep the same-map comparison separate from archived runs and on-demand R2 timings.
 
-The composite gives text and GPS equal weight for accuracy and p95 response time separately. Use one preloaded geocodelm point from the same four-worker Mac comparison. Verify that traffic reaches all four Capillary workers. State the scoring rule and denominator. The 100 m house-number test and the 25 m street-and-number test answer different questions. Compare the 1.17 GB offline index with competitors’ disk indexes. Report R2 storage and npm download sizes separately.
+Use the [deployed replay](evals/streets/RESULTS.md#deployed-geocoding) for headline performance. Time calls through the public hostname and score the actual replies, including errors and misses. Lead the storage chart with the **entire R2 bucket**. Sum object sizes across every page, date the inventory and compute percent smaller as `100 × (1 − bucket bytes / competitor bytes)`. State that competitors use local serving files. The 1.17 GB offline index, 98 KB reader download and median query transfer are different quantities.
+
+Keep the four-server chart local. The composite gives text and GPS equal weight for accuracy and p95 response time separately. Use one preloaded geocodelm point from the same four-worker Mac comparison. Verify that traffic reaches all four Capillary workers. State the scoring rule and denominator. The 100 m house-number test and the 25 m street-and-number test answer different questions.
 
 ### Size and runtime limits
 
@@ -93,7 +97,7 @@ Keep datasets, binary models, WASM, package builds and site output out of Git. K
 
 ## Deployments and releases
 
-[Pages](.github/workflows/deploy-pages.yml) builds the site. [Deploy R2](.github/workflows/deploy-r2.yml) exports the SDK CDN bundle from the restored `dist/`. It does not publish the street datasets. Manual R2 runs default to a dry run, and incomplete configuration also forces a preview. Both workflows use [path filters](.github/change-filters.yml) on pushes to `main`. Check the actual job and the public asset before reporting a deployment.
+[Pages](.github/workflows/deploy-pages.yml) builds the site. [Deploy R2](.github/workflows/deploy-r2.yml) exports the SDK CDN bundle from the restored `dist/`. Publish the on-demand map files separately. Manual R2 runs default to a dry run, and incomplete configuration also forces a preview. Both workflows use [path filters](.github/change-filters.yml) on pushes to `main`. Check the actual job and the public asset before reporting a deployment.
 
 For a user-visible package change, run `bunx changeset` and commit the generated note. The three public workspaces share a build manifest and must ship at the same version. [Changesets](.changeset/config.json) keeps them together and excludes private core.
 

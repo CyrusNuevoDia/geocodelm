@@ -4,24 +4,50 @@
 
 ## Geocoding without an API key.
 
-**Fast, accurate, and free.** Turn GPS coordinates into cities, enrich CRM contacts with time zones, and put places on a map. All on your device, with no per-lookup fees.
+**Fast, accurate, and free.** Put an address on a map, find the nearest address to a GPS point or tag a photo with its city. Search on your device and fetch map data as you go, or download it once to work offline.
 
-[Try it live](https://cyrusnuevodia.github.io/geocodelm/#try) · [Watch the 24-second film](https://cyrusnuevodia.github.io/geocodelm/launch.mp4) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
-
-| Fast | Accurate | Free |
-| :---: | :---: | :---: |
-| **0.008 ms** | **99.7%** | **$0** |
-| Reverse lookup at p95 | Reverse accuracy | Per million local lookups |
-
-These results cover the 5 MB reverse map. Accuracy averages country, region and town matches weighted by population. [See the package benchmarks](#benchmarks).
+[Try the city demo](https://cyrusnuevodia.github.io/geocodelm/#try) · [See benchmarks](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
 
 ## Get started
 
-[Try a lookup in your browser](https://cyrusnuevodia.github.io/geocodelm/#try). The examples below run locally in Bun or Node.
+### Geocoding on demand
 
-### Address → GPS
+With Node 24, clone this repo and download the **98 KB** reader. You can start searching without building the SDK or signing into Cloudflare.
 
-If you’re reaching for Google Maps to put a town on a map, start with the forward package. When you enter a street address, the coordinates mark the surrounding city, district or postcode. For delivery points, [configure an external fallback](#smart-hybrid).
+```sh
+git clone --depth 1 https://github.com/CyrusNuevoDia/geocodelm.git
+cd geocodelm
+bash scripts/restore-dataset.sh reader
+node evals/streets/on-demand/lookup.mjs "10 Downing Street, London"
+node evals/streets/on-demand/lookup.mjs 51.5034937 -0.1276938
+```
+
+In a `.mjs` file at the repo root, reuse the reader so nearby searches can share cached data. Both methods return ranked arrays. Pass latitude first.
+
+```js
+import { open } from "./evals/streets/on-demand/index.mjs"
+
+const db = await open()
+try {
+  const [point] = await db.geocode("10 Downing Street, London")
+  console.log(point?.lat, point?.lon) // 51.5034937 -0.1276938
+
+  const [address] = await db.reverseGeocode(51.5034937, -0.1276938)
+  console.log(address?.number, address?.street, address?.city) // 10 Downing Street London
+} finally {
+  db.close()
+}
+```
+
+The reader opens without a network request. In our [live replay](#on-demand-benchmarks), the median lookup in either direction fetched **20 KB in one request**. Partial addresses and multiple matches can take more. To cap each search, use `open({ maxRequests: 3, maxBytes: 128_000 })`. A search that would exceed either limit rejects with `REQUEST_LIMIT` or `BYTE_LIMIT`.
+
+Your query stays local, but the byte ranges requested from Cloudflare R2 can reveal the area. For fully offline use, run `bash scripts/restore-dataset.sh houses` once and switch to `open({ offline: true })` or pass `--offline` to the CLI above. The [offline index](scripts/datasets.md#download-the-offline-index) takes **1.17 GB** on disk.
+
+### Cities and time zones
+
+Use the [npm packages](#packages) for photos, CRM contacts and location pickers. The [browser demo](https://cyrusnuevodia.github.io/geocodelm/#try) uses these packages. An address there returns the centre of its city, district or postcode. For a specific building, use the [Node reader](#geocoding-on-demand).
+
+#### Place → GPS
 
 ```sh
 bun add @geocodelm/forward
@@ -30,11 +56,11 @@ bun add @geocodelm/forward
 ```ts
 import { geocode } from "@geocodelm/forward"
 
-const place = await geocode("1-1 Chiyoda, Tokyo, Japan")
+const place = await geocode("Tokyo, Japan")
 console.log(place?.lat, place?.lng, place?.timezone)
 ```
 
-### GPS → Place
+#### GPS → Place
 
 Use the reverse package to label a photo from its GPS coordinates. The npm package includes a 5 MB map. The browser demo uses a smaller 2 MB map.
 
@@ -51,7 +77,7 @@ console.log(place?.name, place?.timezone) // Paris Europe/Paris
 
 ## Packages
 
-Each package installs separately. Sizes are compressed npm downloads for v0.0.2. The SDK finds places and time zones. It doesn’t include a worldwide house-number index.
+Each package installs separately. Sizes are compressed npm downloads for v0.0.2. The Node reader and its map files are separate downloads.
 
 | Package | Download | Use it for |
 | --- | ---: | --- |
@@ -63,21 +89,30 @@ A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small tow
 
 Bun and Node read installed files from disk. For browsers and Cloudflare Workers, [host the assets](#hosting-assets) over HTTP or use R2. Local results include an IANA `timezone` such as `Asia/Tokyo`, or `null` when unknown.
 
-## Street geocoding
+## On-demand benchmarks
 
-Our [worldwide street index](evals/streets/RESULTS.md#all-four-engines-on-the-same-address-export) is **9–90× smaller** than the other three indexes we tested. It uses **1.17 GB** on disk for the same addresses that take 10.79 GB in Tachyon, 15.72 GB in Capillary and 106.91 GB in Photon.
+**33%–93% smaller.** Our [entire R2 deployment](evals/streets/RESULTS.md#deployed-geocoding) uses **7.23 GB**, including the offline archive, country files and blocks organized for fast lookups. For the same address export, the local indexes used 10.79 GB for Tachyon, 15.72 GB for Capillary and 106.91 GB for Photon. These are storage totals. Clients download only the ranges they need.
 
-The [Node reader](scripts/datasets.md#read-houses-on-demand) installs in **98 KB**, including the GPS directory. Opening it makes no network requests. Across [150 live lookups](evals/streets/RESULTS.md#reading-house-data-on-demand), the median cold search took **one request** and downloaded **20 KB** for an address, **20 KB** for GPS or **6 KB** for a town. Ambiguous searches can read more. Set `maxBytes: 128_000` to stop before a lookup exceeds 128 KB.
+We ran 10,363 lookups over HTTPS against `data.geocodelm.cyrusnewday.com`. The first result had to match the house number within 100 metres. A different street name could still pass.
 
-You can also download the index for offline use. One Node process reading from disk peaked at **320 MiB** of RAM. The preloaded four-worker server peaked at **4.79 GiB**. The street index and reader are separate from the npm packages.
+| Lookup | Correct | Median | p95 | Median transfer |
+| --- | ---: | ---: | ---: | ---: |
+| Address → GPS | 4,321 / 4,363 (99.04%) | 34 ms | 200 ms | 20 KB |
+| GPS → Address | 5,973 / 6,000 (99.55%) | 35 ms | 119 ms | 20 KB |
 
-[![Speed and accuracy of the geocodelm street index, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
+Each direction used one reader and reused connections. A [separate test](evals/streets/RESULTS.md#reading-house-data-on-demand) with a new connection per query measured medians of 172 ms for text and 173 ms for GPS. Network conditions and cache hits affect latency.
 
-A match needs the right house number within 100 metres, even if the street name differs. The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
+### Local server comparison
+
+To compare all four engines under the same load, we ran each with four workers on one M3 Max Mac. Geocodelm preloaded the offline index. The times below exclude the trip to R2.
+
+[![Speed and accuracy of geocodelm, Capillary, Tachyon and Photon on the same Mac](evals/streets/composite.svg)](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html)
+
+The composite averages accuracy and p95 response time separately, giving text and GPS equal weight.
 
 When we also required the right street and tightened the radius to **25 metres**, geocodelm matched **4,253 of 4,363** typed addresses and **5,971 of 6,000** GPS points. These are known map addresses. [Compare all four engines](evals/streets/RESULTS.md#house-numbers-and-streets-within-25-metres).
 
-We preloaded geocodelm’s index and used four workers per server. On macOS we routed traffic to a separate port for each Capillary worker so all four handled requests.
+One Node process reading from disk peaked at **320 MiB** of RAM. The preloaded four-worker server peaked at **4.79 GiB**.
 
 <details>
 <summary>Compare text and GPS separately</summary>
@@ -308,7 +343,7 @@ See [`apps/README.md`](apps/README.md) for HTTP routes, binary restoration, and 
 
 ## Benchmarks
 
-These tests cover the JavaScript packages. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
+For addresses, see the [on-demand benchmarks](#on-demand-benchmarks). The tests below cover the JavaScript packages. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
 
 The accuracy tables report previous held and sealed evaluations. [The checksum manifest](evals/product-evals.sha256) pins the four product evaluation scripts. Use [the tuning splits](evals/README.md) during development. A forward answer counts as correct within 25 km of the true place, or within the place's own extent if larger.
 
@@ -352,7 +387,7 @@ Every country pack is under 1 MB Brotli. The 250 packs total ~45.2 MB Brotli (56
 
 ## Limits
 
-- **Locality precision.** Street addresses resolve to a town, district, or postcode centroid. Enable [Smart Hybrid](#smart-hybrid) for rooftop coordinates.
+- **Address coverage.** The [Node reader](#geocoding-on-demand) searches a map snapshot. New buildings may be missing, and the nearest address to a GPS point can be a neighbour. The forward npm package returns area centres.
 - **Bare postcodes without `country`.** Only 32% of bare postal codes resolve to the right country without a hint because digit sequences collide worldwide. Always pass `{ country }` for bare postcodes.
 - **Adversarial non-place text.** While real company names (`0.25%`) and SaaS/CRM junk (`0.33%`) rarely trigger false positives, 10.4% of hard place-like non-place strings in `abstention.ts --held` still score above `0.2`. Raise `minConfidence` (for example `0.60` for `≤ 2%` overall FP) when geocoding noisy free text.
 - **Long-tail sights and tiny villages.** Budget caps trim the smallest villages in CN, DE, FR, ID, IR, MX, PK, RU, TH, and US, and long-tail Wikivoyage sights (`37.2%` by bare name on `world-sights` held).
@@ -362,6 +397,7 @@ Every country pack is under 1 MB Brotli. The 250 packs total ~45.2 MB Brotli (56
 
 The code uses the [MIT licence](LICENSE). Each package includes a `NOTICE` for the bundled geographic data.
 
+- The [address data](https://data.geocodelm.cyrusnewday.com/v1/NOTICE.txt) comes from the December 20, 2026 Photon export, © OpenStreetMap contributors, under the ODbL. The town dictionary uses GeoNames.
 - **Place names:** [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — attribution required).
 - **Sights and alternate names:** [Wikidata](https://www.wikidata.org/) and [QRank](https://qrank.toolforge.org/) (CC0).
 - **Reverse-geocoding borders:** [Overture Maps Foundation](https://overturemaps.org/), including © OpenStreetMap contributors ([ODbL](https://opendatacommons.org/licenses/odbl/) — share-alike applies to derivative changes to border data).
@@ -386,12 +422,12 @@ just build
 packages/     Public Bun workspaces and the private core they share
 models/       Country matching, routing, landmarks, autocomplete and world maps
 apps/         Launch site, film renderer and two standalone Cloudflare Workers
-evals/        Accuracy suites, country tests and runtime measurements
+evals/        Accuracy suites, runtime measurements and the Node reader in streets/on-demand/
 scripts/      Build, packaging, input restoration, smoke tests and CDN export
 datasets/     Local inputs and intermediate files ignored by Git
 ```
 
-To trace a lookup, start with [the forward SDK](packages/forward/src/index.ts) and follow it into [the search logic](packages/forward/src/geocoder.ts). [Local evaluations](packages/forward/src/local.ts) read the compiled models directly. [Core](packages/core/src/) is private and ships inside the public bundles.
+For address lookups, start with the [Node reader](evals/streets/on-demand/index.mjs). For cities and time zones, start with [the forward SDK](packages/forward/src/index.ts) and follow it into [the search logic](packages/forward/src/geocoder.ts). [Local evaluations](packages/forward/src/local.ts) read the compiled models directly. [Core](packages/core/src/) is private and ships inside the public bundles.
 
 ### Run the demo
 

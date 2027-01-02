@@ -8,7 +8,7 @@
       note: "We ran Capillary’s queries on the same address export. Geocodelm and Capillary tied on reverse lookup at 27 misses each.",
       method: "We used the 4,363 complete addresses in Capillary’s 12,000 forward queries and all 6,000 GPS points. We supplied no extra city hints. The queries and address export both draw from OpenStreetMap.",
       rows: [
-        { name: "geocodelm", version: "Prototype", address: [4321, 4354], gps: [5973, 5991] },
+        { name: "geocodelm", version: "Local server", address: [4321, 4354], gps: [5973, 5991] },
         { name: "Capillary", version: "0.14.0", address: [4292, 4323], gps: [5973, 5987] },
         { name: "Tachyon", version: "0.2.22", address: [4262, 4291], gps: [5931, 5984] },
         { name: "Photon", version: "1.3.0", address: [4247, 4318], gps: [5927, 5986] },
@@ -87,19 +87,20 @@
 
   function drawOverview() {
     const sizes = [
-      ["geocodelm", 1170439598],
+      ["geocodelm", 7231140781],
       ["Tachyon", 10794213170],
       ["Capillary", 15720372880],
       ["Photon", 106907115315],
     ]
+    const smaller = bytes => Math.round(100 * (1 - sizes[0][1] / bytes))
     document.getElementById("overview").insertAdjacentHTML("afterbegin", `
     <figure id="disk-space" class="disk" aria-labelledby="disk-title">
       <figcaption>
-        <h2 id="disk-title">9–90× smaller</h2>
-        <p>Our worldwide street index uses <strong>1.17 GB</strong> on disk. The other three use 10.79 to 106.91 GB for the same addresses.</p>
-        <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/scripts/datasets.md#read-houses-on-demand">Use the street index ↗</a>
+        <h2 id="disk-title">${smaller(sizes[1][1])}%–${smaller(sizes.at(-1)[1])}% smaller</h2>
+        <p>We counted <strong>all ${(sizes[0][1] / 1e9).toFixed(2)} GB</strong> in our R2 bucket, including the offline download. The other bars show local indexes built from the same worldwide address data.</p>
+        <a href="benchmarks.html#resources">What’s included →</a>
       </figcaption>
-      <ul aria-label="Worldwide street indexes on disk">
+      <ul aria-label="Total geocodelm storage on R2 and local index sizes for the other engines">
         ${sizes.map(([name, bytes]) => `<li>
           <span>${name}</span>
           <i aria-hidden="true" style="width:${100 * bytes / sizes.at(-1)[1]}%"></i>
@@ -107,14 +108,33 @@
         </li>`).join("")}
       </ul>
     </figure>
+    <figure class="deployment" id="on-demand">
+      <figcaption>
+        <h2>On demand</h2>
+        <p>We ran 10,363 lookups over HTTPS using the public Node reader. The median search in either direction fetched <strong>20 KB in one request</strong>.</p>
+        <a href="https://github.com/CyrusNuevoDia/geocodelm/blob/main/evals/streets/RESULTS.md#deployed-geocoding">Reproduce the test ↗</a>
+      </figcaption>
+      <div>
+        <table class="data">
+          <caption>geocodelm over HTTPS</caption>
+          <thead><tr><th scope="col">Lookup</th><th scope="col">Median</th><th scope="col">p95</th><th scope="col">Correct</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Address → GPS</th><td>34 ms</td><td>200 ms</td><td>99.04%</td></tr>
+            <tr><th scope="row">GPS → Address</th><td>35 ms</td><td>119 ms</td><td>99.55%</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">We reused connections and checked the first result for the right house number within 100 m. In a separate test with new connections, medians rose to 172 ms for text and 173 ms for GPS.</p>
+      </div>
+    </figure>
     <div class="plot-header">
-      <h2 id="plot-title">Speed vs. accuracy</h2>
+      <h2 id="plot-title">Local speed vs. accuracy</h2>
       <div class="switch" role="group" aria-label="Benchmark metric">
         <button value="both" aria-pressed="true">Composite</button>
         <button value="address" aria-pressed="false">Text</button>
         <button value="gps" aria-pressed="false">GPS</button>
       </div>
     </div>
+    <p class="fine">We ran four servers on the same Mac with local data. Geocodelm used its preloaded offline index, so these times exclude R2 requests.</p>
     <div class="plot-body">
       <div id="scatter" aria-hidden="true">
         <div class="axis">First result correct ↑</div>
@@ -170,6 +190,9 @@
   }
   const chart = document.getElementById("house-chart")
   if (!chart) return
+  const resources = document.getElementById("resources")
+  if (location.hash === "#resources") resources.open = true
+  document.querySelector("#disk-space a").onclick = () => { resources.open = true }
   const snapshot = document.getElementById("snapshot")
   const details = document.getElementById("house-counts")
   chart.innerHTML = `

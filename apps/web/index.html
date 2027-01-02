@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>geocodelm — Geocoding without an API key</title>
-<meta name="description" content="Tag photos by city, find a contact’s time zone and turn place names into GPS coordinates with an open-source JavaScript SDK.">
+<meta name="description" content="Turn addresses into GPS coordinates and find the nearest address to a point. Start with a 98 KB reader and fetch map data on demand or work offline.">
 <meta property="og:title" content="geocodelm — Geocoding without an API key.">
-<meta property="og:description" content="Turn photo coordinates into cities, look up time zones and put places on a map in JavaScript.">
+<meta property="og:description" content="Find addresses, coordinates and time zones in JavaScript. Fetch map data on demand or work offline.">
 <meta property="og:image" content="https://cyrusnuevodia.github.io/geocodelm/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -74,13 +74,13 @@ input{flex:1;min-width:0;background:none;border:0;font:500 clamp(16px,1.4vw,23px
 #see-results{display:inline-block;margin-top:18px;font-weight:700}
 .install{background:var(--ink);color:var(--paper)}
 .install .split{align-items:start}
-.commands{gap:12px 22px;flex-wrap:wrap;font-size:.95em;border-bottom:1px solid #52716e}
+.commands{gap:12px 16px;flex-wrap:wrap;font-size:.95em;border-bottom:1px solid #52716e}
 .commands button{padding:0 0 10px;color:#c3dbd2;border-bottom:3px solid transparent;font-weight:600}
 .commands [aria-pressed=true]{color:var(--paper);border-color:var(--orange)}
 .shell{margin:25px 0;display:flex;align-items:center;justify-content:space-between;gap:15px}
 code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
-.shell code{color:#ffd186}
-#copy{display:flex;align-items:center;gap:6px;font-size:15px}
+.shell code{color:#ffd186;min-width:0}
+#copy{flex-shrink:0;display:flex;align-items:center;gap:6px;font-size:15px}
 #detail{color:#bfdbce;margin-top:22px}
 @media(min-width:1500px){
   .hero .wrap{width:min(86%,1540px)}
@@ -147,10 +147,10 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <div class="wrap pitch">
     <div>
       <h1>Geocoding<br>without an<br>API key.</h1>
-      <p><strong>Fast, accurate, and free.</strong> Turn GPS coordinates into cities, enrich CRM contacts with time zones, and put places on a map. All on your device, with no per-lookup fees.</p>
+      <p><strong>Fast, accurate, and free.</strong> Put an address on a map, find the nearest address to a GPS point or tag a photo with its city. Fetch map data as you go or work offline.</p>
       <div class="actions">
-        <a class="primary action" href="#try">Try it live <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
-        <a class="action" href="https://github.com/CyrusNuevoDia/geocodelm">View on GitHub ↗</a>
+        <a class="primary action" href="#install">Get started <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
+        <a class="action" href="https://github.com/CyrusNuevoDia/geocodelm">GitHub ↗</a>
       </div>
     </div>
     <video muted playsinline controls preload="none" poster="share.png" src="launch.mp4" aria-label="How geocodelm tags photos by city, adds time zones to contacts and puts towns on a map"></video>
@@ -158,11 +158,11 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <button class="pip" aria-label="Make Pip the fox hop"><img src="mascot.svg" alt="Pip the fox reading a trail map"></button>
 </header>
 <main>
-  <section class="wrap" id="proof" aria-label="Performance and cost">
+  <section class="wrap" id="proof" aria-label="On-demand geocoding in Node">
     <dl>
-      <div><dt>Fast</dt><dd><strong>0.008 ms</strong>Reverse lookup at p95</dd></div>
-      <div><dt>Accurate</dt><dd><strong>99.7%</strong>Reverse accuracy</dd></div>
-      <div><dt>Free</dt><dd><strong>$0</strong>Per million local lookups</dd></div>
+      <div><dt>Install</dt><dd><strong>98 KB</strong>Node reader download</dd></div>
+      <div><dt>Transfer</dt><dd><strong>20 KB</strong>Median per lookup</dd></div>
+      <div><dt>Requests</dt><dd><strong>1 GET</strong>Median per lookup</dd></div>
     </dl>
   </section>
   <section class="wrap" id="try" aria-label="Place and GPS lookup">
@@ -185,7 +185,7 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
       <div id="result" role="status"><img src="pin.svg" alt=""><div><strong></strong><small></small></div></div>
     </form>
   </section>
-  <section class="wrap" id="benchmarks" aria-label="Street index benchmarks">
+  <section class="wrap" id="benchmarks" aria-label="Geocoding benchmarks">
     <div id="overview">
       <a href="benchmarks.html" id="see-results">See all benchmarks →</a>
     </div>
@@ -193,12 +193,12 @@ code,pre{font:clamp(14px,1.1vw,19px)/1.65 var(--mono);white-space:pre-wrap;overf
   <section class="install" id="install">
     <div class="wrap split">
       <div class="intro"><h2>Add it to your app.</h2>
-        <p>If you’re reaching for Google Maps to find a city or time zone, you can do that locally in JavaScript. For delivery addresses or nearby businesses, keep a dedicated service for that step.</p>
-        <a href="https://github.com/CyrusNuevoDia/geocodelm#packages">Read the docs ↗</a>
+        <p>Use the Node reader to go from an address to coordinates and back. For cities, time zones and suggestions, install just the npm package you need.</p>
+        <a href="https://github.com/CyrusNuevoDia/geocodelm#get-started">Read the docs ↗</a>
       </div>
       <div>
         <div class="commands" role="group" aria-label="Choose an example">
-          <button aria-pressed="true">Forward</button><button>Reverse</button><button>Autocomplete</button>
+          <button aria-pressed="true">On demand</button><button>Forward</button><button>Reverse</button><button>Autocomplete</button>
         </div>
         <div class="shell"><code id="command"></code><button id="copy" aria-label="Copy install command"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></svg><span>Copy</span></button></div>
         <pre id="example"></pre><p id="detail"></p>
@@ -252,14 +252,14 @@ async function lookup() {
       client = await sdk.loadDemo()
       sdk.setOffline(true)
       form.dataset.ready = 'true'
-      $('.status').textContent = 'Ready offline'
+      $('.status').textContent = 'City demo · Ready offline'
     }
     const hit = forward ? await client.geocode(query) : await client.reverseGeocode(lat, lng)
     if (query !== input.value.trim()) return
     if (!hit) return display('No place found', forward ? 'Try a larger city or add the country.' : 'Try a point on land.')
     const exampleIndex = forward ? 0 : 1
     examples[exampleIndex][2] = forward ? JSON.stringify(query) : [lat, lng].join(', ')
-    showExample(exampleIndex)
+    if (commands[0].getAttribute("aria-pressed") !== "true") showExample(exampleIndex + 1)
     lastHit = hit
     const coordinates = 'Area centre · ' + hit.lat.toFixed(4) + ', ' + hit.lng.toFixed(4)
     display(hit.formatted, [forward && coordinates, hit.timezone].filter(Boolean).join(' · '))
@@ -309,7 +309,22 @@ function resetCopy() {
 function showExample(i) {
   resetCopy()
   commands.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)))
-  const [pkg, fn, args, detail] = examples[i]
+  if (i === 0) {
+    $('#command').textContent = 'bash scripts/restore-dataset.sh reader'
+    $('#example').textContent = `import { open } from "./evals/streets/on-demand/index.mjs"
+
+const db = await open()
+try {
+  const [point] = await db.geocode("10 Downing Street, London")
+  const [address] = await db.reverseGeocode(51.5034937, -0.1276938)
+  console.log(point, address)
+} finally {
+  db.close()
+}`
+    $('#detail').textContent = 'Run from the repo root with Node 24. For offline use, run bash scripts/restore-dataset.sh houses once, then use open({ offline: true }).'
+    return
+  }
+  const [pkg, fn, args, detail] = examples[i - 1]
   $('#command').textContent = 'bun add @geocodelm/' + pkg
   $('#example').textContent = 'import { ' + fn + ' } from "@geocodelm/' + pkg + '"\n\nconst result = await ' + fn + '(' + args + ')\nconsole.log(result)'
   $('#detail').textContent = detail
