@@ -1,6 +1,6 @@
-# Offline street geocoding
+# Geocoding benchmarks
 
-This is a Node 24 experiment. It leaves the published geocodelm packages, their town models and the Workers unchanged. [Results](RESULTS.md) explains what the numbers measure. [The audit](GOAL.md) defines which claims the evidence can support.
+Start with the [deployed benchmark](RESULTS.md#deployed-geocoding) for the Node 24 reader and [public map data](../../scripts/datasets.md). The npm packages and Workers use separate models. [Results](RESULTS.md) explains what the numbers measure. [The audit](GOAL.md) defines which claims the evidence can support.
 
 The [matched comparison](RESULTS.md#all-four-engines-on-the-same-address-export) uses the same 1.17 GB index for local and server lookups. See [offline memory and house accuracy](RESULTS.md#house-numbers-and-streets-within-25-metres) and the [public v1 snapshots](../../scripts/datasets.md). The older [2.00 GB single-file experiment](RESULTS.md#one-file-for-offline-street-lookup) targets a 32,000-byte read limit. The separate 46.7 MB country files support place search.
 

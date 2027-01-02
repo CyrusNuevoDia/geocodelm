@@ -1,4 +1,4 @@
-"""Select the same 50 public addresses and GPS points as v2, plus 50 towns."""
+"""Prepare the public latency sample or all complete addresses and GPS points."""
 import json
 import sys
 from hashlib import sha256
@@ -7,9 +7,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rivals import blind, corpus
 
-for kind in ("address", "reverse", "town"):
+full = sys.argv[1:] == ["--full"]
+kinds = ("address", "reverse") if full else ("address", "reverse", "town")
+for kind in kinds:
     direction = "reverse" if kind == "reverse" else "forward"
     rows, _, _ = corpus(direction, False)
     queries = [blind(row) for row in rows if row["kind"] == kind]
+    if full:
+        print(json.dumps(queries))
+        continue
     queries.sort(key=lambda row: sha256(("r2-latency-v1:" + row["id"]).encode()).digest())
     print(json.dumps(queries[100:150]))

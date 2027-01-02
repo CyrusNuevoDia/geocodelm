@@ -1,10 +1,14 @@
-# Offline street geocoding results
+# Geocoding results
+
+Start with the [deployed reader](#deployed-geocoding) for HTTPS performance and storage. The [four-server comparison](#native-macos-over-http) measures local execution. [Interactive benchmarks](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) · [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
+
+## Earlier experiments
 
 The 2 m combined files cleared 95% both ways on 1,000 areas with 24,698,240 mapped addresses. That result measures recovery of places already on a map. When the earlier map lacked the OSM object ID, forward accuracy fell to 73.76% and reverse to 60.56%.
 
 For a known neighborhood, use a complete file if it fits and a smaller disk around the point of interest otherwise. For a photo with ordinary GPS uncertainty, show a street before promising a house number. At 10 m of Gaussian error per axis, street agreement was 91.74% and house agreement was 48.27%.
 
-This is a local Node 24 research build. The [benchmarks page](https://cyrusnuevodia.github.io/geocodelm/benchmarks.html) charts the measured results. The [1.17 GB server index](#all-four-engines-on-the-same-address-export) in the comparison and the [2.00 GB offline map](#one-file-for-offline-street-lookup) are different experiments. Neither is part of the npm packages or Workers, which operate at place level. [Reproduction](README.md) · [Claim criteria](GOAL.md) · [Source preparation](sources/README.md)
+The [1.17 GB offline index](#all-four-engines-on-the-same-address-export) powers the local comparison. The [2.00 GB map](#one-file-for-offline-street-lookup) was a separate experiment.
 
 Paths to local experiment files are relative to `datasets/streets/scratch/`. The datasets, individual responses and supplementary trials stay on the research drive.
 
@@ -997,9 +1001,43 @@ The [v1 snapshot](../../scripts/datasets.md) has 1,160,462,039 bytes of address 
 
 Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked. We timed synchronous calls after opening the index and left the OS file cache intact. Peak resident memory includes Node and the replay driver. It isn’t a minimum RAM requirement. The separate four-worker HTTP throughput test peaked at 4.79 GiB for the preloaded server.
 
+### Deployed geocoding
+
+On January 1, 2027, the public `geocodelm-data` bucket contained **301 objects totalling 7,231,140,781 bytes**. We summed every object in the listing across all prefixes, including the optional archive, reader, country files and notices. The [manifest](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) spans multiple versions. The v6 direct lookup files duplicate data to avoid extra round trips.
+
+| R2 prefix | Bytes | Contents |
+| --- | ---: | --- |
+| v1 | 1,290,958,595 | Offline archive, country files and notices |
+| v2 | 316,438,634 | Number and street indexes |
+| v5 | 1,735,067,363 | Shared tiles, routes and town data |
+| v6 | 3,881,009,771 | Reader and direct lookup blocks |
+| v7 | 7,666,418 | Directory and city buckets |
+
+Compared with the [local serving files](#all-four-engines-on-the-same-address-export) for Tachyon, Capillary and Photon, this uses **33%, 54% and 93% less storage**, respectively. These percentages use unrounded bytes and each competitor as the denominator. The offline reader only needs the 1.17 GB index and the installed reader.
+
+We sent every complete address and GPS point in the pinned public replay through the default Node reader over HTTPS to `data.geocodelm.cyrusnewday.com`. Two streams ran concurrently on an M3 Max with Node 24.22.1, one sequential reader per direction. Both started with empty caches, kept decoded pages in memory and shared Node’s connection pool. We disabled persistent directory caching and left request and byte limits unset. Timings include the first connection, range requests, decoding and ranking. They exclude installation and opening the reader. Network location and Cloudflare cache state can change these results.
+
+| Input | First correct | Errors | Median / p95 | One GET | Median / p95 body bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Address → GPS | 4,321 / 4,363 | 0 | 34 / 200 ms | 4,004 | 20,480 / 51,341 |
+| GPS → address | 5,973 / 6,000 | 0 | 35 / 119 ms | 5,970 | 20,480 / 34,816 |
+
+Of 10,363 queries, 10,329 transferred less than 128,000 body bytes. The 34 larger queries were all forward searches. We checked the normalized number and a 100 m radius against the reference, ignoring the street name. Empty results and errors count as misses. Percentiles use nearest rank. These public cases informed development. The [local server timings](#native-macos-over-http) use a different load and transport.
+
+To reproduce from the repo root, prepare the [pinned inputs](README.md#blind-replays) first. This makes thousands of public requests.
+
+```sh
+bash scripts/restore-dataset.sh reader
+runner=evals/streets/on-demand
+out=datasets/streets/scratch
+uv run --no-project --with orjson --with zstandard python "$runner/panel.py" --full > "$out/panel.jsonl"
+node "$runner/deployed.mjs" "$out/panel.jsonl" > "$out/deployed.jsonl"
+uv run --no-project --with orjson --with zstandard python "$runner/score.py" "$out/deployed.jsonl"
+```
+
 ### Reading house data on demand
 
-The [v6 reader](../../scripts/datasets.md#read-houses-on-demand) downloads a median of one range for a street address, GPS point or town name. The 97,644-byte installation includes the engine, license and a 52,591-byte GPS directory. Opening the reader makes no network requests.
+The [v6 reader](../../scripts/datasets.md#geocoding-on-demand) downloads a median of one range for a street address, GPS point or town name. The 97,644-byte installation includes the engine, license and a 52,591-byte GPS directory. Opening the reader makes no network requests.
 
 **Live HTTPS results**
 
@@ -1031,7 +1069,7 @@ Cold and warm medians can swap order because the network varies between requests
 
 A complete address selects a 20,480-byte block containing the labels and coordinates. Different ways to split the house number from the street select the same block. The scorer checks the full strings and breaks ties in the original map order. GPS uses the installed directory to select a rectangle with a 100 m overlap, so points near a boundary still need only one range. For primary town names, the reader fetches a 6,256-byte block of first results computed by the offline scorer.
 
-The [current directory](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) lets broader address searches reuse the same tiles as exact matches. This cut total R2 storage from 8.54 GB to 7.23 GB, including the 3.88 GB of direct lookup files. The [offline index](../../scripts/datasets.md#download-the-house-index-for-offline-use) and the servers used in the other benchmarks still use the original 1.17 GB map.
+The [current directory](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) lets broader address searches reuse the same tiles as exact matches. This cut total R2 storage from 8.54 GB to 7.23 GB, including the 3.88 GB of direct lookup files. The [offline index](../../scripts/datasets.md#download-the-offline-index) and the servers used in the other benchmarks still use the original 1.17 GB map.
 
 **Larger local replay**
 
@@ -1043,7 +1081,7 @@ We served the same ranges from local files with a fresh reader per query and no 
 | 6,000 GPS points | 6,000 | 6,000 | 20,480 / 34,816 B | 73,728 B |
 | 2,908 towns | 2,667 | 2,906 | 6,256 / 91,053 B | 895,865 B |
 
-The separate mixed forward panel includes short prefixes. All 12,000 results matched disk with one shared reader. Sharing the smaller tiles cut total transfer from 1.50 GB to 599 MB. Requests increased from 55,588 to 56,429. The largest lookup used 425 GETs and 3.76 MB. Use [per-query limits](../../scripts/datasets.md#read-houses-on-demand) or the offline map if broad searches would cost too much.
+The separate mixed forward panel includes short prefixes. All 12,000 results matched disk with one shared reader. Sharing the smaller tiles cut total transfer from 1.50 GB to 599 MB. Requests increased from 55,588 to 56,429. The largest lookup used 425 GETs and 3.76 MB. Use [per-query limits](../../scripts/datasets.md#geocoding-on-demand) or the offline map if broad searches would cost too much.
 
 **Reproduce the live comparison**
 

@@ -1,10 +1,10 @@
 # Public map downloads
 
-The [on-demand reader](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) reads small ranges for street addresses, GPS coordinates and towns. The [v1 house archive](https://data.geocodelm.cyrusnewday.com/v1/manifest.json) still works offline. Country files also stay under `v1/`.
+The [on-demand reader](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) reads small ranges for street addresses, GPS coordinates and towns. The [v1 offline archive](https://data.geocodelm.cyrusnewday.com/v1/manifest.json) still works offline. Country files also stay under `v1/`.
 
 Cloudflare serves the files directly from R2 through its cache. You don’t need a Worker, a Cloudflare account or an API key.
 
-## Read houses on demand
+## Geocoding on demand
 
 From the repository root, install the pinned JavaScript reader once. The commands below use Node 24. They don’t require an SDK build.
 
@@ -43,7 +43,7 @@ To bound each lookup, use `await open({ maxBytes: 128_000, maxRequests: 3 })`. E
 
 The search runs locally. R2 receives the requested byte ranges, which can reveal which areas you’re looking up. Use offline mode to keep reads on your device. Very broad prefixes can hit the reader’s page limit. See [the comparison](../evals/streets/RESULTS.md#reading-house-data-on-demand).
 
-## Download the house index for offline use
+## Download the offline index
 
 Install the reader as above, then run the following. Allow 2.5 GB of temporary space while the script assembles, verifies and extracts the nine archive parts.
 
@@ -52,7 +52,7 @@ bash scripts/restore-dataset.sh houses
 node evals/streets/on-demand/lookup.mjs --offline "10 Downing Street, London"
 ```
 
-In JavaScript, use `await open({ offline: true })` and omit `db.stats()`. This opens the 1,170,439,598 bytes of index files under `datasets/v1/houses/` without making network calls. The npm packages still cover place-level geocoding.
+In JavaScript, use `await open({ offline: true })` and omit `db.stats()`. This opens the 1,170,439,598 bytes of index files under `datasets/v1/houses/` without making network calls. The npm packages use separate maps for cities and time zones.
 
 ### Rebuild the delivery files
 
