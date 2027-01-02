@@ -1,3 +1,5 @@
+import { capitals } from "./names.ts"
+
 type Files = Record<string, ArrayBuffer | WebAssembly.Module>
 type Exports = {
   memory: WebAssembly.Memory
@@ -40,14 +42,6 @@ const SIN_REACH = Math.sin(REACH)
 const LIMIT = Math.sin(REACH / 2) ** 2
 const RADIUS = REACH * 2000 / RAD
 const countryNames = Intl.DisplayNames && new Intl.DisplayNames(["en"], { type: "region" }) // the Vatican has no regions to name
-
-/** Names are stored in lower case. A 1 marks a letter whose case isn't the usual one for its place in the word. */
-const capitals = (name: string) =>
-  name.replace(/(?<=^|[ \-'’‘ʻ(/.])(\x01?)([^])|\x01([^])/g, (_, mark, first, inner) => {
-    const letter = inner ?? first
-    const capital = letter.toUpperCase()
-    return (inner || !mark) && capital.length === 1 ? capital : letter
-  })
 
 export async function open() {
   const names = ["map.bin", "map.wasm", ...(NAMES ? ["names.bin"] : [])]

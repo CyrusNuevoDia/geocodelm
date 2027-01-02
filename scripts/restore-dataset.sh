@@ -12,17 +12,23 @@ esac
 
 dest="datasets/$version/$1"
 mkdir -p "datasets/$version"
-if [[ -e "$dest" ]]; then
-  echo "Already installed at $dest"
-  exit 0
-fi
-
 stage=$(mktemp -d "datasets/$version/.download.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/files"
 download() {
   curl -fsS --retry 4 --retry-all-errors --connect-timeout 15 --max-time 300 "$base/$1" -o "$2"
 }
+
+if [[ $1 == reader && ! -f datasets/v8/reader/places.br ]]; then
+  download v8/places/directory-fba3778e23067e13.br "$stage/places.br"
+  (cd "$stage" && printf '%s  places.br\n' fba3778e23067e13f9cbfeb63bd8e6b3215c37b5824b04923006aa66b2a56c0b | shasum -a 256 -c -)
+  mkdir -p datasets/v8/reader
+  mv "$stage/places.br" datasets/v8/reader/
+fi
+if [[ -e "$dest" ]]; then
+  echo "Already installed at $dest"
+  exit 0
+fi
 
 if [[ $1 == reader ]]; then
   download v6/reader/reader-cbef2377e7e69bd8.tar.gz "$stage/archive.tar"

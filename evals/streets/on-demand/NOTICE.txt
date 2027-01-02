@@ -1,0 +1,17 @@
+geocodelm v8 geographic metadata
+
+Address data and administrative boundaries © OpenStreetMap contributors
+(https://www.openstreetmap.org/copyright). Boundaries are adapted from
+Overture Maps Foundation divisions (https://overturemaps.org/). Address
+locations come from the 2026-12-20 Photon export credited in /v1/NOTICE.txt.
+
+The derived database is available under the Open Database License 1.0
+(https://opendatacommons.org/licenses/odbl/1-0/). The two files linked from
+https://data.geocodelm.cyrusnewday.com/v8/manifest.json contain the complete
+metadata layer. Boundaries have been simplified and tiled. City extents
+are derived from indexed addresses and the map's administrative regions.
+A region for a small island may be inferred from nearby land.
+
+Place names and town centres adapted from GeoNames (https://www.geonames.org/),
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Names, population
+classes and coordinates have been filtered, normalized and indexed.

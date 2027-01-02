@@ -14,7 +14,7 @@ node evals/streets/on-demand/lookup.mjs "10 Downing Street, London"
 node evals/streets/on-demand/lookup.mjs 51.5034937 -0.1276938
 ```
 
-The one-time 97,644-byte install includes the JavaScript engine, its license and a 52,591-byte GPS directory. Opening the installed reader makes **zero network requests**. These medians cover all map response bodies for a complete lookup with an empty cache. See [the live benchmark](../evals/streets/RESULTS.md#reading-house-data-on-demand) for cold connections, repeat queries and larger searches.
+The 97,644-byte reader archive includes the JavaScript engine, its license and a 52,591-byte GPS directory. The restore command also installs the SDK’s 19,568-byte place directory (117,212 bytes in total). Opening the installed reader makes **zero network requests**. These medians cover all map response bodies for a complete lookup with an empty cache. See [the live benchmark](../evals/streets/RESULTS.md#reading-house-data-on-demand) for cold connections, repeat queries and larger searches.
 
 | Input | What the reader fetches first | Median total | Median GETs |
 | --- | --- | ---: | ---: |
@@ -75,6 +75,20 @@ node evals/streets/on-demand/build-towns.mjs
 ```
 
 The manifest lists the current files across versioned paths. Keep the v1 archive and countries, v2 street postings and number index, v5 tiles and search data, v6 reader and direct lookup files, and v7 street directory and city buckets together. The v7 directory and city buckets are pinned downloads. Older checkouts that fetch v4 tiles need the current on-demand code. The offline archive is unchanged.
+
+### Rebuild the SDK metadata
+
+The [v8 manifest](https://data.geocodelm.cyrusnewday.com/v8/manifest.json) extends v7. The address and GPS blocks stay unchanged. One file contains city buckets for forward queries and boundary tiles for reverse queries. Each lookup reads just the relevant range. The [notice](https://data.geocodelm.cyrusnewday.com/v8/NOTICE.txt) covers the source data and adaptations.
+
+Start with the v1 offline index, the restored 5 MB model and `just build`. Set `CXX` and `WASM_LD` if the WebAssembly-capable Clang and linker are outside your path. Building the SDK from the pinned files doesn’t require either tool.
+
+```sh
+sh models/reverse/build/wasm.sh geometry
+node evals/streets/on-demand/build-bounds.mjs
+node evals/streets/on-demand/build-localities.mjs
+```
+
+Check `datasets/v8/build/files.json` against the manifest. The first pass groups actual indexed positions by city and administrative region. The reader resolves overlapping boxes against the polygons. For mapped addresses on small islands missing from the simplified coastline, the builder accepts a nearby region only if samples in the first ring that reaches land agree. Open water without an address still returns `null`.
 
 ## Country files for forward search
 
