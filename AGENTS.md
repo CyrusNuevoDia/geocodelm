@@ -6,9 +6,9 @@ Run commands from the repository root. Use Bun for dependencies and bundles, `ju
 
 ## Geocoding
 
-Lead with the task and call it geocoding. For addresses and the nearest address to a GPS point, start with the [Node reader](evals/streets/on-demand/index.mjs) and its [quick start](README.md#geocoding-on-demand). It reads public map ranges by default. Offline use is optional. Its methods return ranked arrays with `lat` and `lon`.
+Lead with the task and call it geocoding. Keep the public calls `geocode`, `reverseGeocode` and `suggest`, and their `lat` and `lng` results. [The npm examples](README.md#geocoding-on-demand) and the homepage use the same package entries. Default address queries fetch R2 ranges. Keep raw queries local and preserve local place lookup for private sources and offline fallback.
 
-The three npm packages handle cities, time zones and suggestions. The homepage widget uses those packages and shows area centres. SDK lookups return `lat` and `lng`. Keep the reader, address data and optional country files out of npm. The former `@geocodelm/data` package is outside the release group.
+[The SDK builder](scripts/build-addresses.mjs) bundles the portable reader from the same pinned engine as the [Node reader](evals/streets/on-demand/index.mjs). The latter supports offline archives, explicit limits and ranked arrays with `lat` and `lon`. Keep map blocks and country files out of npm. The former `@geocodelm/data` package is outside the release group.
 
 ## Place SDK
 
@@ -73,7 +73,7 @@ Keep the four-server chart local. The composite gives text and GPS equal weight 
 | Published tarball | Maximum bytes | Constraint |
 | --- | ---: | --- |
 | `@geocodelm/autocomplete` | 750,000 | `suggest.bin` must fit in 620,000 bytes at Brotli quality 11. |
-| `@geocodelm/forward` | 4,960,000 | Ship zero WASM modules. Keep Bun ESM splitting so the browser and Worker entries share code. |
+| `@geocodelm/forward` | 5,150,000 | Ship zero WASM modules. Keep Bun ESM splitting so the browser and Worker entries share code. |
 | `@geocodelm/reverse` | 5,500,000 | Use the 5 MB map. The web demo uses the 2 MB map. |
 
 Keep the SDK below 100 MB peak in a single 128 MiB isolate with zero resets. Splitting via `env.WORLD` must remain optional. The [standalone Workers](apps/README.md) must also run without resets or R2. Keep gzip-9 size below 9.6 MB for forward and 9.8 MB for reverse. The 10 MB reverse map exceeded the isolate limit on the first request.

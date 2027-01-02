@@ -1,6 +1,6 @@
 {
   "name": "@geocodelm/autocomplete",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Offline global place suggestions for location pickers",
   "type": "module",
   "license": "MIT",

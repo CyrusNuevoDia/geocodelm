@@ -6,84 +6,45 @@
 
 **Fast, accurate, and free.** Put an address on a map, find the nearest address to a GPS point or tag a photo with its city. Search on your device and fetch map data as you go, or download it once to work offline.
 
-[Try the city demo](https://cyrusnuevodia.github.io/geocodelm/#try) · [See benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
+[Try the demo](https://cyrusnuevodia.github.io/geocodelm/#try) · [See benchmarks](https://cyrusnuevodia.github.io/geocodelm/#benchmarks) · [How it works](https://cyrusnuevodia.github.io/geocodelm/how-it-works.html)
 
 ## Get started
 
 ### Geocoding on demand
 
-With Node 24, clone this repo and download the **98 KB** reader. You can start searching without building the SDK or signing into Cloudflare.
-
 ```sh
-git clone --depth 1 https://github.com/CyrusNuevoDia/geocodelm.git
-cd geocodelm
-bash scripts/restore-dataset.sh reader
-node evals/streets/on-demand/lookup.mjs "10 Downing Street, London"
-node evals/streets/on-demand/lookup.mjs 51.5034937 -0.1276938
+npm install @geocodelm/forward @geocodelm/reverse @geocodelm/autocomplete
 ```
 
-In a `.mjs` file at the repo root, reuse the reader so nearby searches can share cached data. Both methods return ranked arrays. Pass latitude first.
+Install only the packages you use. In Node, Bun and browsers, the SDK reads small blocks from Cloudflare R2 as you search. No API key or map setup is required.
 
 ```js
-import { open } from "./evals/streets/on-demand/index.mjs"
-
-const db = await open()
-try {
-  const [point] = await db.geocode("10 Downing Street, London")
-  console.log(point?.lat, point?.lon) // 51.5034937 -0.1276938
-
-  const [address] = await db.reverseGeocode(51.5034937, -0.1276938)
-  console.log(address?.number, address?.street, address?.city) // 10 Downing Street London
-} finally {
-  db.close()
-}
-```
-
-The reader opens without a network request. In our [live replay](#on-demand-benchmarks), the median lookup in either direction fetched **20 KB in one request**. Partial addresses and multiple matches can take more. To cap each search, use `open({ maxRequests: 3, maxBytes: 128_000 })`. A search that would exceed either limit rejects with `REQUEST_LIMIT` or `BYTE_LIMIT`.
-
-Your query stays local, but the byte ranges requested from Cloudflare R2 can reveal the area. For fully offline use, run `bash scripts/restore-dataset.sh houses` once and switch to `open({ offline: true })` or pass `--offline` to the CLI above. The [offline index](scripts/datasets.md#download-the-offline-index) takes **1.17 GB** on disk.
-
-### Cities and time zones
-
-Use the [npm packages](#packages) for photos, CRM contacts and location pickers. The [browser demo](https://cyrusnuevodia.github.io/geocodelm/#try) uses these packages. An address there returns the centre of its city, district or postcode. For a specific building, use the [Node reader](#geocoding-on-demand).
-
-#### Place → GPS
-
-```sh
-bun add @geocodelm/forward
-```
-
-```ts
 import { geocode } from "@geocodelm/forward"
-
-const place = await geocode("Tokyo, Japan")
-console.log(place?.lat, place?.lng, place?.timezone)
-```
-
-#### GPS → Place
-
-Use the reverse package to label a photo from its GPS coordinates. The npm package includes a 5 MB map. The browser demo uses a smaller 2 MB map.
-
-```sh
-bun add @geocodelm/reverse
-```
-
-```ts
 import { reverseGeocode } from "@geocodelm/reverse"
+import { suggest } from "@geocodelm/autocomplete"
 
-const place = await reverseGeocode(48.8566, 2.3522)
-console.log(place?.name, place?.timezone) // Paris Europe/Paris
+const point = await geocode("10 Downing Street, London")
+console.log(point?.lat, point?.lng) // 51.5034937 -0.1276938
+
+const place = await reverseGeocode(51.5034937, -0.1276938)
+console.log(place?.formatted) // 10 Downing Street, London, SW1A 2AA, United Kingdom
+
+const matches = await suggest("1 Downing Street, London")
 ```
+
+For best results, include a house number and put a comma before the city. A match gives you the mapped coordinates and a full `formatted` address. If no address is available, you can still get a place centre or `null`. Forward address IDs start with `address:`. GPS lookups return the nearest mapped address within 100 metres when available. Use `reverseGeocodeBatch` for local place and time zone lookups.
+
+Your query stays on your device. The requested byte ranges can reveal the area to Cloudflare. Custom asset sources and the Worker entries use your own place data. For fully offline address search or explicit request limits, see the [Node reader and offline index](scripts/datasets.md).
 
 ## Packages
 
-Each package installs separately. Sizes are compressed npm downloads for v0.0.2. The Node reader and its map files are separate downloads.
+Each package installs separately. Sizes are compressed npm downloads for v0.0.3. The address map stays on R2.
 
 | Package | Download | Use it for |
 | --- | ---: | --- |
-| [`@geocodelm/forward`](packages/forward/) | 4.95 MB | Find coordinates for cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
-| [`@geocodelm/reverse`](packages/reverse/) | 5.05 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with places and time zones. |
-| [`@geocodelm/autocomplete`](packages/autocomplete/) | 664 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
+| [`@geocodelm/forward`](packages/forward/) | 5.10 MB | Find coordinates for addresses, cities, regions and countries, [enrich a contact list](#batch-crm-and-etl) or run the [CLI](#streaming-cli). |
+| [`@geocodelm/reverse`](packages/reverse/) | 5.21 MB | [Tag photos and GPS tracks](#gps-points-photos-and-telemetry) with addresses, places and time zones. |
+| [`@geocodelm/autocomplete`](packages/autocomplete/) | 739 KB | [Build a location picker](#location-pickers-and-near-me-filters) with 35,153 places and landmarks, typo tolerance and map adapters. |
 
 A separate [46.7 MB dataset](#addresses-and-postcodes) adds postcodes, small towns and landmarks. It contains 250 country files and three additional landmark files for India, Russia and the US. The [public v1 download](scripts/datasets.md#country-files-for-forward-search) includes the complete set or individual country files.
 
@@ -153,7 +114,7 @@ console.log(nearby?.landmarks?.[0]?.name) // Eiffel Tower
 
 ## Addresses and postcodes
 
-On this branch, Node, Bun and the CLI read optional country files from `GEOCODELM_DATA`. Set it before importing forward. From a [built checkout](#development), use the directory below. You can also [download the country files](scripts/datasets.md#country-files-for-forward-search) and use the extracted directory. The published v0.0.2 SDK predates this setting.
+Node, Bun and the CLI read optional country files from `GEOCODELM_DATA`. Set it before importing forward. From a [built checkout](#development), use the directory below. You can also [download the country files](scripts/datasets.md#country-files-for-forward-search) and use the extracted directory. When this directory is set, forward uses those local files and skips public map requests.
 
 The forward geocoder uses a country hint to distinguish postcodes shared by multiple countries. Keep leading zeros by passing the postcode as a string.
 
@@ -215,7 +176,7 @@ Use `--field` for free-text JSONL. Providing any street, city, region, or postco
 ## Location pickers and "near me" filters
 
 ```sh
-bun add @geocodelm/autocomplete
+npm install @geocodelm/autocomplete
 ```
 
 ```ts
@@ -251,7 +212,7 @@ Both `@geocodelm/autocomplete` and `@geocodelm/forward` export `createMapLibreGe
 The examples below use forward search, [local postcode data](#addresses-and-postcodes) and reverse lookup.
 
 ```sh
-bun add @geocodelm/forward @geocodelm/reverse
+npm install @geocodelm/forward @geocodelm/reverse
 ```
 
 ```ts
@@ -290,7 +251,7 @@ await hybridGoogle.geocode({ address: "1600 Amphitheatre Pkwy, Mountain View, CA
 console.log(hybridGoogle.stats())
 ```
 
-Use `mode: "low-confidence"` to try local resolution even for street addresses, or `mode: "never"` to stay offline. Provide `apiKey` (with optional `fetch` and `endpoint`) or a custom `escalate(request)` hook for a proxy.
+Use `mode: "low-confidence"` to try local resolution even for street addresses, or `mode: "never"` to skip the external provider. Provide `apiKey` (with optional `fetch` and `endpoint`) or a custom `escalate(request)` hook for a proxy.
 
 By default, each client caches up to 10,000 escalated responses in memory. **Set `cacheEscalations: false` for restricted provider data**, including [temporary Mapbox results](https://docs.mapbox.com/api/search/geocoding/#storing-geocoding-results) and [standard Google Geocoding responses](https://developers.google.com/maps/documentation/geocoding/policies). `stats()` reports `localHits`, `escalatedHits`, `escalationCacheHits`, and `estimatedSavingsUSD` (assuming \$0.005 per avoided call).
 
@@ -343,7 +304,7 @@ See [`apps/README.md`](apps/README.md) for HTTP routes, binary restoration, and 
 
 ## Benchmarks
 
-For addresses, see the [on-demand benchmarks](#on-demand-benchmarks). The tests below cover the JavaScript packages. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
+For addresses, see the [on-demand benchmarks](#on-demand-benchmarks). The tests below cover local place lookups. With the 5 MB reverse map open, 95% of individual lookups took 0.008 ms or less. The [reverse evaluator](evals/reverse/reverse.ts) averages country, region and town accuracy on population-sampled points.
 
 The accuracy tables report previous held and sealed evaluations. [The checksum manifest](evals/product-evals.sha256) pins the four product evaluation scripts. Use [the tuning splits](evals/README.md) during development. A forward answer counts as correct within 25 km of the true place, or within the place's own extent if larger.
 
@@ -387,7 +348,7 @@ Every country pack is under 1 MB Brotli. The 250 packs total ~45.2 MB Brotli (56
 
 ## Limits
 
-- **Address coverage.** The [Node reader](#geocoding-on-demand) searches a map snapshot. New buildings may be missing, and the nearest address to a GPS point can be a neighbour. The forward npm package returns area centres.
+- **Address coverage.** The [geocoder](#geocoding-on-demand) searches a map snapshot. New buildings may be missing, and the nearest address to a GPS point can be a neighbour. Check the returned address before using its coordinates.
 - **Bare postcodes without `country`.** Only 32% of bare postal codes resolve to the right country without a hint because digit sequences collide worldwide. Always pass `{ country }` for bare postcodes.
 - **Adversarial non-place text.** While real company names (`0.25%`) and SaaS/CRM junk (`0.33%`) rarely trigger false positives, 10.4% of hard place-like non-place strings in `abstention.ts --held` still score above `0.2`. Raise `minConfidence` (for example `0.60` for `≤ 2%` overall FP) when geocoding noisy free text.
 - **Long-tail sights and tiny villages.** Budget caps trim the smallest villages in CN, DE, FR, ID, IR, MX, PK, RU, TH, and US, and long-tail Wikivoyage sights (`37.2%` by bare name on `world-sights` held).
@@ -414,7 +375,7 @@ just restore-inputs
 just build
 ```
 
-`just restore-inputs` downloads missing model files, site media and fixtures and leaves existing files alone. `just build` assembles the SDK from those inputs. It writes each publishable package to `packages/<name>/dist/` and the combined SDK to the root `dist/` for evaluations, the demo and CDN exports.
+`just restore-inputs` downloads missing model files, site media and fixtures and leaves existing files alone. `just build` assembles the SDK from those inputs. It writes each publishable package to `packages/<name>/dist/` and the combined SDK to the root `dist/` for evaluations and CDN exports.
 
 ### Repository layout
 
