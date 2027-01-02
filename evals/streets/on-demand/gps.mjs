@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs"
-import { brotliDecompressSync, zstdDecompressSync } from "node:zlib"
+import { tree } from "./gps-tree.mjs"
+import { zstdDecompressSync } from "node:zlib"
 import { openSpatial } from "../../../datasets/v6/reader/street.mjs"
 import { pages } from "./tiles.mjs"
 
@@ -7,7 +7,6 @@ const files = [[0, "8011ab1ecfe915df"], [399990784, "2b0bebb0c25fce57"], [799973
 const stride = 2048
 // A zero splits a rectangle. Other values store the number of units plus
 // one, so empty cells can resolve without a request.
-const tree = brotliDecompressSync(readFileSync(new URL("../../../datasets/v6/reader/gps.br", import.meta.url)))
 const index = new Uint32Array(tree.length)
 let next = 1
 for (let i = 0; i < tree.length; i++) {

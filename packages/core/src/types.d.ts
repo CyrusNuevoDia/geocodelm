@@ -28,7 +28,7 @@ export type Nearby = {
   lat: number
   lng: number
   match: "inside" | "near" | "region"
-  /** Great-circle distance to the centre in km, or null for regions and missing centres. */
+  /** Distance to the matched address or place centre in km, or null for regions and missing centres. */
   distanceKm: number | null
   landmarks?: NearbyLandmark[]
 }

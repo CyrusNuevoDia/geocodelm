@@ -59,11 +59,15 @@ function decode(block) {
   return rows
 }
 
-export function forward(download, context) {
-  const load = pages(16, context, async id => {
-    const key = "v6/houses/forward-" + files[id >>> 14] + ".bin"
-    const data = await download(key, { offset: (id & 16383) * size, length: size })
-    return decode(Buffer.from(data))
-  })
+export function blocks(load) {
   return (text, city) => load((hash(city, 377) ^ words(text)) & 131071)
+}
+
+export function readBlock(download, id) {
+  const key = "v6/houses/forward-" + files[id >>> 14] + ".bin"
+  return download(key, { offset: (id & 16383) * size, length: size }).then(data => decode(Buffer.from(data)))
+}
+
+export function forward(download, context) {
+  return blocks(pages(16, context, id => readBlock(download, id)))
 }

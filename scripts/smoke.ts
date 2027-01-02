@@ -11,9 +11,9 @@ const dist = join(root, "dist")
 const consumer = mkdtempSync(join(tmpdir(), "geocodelm-consumer-"))
 const env = { ...process.env, DIST: dist, GEOCODELM_DATA: "" }
 
-const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 4_960_000 }
+const budgets = { autocomplete: 750_000, reverse: 5_500_000, forward: 5_150_000 }
 type Name = keyof typeof budgets
-const shared = ["index.js", "index.d.ts", "README.md", "LICENSE", "NOTICE"]
+const shared = ["addresses.js", "index.js", "index.d.ts", "README.md", "LICENSE", "NOTICE"]
 const adapters = ["maplibre", "leaflet"].flatMap(n => [n + ".js", n + ".d.ts"])
 const worker = ["worker.js", "worker.d.ts"]
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"))
@@ -235,7 +235,16 @@ const map = createMapLibreGeocoder(createAutocomplete())
 const [item] = (await map.getSuggestions({ query: "San Fr" })).suggestions
 assert.equal((await map.searchByPlaceId({ query: item.placeId })).place.text, "San Francisco")
 assert.equal((await createLeafletGeocoder().geocode("Tokyo"))[0].properties.timezone, "Asia/Tokyo")
+const requests = []
+globalThis.fetch = async (url, init) => {
+  requests.push([url.origin, url.pathname, init.headers.Range])
+  throw new TypeError("Offline")
+}
 const tokyo = await reverseGeocode(35.6895, 139.6917)
+assert.equal(requests.length, 1)
+assert.equal(requests[0][0], "https://data.geocodelm.cyrusnewday.com")
+assert.ok(requests[0][1].startsWith("/v6/houses/gps-"))
+assert.ok(requests[0][2].startsWith("bytes="))
 assert.equal(tokyo.name, "Tokyo")
 assert.equal(tokyo.timezone, "Asia/Tokyo")
 const batch = await reverseGeocodeBatch([{ lat: 35.6895, lng: 139.6917 }, { lat: 48.8584, lng: 2.2945 }])
@@ -249,6 +258,36 @@ const bad = createReverseGeocoder({ transport: "http", r2: { async get(key) {
   return { arrayBuffer: async () => bytes }
 } } })
 await assert.rejects(bad.preload(), /Invalid asset wasm/)
+`, [process.execPath, "bun"])
+  if (process.env.GEOCODELM_LIVE) check("public-map", `
+import { geocode, candidates } from "@geocodelm/forward"
+import { reverseGeocode } from "@geocodelm/reverse"
+import { suggest } from "@geocodelm/autocomplete"
+const requests = []
+globalThis.fetch = async (url, init) => {
+  requests.push([url, init.headers.Range])
+  return nativeFetch(url, init)
+}
+const query = "10 Downing Street, London"
+const place = await geocode(query)
+assert.deepEqual([place.lat, place.lng], [51.5034937, -0.1276938])
+assert.equal((await geocode({ street: "10 Downing Street", city: "London" })).id, place.id)
+assert.equal((await candidates(query))[0].id, place.id)
+assert.equal(requests.length, 1)
+assert.equal((await reverseGeocode(place.lat, place.lng)).formatted, place.formatted)
+assert.equal((await suggest("1 Downing Street, London")).some(s => s.lat === place.lat && s.lng === place.lng), true)
+assert.equal(requests.length, 3)
+for (const [url, range] of requests) {
+  assert.equal(url.origin, "https://data.geocodelm.cyrusnewday.com")
+  assert.ok(range.startsWith("bytes="))
+  assert.equal(url.search, "")
+}
+const [dc, paris] = await Promise.all([geocode("1600 Pennsylvania Avenue Northwest, Washington"), geocode("55 Rue du Faubourg Saint-Honoré, Paris")])
+assert.equal(dc.lat, 38.8974687)
+assert.equal(paris.lat, 48.8706312)
+assert.equal((await geocode(query + ", Canada"))?.id.startsWith("address:") ?? false, false)
+assert.equal((await geocode("10 downing street, london")).id, place.id)
+assert.equal((await geocode("99999 Fake St, Sydney"))?.id.startsWith("address:") ?? false, false)
 `, [process.execPath, "bun"])
   check("worker-bindings", `
 import { registerHooks } from "node:module"

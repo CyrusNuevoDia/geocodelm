@@ -1,4 +1,5 @@
 // node scripts/build.ts [world=models/world/ribbon-2mb] [reverse=models/reverse/5mb] [sights=models/landmarks/dist] [out=dist]
+import { createRequire } from "node:module"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs"
@@ -207,13 +208,20 @@ export default {
 import { connectAutocomplete } from "${here}/packages/autocomplete/src/index.ts"
 import { assetReader } from "${here}/packages/core/src/assets.ts"
 ${browser(["br/suggest.bin"])}
+const loadPicker = () => import("geocodelm/addresses.js")
 export function createAutocomplete(config = {}) {
-  const reader = assetReader(config, "${buildId}", ${sizes(["suggest"])}, { locate, brotliOnly: true })
-  return connectAutocomplete(() => reader.read("suggest"), reader.clear)
+  const reader = assetReader(config, "${buildId}", ${sizes(["suggest"])}, { locate, brotliOnly: true, unpack: async bytes => (await loadPicker()).unpack(bytes) })
+  const picker = config.baseUrl || config.r2 || config.fetch ? undefined : loadPicker
+  return connectAutocomplete(() => reader.read("suggest"), reader.clear, picker)
 }
 export const { suggest, preload, clearCache } = createAutocomplete()
 `)
 
+  const client = `
+import { addresses } from "${here}/packages/core/src/addresses.ts"
+const loadAddresses = () => import("geocodelm/addresses.js")
+const unpack = async bytes => (await loadAddresses()).unpack(bytes)
+`
   const forward: Record<string, string> = {}, reverse: Record<string, string> = {}
   for (const isWorker of [false, true]) {
     const entry = isWorker ? "worker.js" : "index.js"
@@ -231,12 +239,13 @@ async function engine(reader, module, prefix, data, wasm) {
     const openMap = `keep(engine(reader, import("geocodelm/reverse.js"), "reverse", ${JSON.stringify(mapData)}, ${JSON.stringify(mapWasm)}))`
     const reverseNames = mapData.map(f => "reverse-" + f)
     reverse[entry] = `
+${isWorker ? "" : client}
 import { createReverseGeocoder as create } from "${here}/packages/reverse/src/index.ts"
 import { assetReader } from "${here}/packages/core/src/assets.ts"
 ${isWorker ? workerAssets(mapWasm) : browser(scopedPaths(reverseNames, mapWasm))}
 ${engine}
 function assets(config) {
-  return assetReader(${isWorker ? "workerConfig(config)" : "config"}, "${buildId}", ${sizes(reverseNames)}, { ${host}, brotliOnly: true })
+  return assetReader(${isWorker ? "workerConfig(config)" : "config"}, "${buildId}", ${sizes(reverseNames)}, { ${host}, brotliOnly: true${isWorker ? "" : ", unpack"} })
 }
 // The forward peer uses the same map with its own landmark hooks and LRU.
 export function openMap(config) {
@@ -245,7 +254,7 @@ export function openMap(config) {
 }
 export function createReverseGeocoder(config = {}) {
   const reader = assets(config)
-  return create(() => ${openMap}, reader.clear)
+  return create(() => ${openMap}, reader.clear${isWorker ? "" : ", addresses(config, loadAddresses)"})
 }
 export const { reverseGeocode, reverseGeocodeBatch, preload, clearCache } = createReverseGeocoder()
 `
@@ -260,6 +269,7 @@ async function worldLookup(request) {
 `
       const localData = scoped && !isWorker
       const source = `
+${localData ? client : ""}
 import { createSDK } from "${here}/packages/forward/src/index.ts"
 import { assetReader } from "${here}/packages/core/src/assets.ts"
 ${isWorker ? worker : browser(scoped ? scopedPaths(core, worldWasm) : paths)}
@@ -283,9 +293,10 @@ function instance(config) {
     const { pathToFileURL } = await import("node:url")
     return pathToFileURL(directory + "/" + path)
   }` : ""}
-  const reader = assetReader(config, "${buildId}", sizes, { ${host}, brotliOnly: ${scoped}${localData ? ", fallbackLocate" : ""} })
+  const reader = assetReader(config, "${buildId}", sizes, { ${host}, brotliOnly: ${scoped}${localData ? ", fallbackLocate, unpack" : ""} })
   return createSDK({
     countries: ${localData ? "config.r2 || config.baseUrl || directory ? countries : []" : "countries"},
+    ${localData ? "addresses: directory ? undefined : addresses(config, loadAddresses)," : ""}
     apart, sizes, clear: reader.clear, read: name => keep(reader.read(name)),
     ${isWorker ? "worldLookup: env.WORLD ? worldLookup : undefined," : ""}
     world: () => keep(engine(reader, import("geocodelm/world.js"), "world", ${JSON.stringify(worldData)}, ${JSON.stringify(worldWasm)})),
@@ -306,9 +317,14 @@ ${isWorker || scoped ? "" : "export const open = () => joined.open(countries)"}
   }
   bundleEntries(join(stage, "packages/forward"), forward)
   bundleEntries(join(stage, "packages/reverse"), reverse)
+  const reader = join(stage, "packages/forward/addresses.js")
+  execFileSync("node", ["scripts/build-addresses.mjs", reader], { stdio: "inherit" })
+  copyFileSync(reader, join(stage, "packages/reverse/addresses.js"))
+  execFileSync("node", ["scripts/build-addresses.mjs", join(stage, "packages/autocomplete/addresses.js"), "suggest.mjs"], { stdio: "inherit" })
 }
 
 function metadata() {
+  const requireFrom = createRequire(import.meta.url).resolve("buffer/")
   const shared = readFileSync(join(here, "packages/core/src/types.d.ts"), "utf8")
   writeFileSync(join(stage, "worker.d.ts"), shared)
   writeFileSync(join(stage, "index.d.ts"), shared + "\nexport function open(): Promise<Scorer>\n")
@@ -325,6 +341,13 @@ function metadata() {
   writeFileSync(join(stage, "NOTICE"), [
     "Place names from GeoNames (https://www.geonames.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
     "Sights from Wikidata and QRank, CC0.",
+    "Addresses © OpenStreetMap contributors, ODbL. https://data.geocodelm.cyrusnewday.com/v1/NOTICE.txt",
+    ...["fzstd", "buffer", "base64-js", "ieee754"].map(name => {
+      const file = createRequire(requireFrom).resolve(name === "buffer" ? "buffer/" : name)
+      return name + "\n" + readFileSync(join(dirname(file), name === "fzstd" ? "../LICENSE" : "LICENSE"), "utf8")
+    }),
+    "Brotli decoder © 2013 Google Inc. Bundled and minified from brotli/decompress.",
+    readFileSync("node_modules/typescript/LICENSE.txt", "utf8").split("END OF TERMS AND CONDITIONS")[0] + "END OF TERMS AND CONDITIONS",
     "Reverse borders from Overture Maps Foundation, including © OpenStreetMap contributors, ODbL (https://opendatacommons.org/licenses/odbl/).",
   ].join("\n") + "\n")
 }

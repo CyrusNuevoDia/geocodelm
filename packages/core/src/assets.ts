@@ -29,6 +29,7 @@ type Host = {
   fallbackLocate?: (path: string) => Promise<URL | null> | URL | null
   hostFetch?: (url: URL) => Promise<Response>
   brotliOnly?: boolean
+  unpack?: (bytes: Uint8Array) => Promise<Uint8Array>
 }
 
 /** The host resolves package assets (including bundler rewrites) or supplies a Worker binding. */
@@ -39,6 +40,14 @@ export function assetReader(config: GeocoderConfig, buildId: string, sizes: Reco
   const base = !config.r2 && config.baseUrl && new URL(config.baseUrl.replace(/\/?$/, "/"), globalThis.location?.href ?? import.meta.url)
   const request = config.fetch ?? (base ? undefined : host.hostFetch)
   let generation = 0
+
+  async function unpack(response: Response, codec?: string) {
+    if (codec === "brotli" && host.unpack && packedAs() !== "br") {
+      const bytes = await host.unpack(new Uint8Array(await response.arrayBuffer()))
+      return Uint8Array.from(bytes).buffer
+    }
+    return decode(response, codec)
+  }
 
   async function load(path: string, expected?: number, codec?: string) {
     function validate(bytes: ArrayBuffer) {
@@ -66,7 +75,7 @@ export function assetReader(config: GeocoderConfig, buildId: string, sizes: Reco
         const cached = await cache?.match(url.href)
         if (cached?.ok) {
           try {
-            return validate(await decode(cached, codec))
+            return validate(await unpack(cached, codec))
           } catch {
             await cache!.delete(url.href)
           }
@@ -83,7 +92,7 @@ export function assetReader(config: GeocoderConfig, buildId: string, sizes: Reco
     } catch {
       // Some host responses cannot be cloned.
     }
-    const bytes = validate(await decode(response, codec))
+    const bytes = validate(await unpack(response, codec))
     if (cache && copy && generation === started) {
       try {
         await cache.put(url.href, copy)

@@ -14,6 +14,7 @@ import { ambiguousTowns, business, countryCodes, geographicSuffix, isPlaceholder
 import { geocodeBatch } from "./batch.ts"
 import { confidenceFor, LEAST, threshold, UNSURE } from "./confidence.ts"
 import { BOTH } from "./weights.ts"
+import { addressLine, type Addresses } from "../../core/src/addresses.ts"
 import { connectReverse } from "../../reverse/src/reverse.ts"
 import { describe, displayName, kilometres, matchCode, round, type Entity } from "../../core/src/places.ts"
 import { checkConfidence, clean, LONGEST, query, wait } from "../../core/src/query.ts"
@@ -34,6 +35,7 @@ function queryWorld(model: WorldPackage, [method, text, limit]: WorldRequest) {
 
 export type Files = ({ world: () => Promise<WorldPackage>; worldLookup?: WorldLookup } |
   { world?: undefined; worldLookup: WorldLookup }) & {
+  addresses?: Addresses
   router: () => Promise<ArrayBuffer>
   /** undefined for a country that has no pack. */
   pack: (country: string) => Promise<ArrayBuffer> | undefined
@@ -1229,6 +1231,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
   function reverse(mode?: string) {
     const loaded = mode === "loaded" ? loadedSights() : undefined
     return connectReverse(() => withParts(async load => await load("reverse") as ReverseMap), {
+      addresses: files.addresses,
       landmarks: (country, lat, lng, { radiusMeters, limit }) => withParts(async load => {
         let sights = loaded?.get(country)
         if (!loaded) {
@@ -1505,7 +1508,49 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
     }, !opts.country)
   }
 
+  async function address(input: QueryInput, opts: Options) {
+    if (!files.addresses) return
+    const fields = typeof input === "string" ? undefined : input
+    const text = typeof input === "string" ? input : [input.street, input.city || input.locality].filter(Boolean).join(", ")
+    if (text.length > LONGEST || !/\d/.test(text) || !/\p{L}{2}/u.test(text) || !/\s/.test(text)) return
+    if (fields && !fields.street) return
+    const row = await files.addresses.forward(text, opts.signal)
+    if (!row?.number || !row.city || !(row.street || row.place)) return
+    if (fields?.postcode && postalKey(fields.postcode) !== postalKey(row.postcode)) return
+    const point = { lat: row.lat, lng: row.lon }
+    // The address blocks omit administrative metadata. Resolve the locality
+    // near the matched point, then apply spatial filters to the actual address.
+    let [city] = await freeText(row.city, {
+      ...opts, near: point, bbox: undefined, radiusKm: undefined, country: fields?.country || opts.country,
+    })
+    if (city && kilometres(city, point) > 100) {
+      const [nearby] = await sdk.suggest(row.city, {
+        near: point, radiusKm: 100, kinds: ["town"], country: fields?.country || opts.country,
+        countries: opts.countries, signal: opts.signal,
+      })
+      if (nearby && plain(nearby.name) === plain(row.city)) city = { ...nearby, confidence: city.confidence }
+    }
+    if (!city || kilometres(city, point) > 100 || !matchesScope({ ...city, ...point }, opts)) return
+    if (fields?.region && !matchesRegion(city.country, city.region ?? "", fields.region)) return
+    const parts = text.split(/[,，]/)
+    if (parts.length >= 3) {
+      const suffix = parts.at(-1)!.trim()
+      const country = structuredCountry(suffix)
+      if (country && city.country !== country && !matchesRegion(city.country, city.region ?? "", suffix)) return
+    }
+    const place = describe({ ...city, ...point, postcode: row.postcode || undefined }, opts)
+    const line = addressLine(row)
+    return {
+      ...place, ...point, id: `address:${row.lat},${row.lon}:${line}`,
+      formatted: [line, row.city, row.postcode, displayName(city.country, opts.language)].filter(Boolean).join(", "),
+      confidence: city.confidence,
+      matchCode: { ...city.matchCode, postcode: !row.postcode ? "not_applicable" : fields?.postcode ? "exact" : "inferred" },
+    } satisfies Place
+  }
+
   async function forward(input: QueryInput, opts: Options) {
+    const hit = await address(input, opts)
+    if (hit) return hit
     if (typeof input !== "string") return structured(input, opts)
     return (await freeText(input, opts))[0] ?? null
   }
@@ -1520,6 +1565,8 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       const opts = clean(options)
       const normalized = normalizeInput(input, opts)
       if (normalized === null) return []
+      const exact = await address(normalized, opts)
+      if (exact) return [exact]
       if (typeof normalized !== "string") {
         const { limit, ...filters } = opts
         const hit = await structured(normalized, filters)
@@ -1593,6 +1640,7 @@ export function connect(files: Files, room = 250e6, config: GeocoderConfig = {})
       for (const name of names) await withParts(load => wait(load(name), signal))
     },
     async clearCache() {
+      files.addresses?.clear()
       clear()
       await files.clear?.()
     },

@@ -32,6 +32,7 @@ if [[ "$target" == pages || "$target" == all ]]; then
 fi
 if [[ "$target" == pages ]]; then exit 0; fi
 
+bash scripts/restore-dataset.sh reader
 download fixtures
 restore datasets data
 restore models/countries/dist packs/dist

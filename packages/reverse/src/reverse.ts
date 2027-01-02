@@ -1,3 +1,4 @@
+import { addressLine, type Addresses } from "../../core/src/addresses.ts"
 import { timezoneOf } from "../../core/src/timezone.ts"
 import type { Nearby, NearbyLandmark, ReverseOptions } from "../../core/src/types.d.ts"
 export type { Nearby, NearbyLandmark, ReverseOptions } from "../../core/src/types.d.ts"
@@ -11,6 +12,7 @@ type ReverseMap = {
   reverseBatch(lats: ArrayLike<number>, lngs?: ArrayLike<number>, shareInside?: boolean): (Hit | null)[]
 }
 type Hooks = {
+  addresses?: Addresses
   landmarks?: (country: string, lat: number, lng: number, opts: { mode: "loaded" | "load"; radiusMeters: number; limit: number }) => Promise<NearbyLandmark[] | undefined>
 }
 
@@ -200,6 +202,14 @@ export function connectReverse(open: () => Promise<ReverseMap>, hooks?: Hooks) {
     const hit = map.reverse(lat, lng)
     if (!hit) return null
     const result = nearby(hit, lat, lng, formatFor(options.language))
+    const address = await hooks?.addresses?.reverse(lat, lng, options.signal)
+    if (address?.number && (address.street || address.place)) {
+      result.formatted = [addressLine(address), address.city || result.name, address.postcode,
+        countryName(result.country, options.language)].filter(Boolean).join(", ")
+      result.lat = address.lat
+      result.lng = address.lon
+      result.distanceKm = address.distance / 1000
+    }
     const pending = addLandmarks(result, lat, lng, options)
     if (pending) await wait(pending, options.signal)
     return result
