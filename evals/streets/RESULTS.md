@@ -1003,7 +1003,17 @@ Each row is one fresh Node 24.22.1 process on an M3 Max with the network blocked
 
 ### Memory with the JavaScript packages
 
-On the same M3 Max, one fresh Node 24.22.1 process peaked at **354 MiB RSS** over 1,000 lookups through the public v0.0.3 package entries. We read the full public panel into memory, then alternated the first 500 complete addresses with the first 500 GPS points, waiting for each answer. The process started at 49 MiB before importing the packages, peaked at 219 MiB after the first pair and finished at 342 MiB. It made 1,253 HTTP range requests and received 1,253 partial responses. This measures the whole process, including Node, the test inputs and both packages’ caches. Browser memory and a minimum server allocation require separate measurements.
+A fresh Node 24.22.1 process on the M3 Max peaked at **178 MiB RSS** with the workspace SDK, down from **354 MiB** with v0.0.3. This includes Node, the input panel, networking and both package caches. We alternated the first 500 complete addresses with the first 500 GPS points, waiting for each response. The new run began at 52 MiB, reached 126 MiB after the first pair and received 2,205 partial responses. The two directions had medians of 31.6 and 31.9 ms, 22,912 and 23,296 bytes, and two requests each. The SDK reads a small region block in parallel with the address block.
+
+The [combined Worker](../../apps/worker-geocoder/) used the same workspace packages. Wrangler 4.177.0 reported 610 KiB gzip, excluding the separate fallback assets. Local workerd 2026-12-17 made 2,344 successful range requests to the public R2 endpoint across **1,015 queries with four in flight and zero resets**. The first 1,000 queries used the same panel. The final 15 exercised ordinary places, partial addresses, misses, open water and coastal locations. The sampled peak was **64.8 MiB** and **44.1 MiB** remained after collection. These are V8 heap, buffer and WASM measurements inside the isolate. No reverse WASM memory was instantiated during this run. A map outage, explicit preload or reverse batch can still open the offline model.
+
+In a separate stress run we served identical R2 ranges from local files for all 10,363 queries, four at a time. The Worker completed with no resets under a 64 MiB workerd limit. With the usual 128 MiB limit, a later garbage collection let the sampled peak reach 97.1 MiB. Both retained 40 MiB. The SDK preserved the exact coordinates of all 4,359 address matches and 5,996 GPS matches from the reader. This measures agreement with the reader. The [reference scores](#deployed-geocoding) below measure accuracy.
+
+Build the [Worker bundle](../../apps/README.md#one-worker-for-addresses-and-gps), then run this from the repo root with the public panel. This test contacts R2.
+
+```sh
+node evals/runtime/workerd-isolate-mem.ts datasets/worker-geocoder --worker-only --r2-panel=datasets/streets/scratch/panel.jsonl
+```
 
 To repeat after `just build`, use the [public panel below](#deployed-geocoding) with `GEOCODELM_DATA` unset.
 
@@ -1023,7 +1033,7 @@ JS
 
 ### Deployed geocoding
 
-On January 1, 2027, the public `geocodelm-data` bucket contained **301 objects totalling 7,231,140,781 bytes**. We summed every object in the listing across all prefixes, including the optional archive, reader, country files and notices. The [manifest](https://data.geocodelm.cyrusnewday.com/v7/manifest.json) spans multiple versions. The v6 direct lookup files duplicate data to avoid extra round trips.
+On January 2, 2027 UTC, the public `geocodelm-data` bucket contained **305 objects totalling 7,276,262,012 bytes**. We summed every object in the listing across all prefixes, including the optional archive, reader, country files and notices. The [v8 manifest](https://data.geocodelm.cyrusnewday.com/v8/manifest.json) extends the [v7 address index](https://data.geocodelm.cyrusnewday.com/v7/manifest.json). The v6 direct lookup files duplicate data to avoid extra round trips.
 
 | R2 prefix | Bytes | Contents |
 | --- | ---: | --- |
@@ -1032,6 +1042,7 @@ On January 1, 2027, the public `geocodelm-data` bucket contained **301 objects t
 | v5 | 1,735,067,363 | Shared tiles, routes and town data |
 | v6 | 3,881,009,771 | Reader and direct lookup blocks |
 | v7 | 7,666,418 | Directory and city buckets |
+| v8 | 45,121,231 | SDK place metadata, directory, manifest and notice |
 
 Compared with the [local serving files](#all-four-engines-on-the-same-address-export) for Tachyon, Capillary and Photon, this uses **33%, 54% and 93% less storage**, respectively. These percentages use unrounded bytes and each competitor as the denominator. The offline reader only needs the 1.17 GB index and the installed reader.
 

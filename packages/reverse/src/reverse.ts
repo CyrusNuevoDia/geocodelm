@@ -1,3 +1,4 @@
+import { displayName } from "../../core/src/country-name.ts"
 import { addressLine, type Addresses } from "../../core/src/addresses.ts"
 import { timezoneOf } from "../../core/src/timezone.ts"
 import type { Nearby, NearbyLandmark, ReverseOptions } from "../../core/src/types.d.ts"
@@ -14,20 +15,6 @@ type ReverseMap = {
 type Hooks = {
   addresses?: Addresses
   landmarks?: (country: string, lat: number, lng: number, opts: { mode: "loaded" | "load"; radiusMeters: number; limit: number }) => Promise<NearbyLandmark[] | undefined>
-}
-
-const languages = new Map<string, Intl.DisplayNames | null>()
-function countryName(code: string, language = "en") {
-  try {
-    if (!languages.has(language)) {
-      if (languages.size >= 32) languages.clear()
-      const supported = Intl.DisplayNames?.supportedLocalesOf(language).length
-      languages.set(language, supported ? new Intl.DisplayNames(language, { type: "region", fallback: "none" }) : null)
-    }
-    return languages.get(language)?.of(code) ?? code
-  } catch {
-    return code
-  }
 }
 
 function formatter(language: string) {
@@ -49,7 +36,7 @@ function formatter(language: string) {
     }
     let land = countries.get(country)
     if (land === undefined) {
-      land = countryName(country, language)
+      land = displayName(country, language)
       countries.set(country, land)
     }
     formatted = [name, region !== name && region, land.toLowerCase() !== name.toLowerCase() && land].filter(Boolean).join(", ")
@@ -197,15 +184,18 @@ export function connectReverse(open: () => Promise<ReverseMap>, hooks?: Hooks) {
 
   async function reverseGeocode(lat: number, lng: number, options: ReverseOptions = {}): Promise<Nearby | null> {
     validate(lat, lng)
-    const map = await load(options.signal)
     check(options.signal)
-    const hit = map.reverse(lat, lng)
+    const remote = await hooks?.addresses?.reverse(lat, lng, !loading, options.signal)
+    // An explicit null means open water. Only an unavailable or preloaded
+    // lookup needs the full map, shared with batch queries.
+    const hit = remote?.hit === undefined ? (await load(options.signal)).reverse(lat, lng) : remote.hit
+    check(options.signal)
     if (!hit) return null
     const result = nearby(hit, lat, lng, formatFor(options.language))
-    const address = await hooks?.addresses?.reverse(lat, lng, options.signal)
+    const address = remote?.address
     if (address?.number && (address.street || address.place)) {
       result.formatted = [addressLine(address), address.city || result.name, address.postcode,
-        countryName(result.country, options.language)].filter(Boolean).join(", ")
+        displayName(result.country, options.language)].filter(Boolean).join(", ")
       result.lat = address.lat
       result.lng = address.lon
       result.distanceKm = address.distance / 1000

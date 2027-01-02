@@ -1,3 +1,4 @@
+import { displayName } from "./country-name.ts"
 import { matchesRegion } from "../../../models/autocomplete/index.ts"
 import type { MatchEvidence } from "../../../models/countries/engine/index.ts"
 import { plain, postalKey, softC } from "./spelling.ts"
@@ -20,20 +21,7 @@ export function kilometres(a: { lat: number; lng: number }, b: { lat: number; ln
 }
 
 export const round = (n: number, scale = 1e4) => Math.round(n * scale) / scale
-const locales = new Map<string, Intl.DisplayNames | null>()
-export function displayName(code: string, language = "en") {
-  // ICU versions disagree on the English name of PS. Preserve the SDK's spelling.
-  if (code === "PS" && /^en(?:-|$)/i.test(language)) return "Palestinian Territories"
-  try {
-    if (!locales.has(language)) {
-      if (locales.size >= 32) locales.clear()
-      locales.set(language, Intl.DisplayNames?.supportedLocalesOf(language).length ? new Intl.DisplayNames(language, { type: "region", fallback: "none" }) : null)
-    }
-    return locales.get(language)?.of(code) ?? code
-  } catch {
-    return code
-  }
-}
+export { displayName }
 
 export function describe({ name, region, country, lat, lng, kind = "town", size = 4, postcode }: Entity, { near, language }: Options): Omit<Place, "confidence" | "matchCode"> {
   const clamp = (n: number, max: number) => round(Math.max(-max, Math.min(max, n)))

@@ -21,6 +21,22 @@ node apps/web/render-film.mjs
 
 Review the stills and `film.mp4` in `datasets/launch/` before replacing `apps/web/launch.mp4`. The default render copies the soundtrack from the restored film. Pass a 24-second WAV as the first argument to use a different score. The page build copies the approved film and [social preview](https://cyrusnuevodia.github.io/geocodelm/share.png) without rerendering.
 
+## One Worker for addresses and GPS
+
+[worker-geocoder](worker-geocoder/) imports the workspace versions of `@geocodelm/forward` and `@geocodelm/reverse`. Run these commands from the repo root after restoring inputs.
+
+```sh
+just build
+cd apps/worker-geocoder
+bunx wrangler dev
+```
+
+Try [an address](http://localhost:8787/geocode?q=10%20Downing%20Street%2C%20London) or [a point](http://localhost:8787/reverse?lat=51.5034937&lng=-0.1276938). Both return the SDK JSON result, including `null` for a miss. The Worker sees the query. Only map keys and byte ranges go to the public R2 hostname.
+
+Wrangler copies the installed compressed place models into a static assets binding named `GEOCODELM_FALLBACK`. The Worker loads them only for place queries, batches or a failed map request. Setting `GEOCODELM`, `GEOCODELM_R2` or `WORLD` instead selects private place data and disables public address requests. No R2 credentials are needed for this example.
+
+To [measure the bundle in local workerd](../evals/streets/RESULTS.md#memory-with-the-javascript-packages), run `bunx wrangler deploy --dry-run --outdir ../../datasets/worker-geocoder` in that same directory. The dry run creates local files only.
+
 ## Standalone geocoding Workers
 
 Both Workers bundle their model and offline IANA timezone resolver. Neither needs a storage binding, Node compatibility or a network lookup.

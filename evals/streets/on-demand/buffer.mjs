@@ -1,1 +1,3 @@
-export { Buffer } from "buffer/"
+import { Buffer as PortableBuffer } from "buffer/"
+
+export const Buffer = globalThis.Buffer ?? PortableBuffer

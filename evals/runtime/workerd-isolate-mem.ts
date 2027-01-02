@@ -143,7 +143,62 @@ async function port() {
 }
 
 type Call = [string, ...unknown[]]
+// Run the actual Wrangler output. Keep the input panel and test runner outside
+// the isolate, as they would be for a real HTTP client.
+const panel = process.argv.find(a => a.startsWith("--r2-panel="))?.slice(11)
+function publicCalls(path: string): Call[] {
+  const [addresses, points] = readFileSync(path, "utf8").trim().split("\n").map(line => JSON.parse(line))
+  if (addresses.length < 500 || points.length < 500) throw Error("Expected at least 500 addresses and GPS points")
+  const calls: Call[] = []
+  for (let i = 0; i < 500; i++) {
+    calls.push(["geocode", addresses[i].q], ["reverseGeocode", points[i].lat, points[i].lon])
+  }
+  for (const q of ["10 Downing Street, London", "Paris", "Sydney", "10 downing street, london", "99999 Fake St, Sydney",
+    "1600 Pennsylvania Avenue Northwest, Washington", "221B Baker Street, London", "123 Main Street", "Toronto, Ontario",
+    "Rue Vasco de Gama E, SAINT-HERBLAIN", "75008 Paris"]) calls.push(["geocode", q])
+  for (const [lat, lng] of [[0, 0], [51.5034937, -0.1276938], [66.5843812, 12.2256812], [-16.8, 180]]) {
+    calls.push(["reverseGeocode", lat, lng])
+  }
+  return calls
+}
+
+function publicConfig(home: string, http: number) {
+  const modules = ['(name="probe.js", esModule=embed "probe.js")']
+  for (const name of readdirSync(dist).filter(name => name === "worker.js" || name.endsWith(".wasm"))) {
+    copyFileSync(join(dist, name), join(home, name))
+    modules.push(`(name="${name}", ${name.endsWith(".wasm") ? "wasm" : "esModule"}=embed "${name}")`)
+  }
+  writeFileSync(join(home, "probe.js"), `
+import worker from "./worker.js"
+const wasm = (${trackWasm.toString()})()
+let count = 0, ranges = 0
+const download = globalThis.fetch
+globalThis.fetch = async (...args) => {
+  const response = await download(...args)
+  if (response.status === 206) ranges++
+  return response
+}
+export default { async fetch(request) {
+  const [name, a, b] = await request.json()
+  if (name === "wake") return new Response(null)
+  if (name === "wasm") return Response.json(wasm())
+  if (name === "stats") return Response.json({ count, ranges })
+  const path = name === "geocode" ? "/geocode?q=" + encodeURIComponent(a) : "/reverse?lat=" + a + "&lng=" + b
+  const response = await worker.fetch(new Request("https://worker" + path))
+  count++
+  return response
+} }`)
+  writeFileSync(join(home, "c.capnp"), `using Workerd = import "/workerd/workerd.capnp";
+const config :Workerd.Config = (
+  services = [(name="main", worker=(compatibilityDate="2026-11-01", limits=(memoryMb=128),
+    bindings=[(name="GEOCODELM_FALLBACK",service="assets")], modules=[${modules.join(",")}],
+    globalOutbound="r2")), (name="assets",disk="${resolve("apps/worker-geocoder/dist")}"),
+    (name="r2",network=(allow=["public"],tlsOptions=(trustBrowserCas=true)))],
+  sockets=[(name="http",address="127.0.0.1:${http}",http=(),service="main")]);`)
+}
+
 function scenarios(): [string, Call[]][] {
+  if (panel) return [["concurrent R2", publicCalls(panel)]]
   const mixed: Call[] = [
     ["geocode", "Parikino, Whanganui"],
     ["geocode", "Toulouse"], ["suggest", "San Fr"], ["geocode", "Florenz"],
@@ -286,7 +341,8 @@ async function worker(binary: string, label: string, calls: Call[]) {
   const sockets: WebSocket[] = []
   let server: ReturnType<typeof spawn> | undefined
   try {
-    config(home, http, world)
+    if (panel) publicConfig(home, http)
+    else config(home, http, world)
     server = spawn(binary, ["serve", "--inspector-addr=127.0.0.1:" + inspector, join(home, "c.capnp")], { stdio: ["ignore", "ignore", "inherit"] })
     for (let i = 0; ; i++) {
       try { await call(http, ["wake"]); break } catch (error) {
@@ -309,13 +365,20 @@ async function worker(binary: string, label: string, calls: Call[]) {
       // Start all four before awaiting any. Poll during loading and sample again
       // on completion. Only one inspector command per socket may be outstanding.
       let finished = 0
-      const pending = calls.map(args => call(http, args).finally(() => { finished++ }))
-      const results = Promise.allSettled(pending)
-      do { await sample(finished) } while (finished < calls.length)
-      await sample(finished)
-      for (const result of await results) {
-        if (result.status === "rejected") throw result.reason
-        digest.update(JSON.stringify(result.value) + "\n")
+      for (let offset = 0; offset < calls.length; offset += 4) {
+        const pending = calls.slice(offset, offset + 4).map(args => call(http, args).finally(() => { finished++ }))
+        const results = Promise.allSettled(pending)
+        do { await sample(finished) } while (finished < offset + pending.length)
+        await sample(finished)
+        for (const result of await results) {
+          if (result.status === "rejected") throw result.reason
+          digest.update(JSON.stringify(result.value) + "\n")
+        }
+      }
+      if (panel) {
+        const { count, ranges } = await call(http, ["stats"])
+        if (count !== calls.length || ranges < count) throw Error("Worker restarted or did not use the public map")
+        console.log(count, "queries,", ranges, "partial responses, zero resets")
       }
     } else {
       for (const [i, args] of calls.entries()) {

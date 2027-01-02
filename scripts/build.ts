@@ -166,7 +166,7 @@ function workerConfig(config) {
   return { ...config, r2: env.GEOCODELM_R2, r2Prefix: config.r2Prefix ?? env.GEOCODELM_R2_PREFIX }
 }
 function hostFetch(url) {
-  const from = env.GEOCODELM
+  const from = env.GEOCODELM ?? env.GEOCODELM_FALLBACK
   if (!from) throw new Error("Set GEOCODELM to an assets binding or the URL of geocodelm/files")
   if (typeof from !== "string") return from.fetch(url)
   return from.startsWith("/") ? env.ASSETS.fetch(url) : fetch(url)
@@ -222,6 +222,9 @@ import { addresses } from "${here}/packages/core/src/addresses.ts"
 const loadAddresses = () => import("geocodelm/addresses.js")
 const unpack = async bytes => (await loadAddresses()).unpack(bytes)
 `
+  // A configured Worker already owns its map. The optional static files on
+  // a public Worker only cover place queries and the offline fallback.
+  const workerAddresses = "env.GEOCODELM || env.GEOCODELM_R2 || env.WORLD ? undefined : addresses(config, loadAddresses)"
   const forward: Record<string, string> = {}, reverse: Record<string, string> = {}
   for (const isWorker of [false, true]) {
     const entry = isWorker ? "worker.js" : "index.js"
@@ -239,13 +242,13 @@ async function engine(reader, module, prefix, data, wasm) {
     const openMap = `keep(engine(reader, import("geocodelm/reverse.js"), "reverse", ${JSON.stringify(mapData)}, ${JSON.stringify(mapWasm)}))`
     const reverseNames = mapData.map(f => "reverse-" + f)
     reverse[entry] = `
-${isWorker ? "" : client}
+${client}
 import { createReverseGeocoder as create } from "${here}/packages/reverse/src/index.ts"
 import { assetReader } from "${here}/packages/core/src/assets.ts"
 ${isWorker ? workerAssets(mapWasm) : browser(scopedPaths(reverseNames, mapWasm))}
 ${engine}
 function assets(config) {
-  return assetReader(${isWorker ? "workerConfig(config)" : "config"}, "${buildId}", ${sizes(reverseNames)}, { ${host}, brotliOnly: true${isWorker ? "" : ", unpack"} })
+  return assetReader(${isWorker ? "workerConfig(config)" : "config"}, "${buildId}", ${sizes(reverseNames)}, { ${host}, brotliOnly: true, unpack })
 }
 // The forward peer uses the same map with its own landmark hooks and LRU.
 export function openMap(config) {
@@ -254,7 +257,7 @@ export function openMap(config) {
 }
 export function createReverseGeocoder(config = {}) {
   const reader = assets(config)
-  return create(() => ${openMap}, reader.clear${isWorker ? "" : ", addresses(config, loadAddresses)"})
+  return create(() => ${openMap}, reader.clear, ${isWorker ? workerAddresses : "addresses(config, loadAddresses)"})
 }
 export const { reverseGeocode, reverseGeocodeBatch, preload, clearCache } = createReverseGeocoder()
 `
@@ -269,7 +272,7 @@ async function worldLookup(request) {
 `
       const localData = scoped && !isWorker
       const source = `
-${localData ? client : ""}
+${scoped ? client : ""}
 import { createSDK } from "${here}/packages/forward/src/index.ts"
 import { assetReader } from "${here}/packages/core/src/assets.ts"
 ${isWorker ? worker : browser(scoped ? scopedPaths(core, worldWasm) : paths)}
@@ -293,10 +296,10 @@ function instance(config) {
     const { pathToFileURL } = await import("node:url")
     return pathToFileURL(directory + "/" + path)
   }` : ""}
-  const reader = assetReader(config, "${buildId}", sizes, { ${host}, brotliOnly: ${scoped}${localData ? ", fallbackLocate, unpack" : ""} })
+  const reader = assetReader(config, "${buildId}", sizes, { ${host}, brotliOnly: ${scoped}${scoped ? ", unpack" : ""}${localData ? ", fallbackLocate" : ""} })
   return createSDK({
-    countries: ${localData ? "config.r2 || config.baseUrl || directory ? countries : []" : "countries"},
-    ${localData ? "addresses: directory ? undefined : addresses(config, loadAddresses)," : ""}
+    countries: ${scoped ? "config.r2 || config.baseUrl || " + (isWorker ? "env.GEOCODELM || env.WORLD" : "directory") + " ? countries : []" : "countries"},
+    ${scoped ? "addresses: " + (isWorker ? workerAddresses : "directory ? undefined : addresses(config, loadAddresses)") + "," : ""}
     apart, sizes, clear: reader.clear, read: name => keep(reader.read(name)),
     ${isWorker ? "worldLookup: env.WORLD ? worldLookup : undefined," : ""}
     world: () => keep(engine(reader, import("geocodelm/world.js"), "world", ${JSON.stringify(worldData)}, ${JSON.stringify(worldWasm)})),
@@ -342,6 +345,7 @@ function metadata() {
     "Place names from GeoNames (https://www.geonames.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
     "Sights from Wikidata and QRank, CC0.",
     "Addresses © OpenStreetMap contributors, ODbL. https://data.geocodelm.cyrusnewday.com/v1/NOTICE.txt",
+    "Tiled geographic metadata and attribution: https://data.geocodelm.cyrusnewday.com/v8/NOTICE.txt",
     ...["fzstd", "buffer", "base64-js", "ieee754"].map(name => {
       const file = createRequire(requireFrom).resolve(name === "buffer" ? "buffer/" : name)
       return name + "\n" + readFileSync(join(dirname(file), name === "fzstd" ? "../LICENSE" : "LICENSE"), "utf8")

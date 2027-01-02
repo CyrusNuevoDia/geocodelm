@@ -1,12 +1,16 @@
 import { decompress } from "fzstd"
-import { decompress as brotli } from "brotli/decompress"
+
+// Keep the JS dictionary lazy on runtimes that already ship the codecs.
+const zlib = globalThis.process?.getBuiltinModule?.("node:zlib")
 
 export const join = (...parts) => parts.join("/")
 export const basename = path => path.split("/").at(-1)
 export const isMarkedAsUntransferable = () => true
-export const brotliDecompressSync = bytes => Buffer.from(brotli(bytes))
+export const brotliDecompressSync = bytes =>
+  zlib?.brotliDecompressSync ? zlib.brotliDecompressSync(bytes) : Buffer.from(require("brotli/decompress").decompress(bytes))
 
 export function crc32(bytes) {
+  if (zlib?.crc32) return zlib.crc32(bytes)
   let crc = -1
   for (const byte of bytes) {
     crc ^= byte
@@ -29,7 +33,8 @@ export function zstdDecompressSync(input, { maxOutputLength = 64 << 20 } = {}) {
   } while (!(header & 1))
   if (flags & 4) end += 4
   if (end > bytes.length) throw Error("Truncated map frame")
+  if (zlib?.zstdDecompressSync) return zlib.zstdDecompressSync(bytes.subarray(0, end), { maxOutputLength })
   const result = decompress(bytes.subarray(0, end))
   if (result.length > maxOutputLength) throw Error("Oversized map frame")
-  return Buffer.from(result)
+  return Buffer.from(result.buffer, result.byteOffset, result.byteLength)
 }
